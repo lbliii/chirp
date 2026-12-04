@@ -1,8 +1,8 @@
 # Contributing to Chirp
 
 Thanks for contributing! Chirp targets **Python 3.14+** (free-threading, modern
-syntax). The development guide in [`CLAUDE.md`](CLAUDE.md) is the canonical
-source for architecture, conventions, and the full build/test workflow.
+syntax). For agent-assisted changes, start with the [contributor factory](docs/contributor-factory.md).
+The [development reference](docs/claude-development-guide.md) covers framework architecture and conventions.
 
 ## Quick start
 
@@ -24,6 +24,7 @@ first failure:
 
 - `ruff check .` — lint
 - `ruff format . --check` — formatting
+- `uv run poe check-dependency-imports` — sibling-package import boundaries
 - `ty check src/chirp/` — type check
 - `pytest tests/test_lazy_imports.py tests/test_public_api_docs.py` — public-API
   snapshot + docs-coverage invariants
@@ -34,7 +35,7 @@ instead of via the full ~8-minute CI test round-trip. It is also wired as a `pre
 hook in `.pre-commit-config.yaml`.
 
 For the full test suite, type checking details, changelog fragments, and
-release gates, see [`CLAUDE.md`](CLAUDE.md) ("Build & Test") and `ROADMAP.md`.
+release gates, see the [development reference](docs/claude-development-guide.md) and [release policy](docs/release-policy.md).
 
 ## Linking a PR to an issue (the closure-acceptance gate)
 

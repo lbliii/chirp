@@ -83,13 +83,15 @@ def render_node(
     return "\n".join(output).rstrip() + "\n"
 
 
-def render_root(data: dict, stewards: list[dict], grouped: dict[str, list[dict]]) -> str:
+def render_root(data: dict, invariants: list[dict]) -> str:
     output = [
         MARKER,
         "",
         f"# Agent Constitution — {data.get('network', 'repository')}",
         "",
-        "Ordinary work: use this root map plus only scoped maps on the target path.",
+        "Start with this file and the nearest scoped maps for the affected paths.",
+        "Open the [contributor factory guide](docs/contributor-factory.md) when you need "
+        "the workflow for discovery, delegation, independent review, or behavioral proof.",
         "Do not open `.stewards/PROTOCOL.md` or `.stewards/manifest.toml` unless the task is an explicit review/audit or steward-network maintenance.",
         "",
         "## Pillars",
@@ -98,22 +100,7 @@ def render_root(data: dict, stewards: list[dict], grouped: dict[str, list[dict]]
     output.extend(f"- {pillar}" for pillar in data.get("pillars", []))
     _bullets(output, "Search Discipline", data.get("search_policy", []))
     _bullets(output, "Operating Rules", data.get("operating_rules", []))
-    output.extend(
-        [
-            "",
-            "## Network",
-            "",
-            "| Steward | Map | Invariants | Automated backing |",
-            "| --- | --- | --- | --- |",
-        ]
-    )
-    for steward in sorted(stewards, key=lambda item: item["id"]):
-        invariants = grouped.get(steward["id"], [])
-        machine = sum(item.get("verification") == "machine" for item in invariants)
-        percent = f"{100 * machine // len(invariants)}%" if invariants else "—"
-        output.append(f"| {steward['id']} | `{steward['path']}` | {len(invariants)} | {percent} |")
-    root_invariants = grouped.get("root", [])
-    if root_invariants:
+    if invariants:
         output.extend(
             [
                 "",
@@ -123,7 +110,7 @@ def render_root(data: dict, stewards: list[dict], grouped: dict[str, list[dict]]
                 "| --- | --- | --- | --- |",
             ]
         )
-        for invariant in root_invariants:
+        for invariant in invariants:
             statement = invariant["statement"].replace("|", "\\|")
             output.append(
                 f"| {statement} | {invariant.get('severity', '')} | "
@@ -137,9 +124,9 @@ def render_root(data: dict, stewards: list[dict], grouped: dict[str, list[dict]]
             "",
             "---",
             "",
-            "Explicit review/audit only: [.stewards/PROTOCOL.md](.stewards/PROTOCOL.md). "
-            "Steward maintenance only: [.stewards/manifest.toml](.stewards/manifest.toml), "
-            "then `python .stewards/verify.py --coverage`.",
+            "For an explicit review or audit, use the [steward protocol](.stewards/PROTOCOL.md).",
+            "For steward maintenance, use the [ownership manifest](.stewards/manifest.toml) "
+            "and run `python .stewards/verify.py --coverage`.",
         ]
     )
     return "\n".join(output).rstrip() + "\n"
@@ -153,7 +140,7 @@ def build_maps(data: dict) -> dict[str, str]:
     maps: dict[str, str] = {}
     for steward in stewards:
         if steward["id"] == "root":
-            maps[steward["path"]] = render_root(data, stewards, grouped)
+            maps[steward["path"]] = render_root(data, grouped.get("root", []))
         else:
             maps[steward["path"]] = render_node(
                 steward,
@@ -195,10 +182,10 @@ def main() -> int:
             return 1
         print(f"OK all {len(maps)} maps current.")
         return 0
-    for path, content in maps.items():
+    for path in stale:
         target = repo / path
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(content, encoding="utf-8")
+        target.write_text(maps[path], encoding="utf-8")
     print(f"projected {len(maps)} maps ({len(stale)} changed).")
     return 0
 

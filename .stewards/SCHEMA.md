@@ -27,6 +27,8 @@ the peers a steward serves.
 
 Generated maps render exact machine-check commands. Ordinary agents should not
 open this manifest or the protocol merely to translate check identifiers.
+The root map shows the constitution and its checks. Use the manifest to inspect
+steward ownership during maintenance and the verifier to check coverage.
 
 Validate with:
 

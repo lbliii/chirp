@@ -52,16 +52,53 @@ def test_generated_root_exposes_commands_without_maintenance_context() -> None:
     root_map = (PROJECT / "AGENTS.md").read_text(encoding="utf-8")
 
     assert "Do not open `.stewards/PROTOCOL.md`" in root_map
-    assert "read the root map before repository discovery" in root_map
-    assert "Before reading or searching content beneath a path" in root_map
-    assert "Search progressively" in root_map
-    assert "bounded static traversal" in root_map
+    assert "[contributor factory guide](docs/contributor-factory.md) when you need" in root_map
+    assert "Read the nearest scoped map" in root_map
+    assert "a graph for the current source revision" in root_map
+    assert "`python scripts/source_map.py neighbors FILE`" in root_map
+    assert "suspected import cycles or startup import regressions" in root_map
+    assert "bounded implementation" in root_map
+    assert "goldfish reviewer before implementation" in root_map
+    assert "exact proof to an independent reviewer" in root_map
     assert (
         "Do not take, implement, close, or batch-plan issues labeled `good first issue`" in root_map
     )
     assert "scripts/backlog.py next" in root_map
+    assert "uv run poe check-dependency-imports" in root_map
     assert "uv run ruff check ." in root_map
     assert "uv run pytest tests/test_lazy_imports.py tests/test_public_api_docs.py -q" in root_map
+    assert "python .stewards/verify.py --coverage" in root_map
+    assert "| Steward | Map |" not in root_map
+
+
+def test_templating_map_routes_boosted_navigation_to_its_regression_proof() -> None:
+    templating_map = (PROJECT / "src/chirp/templating/AGENTS.md").read_text(encoding="utf-8")
+    proof_path = "tests/contracts/test_shell_outlet_boosted_navigation.py"
+
+    assert any(
+        proof_path in line for line in templating_map.splitlines() if "`templating-suite`" in line
+    )
+    assert any(
+        f"`{proof_path}`" in line
+        for line in templating_map.splitlines()
+        if line.startswith("- **tests:**")
+    )
+
+
+def test_generated_root_allows_accepted_work_and_guards_scope_and_authority() -> None:
+    root_map = (PROJECT / "AGENTS.md").read_text(encoding="utf-8")
+    stop_rules, done_criteria = root_map.split("## Stop & Ask\n", 1)[1].split(
+        "## Done Criteria\n", 1
+    )
+
+    assert "Proceed within the accepted scope, including safe investigation" in stop_rules
+    assert "new evidence conflicts with accepted intent" in stop_rules
+    assert "before expanding the brief to change a public contract" in stop_rules
+    assert "Obtain explicit authority for irreversible actions" in stop_rules
+    assert "Refer maintainer-only backlog decisions to a maintainer" in stop_rules
+    assert "Verify render and hypermedia changes through the affected public entry point" in (
+        done_criteria
+    )
 
 
 def test_verifier_rejects_rotted_evidence_anchor(tmp_path: Path) -> None:
