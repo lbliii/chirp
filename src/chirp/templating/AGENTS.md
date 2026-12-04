@@ -11,7 +11,7 @@ Do not open `.stewards/PROTOCOL.md` or `.stewards/manifest.toml` unless the task
 
 | Invariant | Sev | Backing | Proof / anchor |
 | --- | --- | --- | --- |
-| Render plans, OOB blocks, Suspense, navigation swaps, and fragments fail loud instead of producing visible empty swaps. | P0 | machine-backed | `uv run pytest tests/templating tests/test_render_plan_fail_loud.py tests/test_suspense.py tests/test_scoped_oob.py tests/contracts/test_oob_pipeline_e2e.py -q` (`templating-suite`) |
+| Render plans, OOB blocks, Suspense, navigation swaps, and fragments fail loud instead of producing visible empty swaps. | P0 | machine-backed | `uv run pytest tests/templating tests/test_render_plan_fail_loud.py tests/test_suspense.py tests/test_scoped_oob.py tests/contracts/test_oob_pipeline_e2e.py tests/contracts/test_shell_outlet_boosted_navigation.py -q` (`templating-suite`) |
 | A missing required named block raises BlockNotFoundError. | P0 | manual | src/chirp/errors.py · `class BlockNotFoundError` |
 
 ## Guardrails
@@ -28,7 +28,7 @@ Do not open `.stewards/PROTOCOL.md` or `.stewards/manifest.toml` unless the task
 ## Owns
 
 - **code:** `src/chirp/templating/`
-- **tests:** `tests/templating/`, `tests/test_suspense.py`, `tests/contracts/test_oob_pipeline_e2e.py`
+- **tests:** `tests/templating/`, `tests/test_suspense.py`, `tests/contracts/test_oob_pipeline_e2e.py`, `tests/contracts/test_shell_outlet_boosted_navigation.py`
 - **docs:** `docs/hypermedia-footguns.md`, `site/content/docs/build-apps/html-fragments/`
 
 ## Advocate

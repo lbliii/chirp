@@ -29,9 +29,15 @@ Confidence:
 Verification Status: machine-verified / manual-confirmation-needed / not-machine-verifiable
 ```
 
-Two independent stewards flagging the same accepted issue promotes it to P0 for
-synthesis. Accepted P0s require a repository-wide sibling-pattern sweep before
-closure. Do not infer truth from convergence alone: spot-check the evidence.
+Assign severity from the affected invariant and observed user impact. A P0 must
+show a breach of a P0 invariant or comparable blocking impact. Include a
+reproduction through the affected entry point, or record what still needs
+confirmation and cite the source evidence. Agreement prompts a closer
+evidence check and preserves each reviewer's reasoning. It carries no severity
+weight by itself.
 
-Cross-surface changes include steward notes naming consulted maps, accepted and
-deferred findings, proof run, collateral updated, and unresolved dissent.
+If evidence points to a shared cause, check the affected sibling paths. Record
+remaining risk and the evidence for any wider search.
+
+Cross-surface changes include steward notes naming consulted maps, accepted
+and deferred findings, proof run, collateral updated, and unresolved dissent.

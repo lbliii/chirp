@@ -12,17 +12,15 @@ pillars = [
 ]
 
 search_policy = [
-  "At task start, read the root map before repository discovery; never locate instructions by inventorying every AGENTS.md in the repository.",
-  "Before reading or searching content beneath a path, open the nearest scoped map on that path; add another map only when the investigation crosses into its scope.",
-  "If the request names an exact file and symbol or link, inspect that target before searching elsewhere.",
-  "Search progressively: likely files, then filename or import discovery, then scoped content search; expand repository-wide only when scoped evidence fails or proves a cross-cutting dependency, and state the reason.",
-  "Treat 10 commands or 12 content-exposed files as a strategy checkpoint, never as a hard stopping limit.",
-  "For import, dependency, registration, or call-chain bugs, prove graph closure with a bounded static traversal: inspect ancestor package initializers, the target's module-level imports, and recursively only repository-local modules imported at module scope.",
-  "During graph traversal, stop at function and class bodies, TYPE_CHECKING blocks, and classified external dependencies; inspect callers and tests only after the import graph closes and only to verify the named public entry point.",
-  "Do not use repository-wide symbol, dependency, lockfile, documentation, or CI searches to establish import closure; a search budget cannot replace the bounded proof.",
+  "Read the nearest scoped map before exploring its area. Start with the file, symbol, or public entry point named in the task.",
+  "When a graph for the current source revision can narrow the search, try `python scripts/source_map.py neighbors FILE` with optional `--symbol NAME`. Confirm leads in source and matched tests. Use scoped source search when the graph is absent, stale, or unhelpful.",
+  "For suspected import cycles or startup import regressions, inspect ancestor package initializers, the target's module-level imports, and the relevant repository-local edges. Follow imports that execute during startup, including any in class bodies. Skip deferred function bodies and TYPE_CHECKING-only imports.",
 ]
 
 operating_rules = [
+  "Establish intended behavior, affected paths, and matched proof before delegating a bounded implementation. Give each delegated change a single owner and avoid overlapping edits.",
+  "Use a fresh goldfish reviewer before implementation when a consequential decision could be lost in a handoff. See the contributor factory guide for what to share and how to check the result.",
+  "Return the diff and exact proof to an independent reviewer. When the same error recurs, propose a focused test, steward-map update, or guide correction with evidence.",
   "Do not take, implement, close, or batch-plan issues labeled `good first issue` or titled `[GF]`; they are reserved for external contributors.",
   "The live GitHub issue graph is authoritative for active work, hierarchy, and blockers; roadmap prose, labels, markdown checklists, branches, and PR mentions do not replace native parent/sub-issue relationships.",
   "For maintainer selection use `scripts/backlog.py next` and `scripts/backlog.py explain N`; selection is read-only, `ready` is leaf-only, and every unblocked parent reaches a ready leaf.",
@@ -36,19 +34,19 @@ operating_rules = [
 ]
 
 stop_and_ask = [
-  "A change alters public API, return-type semantics, AppConfig, protocol shapes, CLI commands, scaffold defaults, optional extras, or compatibility tiers.",
-  "A change touches render plans, return types, OOB or Suspense block discovery, ancestor pruning, or BlockNotFoundError propagation.",
-  "A change alters app.check() severity or default contract semantics, security/auth payloads, cache keys, schema or migration output, lifecycle publication, or free-threading assumptions.",
-  "A sync fast-path change lacks a measurement plan, a bug cannot be reproduced, or test and code disagree.",
-  "When a public-contract change depends on unresolved product or API choices, identify only the minimum blocking decisions and stop before designing the API or its documentation, examples, scaffolds, benchmarks, and release collateral.",
-  "An irreversible operation, deletion, external write, or maintainer-only backlog decision is required.",
+  "Proceed within the accepted scope, including safe investigation and verification. Pause the affected work when a consequential product decision remains open or new evidence conflicts with accepted intent. Ask for the smallest decision that lets work proceed.",
+  "Ask before expanding the brief to change a public contract, compatibility promise, or safety boundary. Settle open API decisions before implementing or documenting the affected contract.",
+  "If a reported failure cannot be reproduced and the available evidence cannot establish the behavior or support a fix, ask for the missing evidence. Continue independent investigation and checks where possible.",
+  "Obtain explicit authority for irreversible actions, external writes, and publication. Refer maintainer-only backlog decisions to a maintainer.",
 ]
 
 done_criteria = [
   "Run `uv run ruff check .` and `uv run ruff format . --check` (or record a justified narrower docs-only check).",
   "Run `uv run ty check src/chirp/` when Python source or public typing changes.",
+  "Run `uv run poe check-dependency-imports` when imports from first-party dependencies change.",
   "Run the narrowest relevant pytest targets first and `uv run pytest` for release-class changes; code coverage remains at least 80 percent.",
-  "Hypermedia changes include realistic tests for htmx and plain requests, missing blocks, sync and async paths, malformed forms, environment posture, and optional dependencies where relevant.",
+  "Verify render and hypermedia changes through the affected public entry point. Cover htmx and plain requests, missing blocks, sync and async paths, malformed forms, environment posture, and optional dependencies where relevant.",
+  "For sync fast-path changes, measure the affected path against its baseline.",
   "Public behavior moves with docs, examples, scaffolds/templates, benchmarks or no-impact rationale, and a changelog fragment when required.",
   "Every accepted steward finding names proof and collateral or an explicit no-impact reason; user-facing errors name the surface to fix.",
 ]
@@ -140,7 +138,7 @@ invoke = "uv run pytest tests/test_negotiation tests/test_response.py tests/test
 location = "tests/test_negotiation/test_primitives.py"
 
 [check.templating-suite]
-invoke = "uv run pytest tests/templating tests/test_render_plan_fail_loud.py tests/test_suspense.py tests/test_scoped_oob.py tests/contracts/test_oob_pipeline_e2e.py -q"
+invoke = "uv run pytest tests/templating tests/test_render_plan_fail_loud.py tests/test_suspense.py tests/test_scoped_oob.py tests/contracts/test_oob_pipeline_e2e.py tests/contracts/test_shell_outlet_boosted_navigation.py -q"
 location = "tests/test_render_plan_fail_loud.py"
 
 [check.testing-suite]
@@ -297,7 +295,7 @@ path = "src/chirp/templating/AGENTS.md"
 point_of_view = "Protect one named-block template surface for pages, fragments, OOB, Suspense, streaming HTML, and SSE payloads."
 guardrails = ["Missing visible blocks fail with BlockNotFoundError rather than empty swaps.", "Layouts compose; page templates do not override sibling layout blocks.", "Stream, Suspense, and EventStream remain distinct contracts."]
 owns.code = ["src/chirp/templating/"]
-owns.tests = ["tests/templating/", "tests/test_suspense.py", "tests/contracts/test_oob_pipeline_e2e.py"]
+owns.tests = ["tests/templating/", "tests/test_suspense.py", "tests/contracts/test_oob_pipeline_e2e.py", "tests/contracts/test_shell_outlet_boosted_navigation.py"]
 owns.docs = ["docs/hypermedia-footguns.md", "site/content/docs/build-apps/html-fragments/"]
 edges = [{ to = "contracts", type = "verified-by", what = "OOB, composition, and defer rules" }, { to = "server", type = "serialized-by", what = "negotiation" }]
 

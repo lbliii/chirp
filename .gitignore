@@ -85,3 +85,6 @@ ovrtx/
 
 # uv
 uv.lock
+
+# Optional local Graphify source map
+/.chirp-source-map/
