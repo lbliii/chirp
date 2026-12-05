@@ -269,7 +269,7 @@ jobs:
               redirect_exchange()
           PY
           PYTHONPATH="$PWD" uv run --no-sync pytest \
-            "$experiment_dir/test_query_redirect_experiment.py" \
+            -c pyproject.toml "$experiment_dir/test_query_redirect_experiment.py" \
             -q --tb=short --timeout=60 -n 4 --dist loadgroup \
             --cov --cov-report=term --cov-fail-under=0
 
