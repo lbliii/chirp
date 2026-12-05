@@ -24,6 +24,7 @@ A self-hosted layout has one authority for the version, its marked core script. 
 | Submit invalid checkout details, correct them, and navigate through Shipping and Review | Validation keeps entered values visible, and the progress indicator follows the displayed step. | Revisiting an old Review entry shows Personal Info or Shipping at its own URL when the current session is incomplete. Native submissions also display validation errors. |
 | Move a card while an adjacent card has an unsaved edit | The source and destination counts update while the editor keeps its draft and selection. Adding a task updates the board total immediately. | Cancel restores only its card. The active filter also applies to incoming live updates. |
 | Send messages between two signed-in browsers | Each message appears once in order, and the empty-room prompt disappears on the first message. | If a sender types while the response is in flight, that new draft survives. The receiving user keeps their draft and selection. |
+| Add, toggle, and delete a persisted todo | Each mutation carries its CSRF token under the example’s content security policy. Whitespace-only text shows an inline error and preserves the existing list. | With JavaScript disabled, a successful Add follows a 303 redirect and survives a reload. |
 | Generate an SSE app with the default configuration | Its layout, SSE attributes, and emitted stream agree with the configured pin. | Set its managed pin to 2.0.10 and exercise its legacy SSE dialect. |
 
 Use HTTP assertions for negotiation and browser assertions for mutations, focus, and request count. Offline browser tests should load hash-verified bytes for the selected release. Mock the model service to make chat tests deterministic.
@@ -42,7 +43,7 @@ uv run --locked python -c "from importlib.metadata import version; print(version
 
 ## Review the migration inventory
 
-The pinned 4.0.2 upgrade checker reports 159 matches across 38 of 232 scanned files. It consumes static HTML and JavaScript. Rendered-page tests also exercise Python-generated layouts, tool logs and conditional branches. Reproduce the inventory from the repository root:
+The pinned 4.0.2 upgrade checker reports 160 matches across 38 of 232 scanned files. It consumes static HTML and JavaScript. Rendered-page tests also exercise Python-generated layouts, tool logs and conditional branches. Reproduce the inventory from the repository root:
 
 ```sh
 python scripts/htmx4_upgrade_check.py . --check docs/audits/htmx4-default-inventory.json
@@ -50,11 +51,12 @@ python scripts/htmx4_upgrade_check.py . --check docs/audits/htmx4-default-invent
 
 | Matches | Scope and disposition |
 | ---: | --- |
-| 99 | Standalone examples with their own htmx core and ChirpUI examples using unmanaged layouts. These keep the legacy client, its extensions, and the matching server dialect. They are examples of template-owned provisioning. |
+| 96 | Standalone examples with their own htmx core and ChirpUI examples using unmanaged layouts. These keep the legacy client, its extensions, and the matching server dialect. They are examples of template-owned provisioning. |
 | 1 | Contacts uses the native 4.0.2 `hx-disable` attribute to disable its Add button during submission. |
 | 7 | Kanban uses native 4.0.2 `hx-disable` to disable Add and move controls during requests. |
 | 2 | Kanban’s edit form and its Cancel button each declare their own target and swap. Saving and canceling both replace the selected card. |
 | 1 | Chat Room uses the native 4.0.2 `hx-disable` attribute to disable controls during a request. |
+| 4 | Todo uses native `hx-disable` on Add. Each of its three mutation controls sets its own `hx-headers` and request URL. Chromium verifies the CSRF token on all three requests. |
 | 5 | The explicit 2.0.10 managed rollback example uses the legacy SSE extension. Its browser test verifies the matching client, stream, and terminal event. |
 | 3 | The DevTools inheritance fixture intentionally demonstrates implicit inheritance. The Ollama composer has two inheritance matches on its nested form controls. The bundled compatibility extension supplies inheritance, and Chromium exercises submission during streaming. |
 | 22 | DevTools collectors and error diagnostics recognize both generations of lifecycle events and identify removed response headers. These occurrences enable inspection of legacy apps. |

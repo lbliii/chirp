@@ -125,7 +125,7 @@ def test_example_has_no_sse_token_swap_warnings(app_path: Path) -> None:
 @pytest.mark.parametrize(
     ("example", "page", "owns_legacy_sse"),
     [
-        ("standalone/todo", "/", False),
+        ("standalone/pokedex", "/", False),
         ("standalone/dashboard_live", "/", True),
         ("chirpui/pages_shell", "/projects", True),
     ],

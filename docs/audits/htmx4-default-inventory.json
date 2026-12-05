@@ -44,17 +44,17 @@
   "root": ".",
   "scanned_files": 232,
   "files_with_findings": 38,
-  "total_findings": 159,
+  "total_findings": 160,
   "categories": {
     "ext": 49,
-    "inheritance": 7,
-    "old-event": 35,
-    "removed-attr": 43,
+    "inheritance": 10,
+    "old-event": 34,
+    "removed-attr": 42,
     "removed-header": 2,
     "renamed-attr": 23
   },
   "surfaces": {
-    "examples": 118,
+    "examples": 119,
     "framework": 36,
     "tests": 5
   },
@@ -810,23 +810,30 @@
     },
     {
       "path": "examples/standalone/todo/templates/index.html",
-      "line": 36,
-      "category": "old-event",
-      "message": "old event name \"htmx:configRequest\" \u2192 \"htmx:config:request\"",
-      "surface": "examples"
-    },
-    {
-      "path": "examples/standalone/todo/templates/index.html",
-      "line": 43,
+      "line": 5,
       "category": "renamed-attr",
-      "message": "hx-disabled-elt \u2192 rename to hx-disable",
+      "message": "hx-disable \u2192 rename to hx-ignore (hx-disable now means 'disable during request')",
       "surface": "examples"
     },
     {
       "path": "examples/standalone/todo/templates/index.html",
-      "line": 54,
-      "category": "removed-attr",
-      "message": "hx-disinherit is removed \u2192 not needed (inheritance is explicit in v4)",
+      "line": 5,
+      "category": "inheritance",
+      "message": "hx-headers needs :inherited suffix to reach descendants (no request attribute in this file; if this is a base template, the requests are in other files) (this looks like a CSRF token; without :inherited the header does not reach child elements and the server rejects the request)",
+      "surface": "examples"
+    },
+    {
+      "path": "examples/standalone/todo/templates/index.html",
+      "line": 24,
+      "category": "inheritance",
+      "message": "hx-headers needs :inherited suffix to reach descendants (no request attribute in this file; if this is a base template, the requests are in other files) (this looks like a CSRF token; without :inherited the header does not reach child elements and the server rejects the request)",
+      "surface": "examples"
+    },
+    {
+      "path": "examples/standalone/todo/templates/index.html",
+      "line": 28,
+      "category": "inheritance",
+      "message": "hx-headers needs :inherited suffix to reach descendants (no request attribute in this file; if this is a base template, the requests are in other files) (this looks like a CSRF token; without :inherited the header does not reach child elements and the server rejects the request)",
       "surface": "examples"
     },
     {
