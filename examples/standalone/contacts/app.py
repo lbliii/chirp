@@ -164,13 +164,21 @@ def search(request: Request):
 
 
 @app.route("/contacts/{contact_id}/edit", name="contacts.edit")
-def edit_contact(contact_id: int):
-    """Return the inline edit form for a contact row."""
+def edit_contact(request: Request, contact_id: int):
+    """Render the selected editor inline or inside a bookmarked Contacts page."""
     contact = _get_contact(contact_id)
     if contact is None:
         return ("Contact not found", 404)
+    contacts = [] if request.is_narrow_fragment else _get_contacts()
     return (
-        Fragment("contacts.html", "edit_row", contact=contact),
+        Page(
+            "contacts.html",
+            "edit_row",
+            contact=contact,
+            editing_id=contact_id,
+            contacts=contacts,
+            count=len(contacts),
+        ),
         200,
         {"HX-Push-Url": f"/contacts/{contact_id}/edit"},
     )

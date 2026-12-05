@@ -82,33 +82,7 @@
 </div>
 {% endblock %}
 
-{% block contact_table %}
-<table id="contact-table">
-  <thead>
-    <tr>
-      <th>Name</th>
-      <th>Email</th>
-      <th>Actions</th>
-    </tr>
-  </thead>
-  <tbody>
-    {% for contact in contacts %}
-    {{ display_row(contact) }}
-    {% end %}
-    {% unless contacts %}
-    <tr><td colspan="3" class="empty">No contacts found.</td></tr>
-    {% end %}
-  </tbody>
-</table>
-{% endblock %}
-
-{% block contact_row %}
-{% if (contact ?? none) %}{{ display_row(contact) }}{% end %}
-{% endblock %}
-
-{% block edit_row %}
-{% set errors = errors ?? {} %}
-{% if (contact ?? none) %}
+{% def editor(contact, errors) %}
 <tr id="contact-{{ contact.id }}">
   <td>
     <input type="text" name="name" value="{{ contact.name }}" aria-label="Name" form="edit-{{ contact.id }}">
@@ -130,7 +104,34 @@
   </td>
 </tr>
 {% end %}
+
+{% block contact_table %}
+<table id="contact-table">
+  <thead>
+    <tr>
+      <th>Name</th>
+      <th>Email</th>
+      <th>Actions</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for contact in contacts %}
+    {% if contact.id == (editing_id ?? none) %}{{ editor(contact, {}) }}{% else %}{{ display_row(contact) }}{% end %}
+    {% end %}
+    {% unless contacts %}
+    <tr><td colspan="3" class="empty">No contacts found.</td></tr>
+    {% end %}
+  </tbody>
+</table>
 {% endblock %}
+
+{% fragment contact_row %}
+{{ display_row(contact) }}
+{% endfragment %}
+
+{% fragment edit_row %}
+{{ editor(contact, errors ?? {}) }}
+{% endfragment %}
 
 <div id="toast" class="toast" role="status"></div>
 <script>

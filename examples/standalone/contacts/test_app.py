@@ -98,15 +98,16 @@ class TestEditContact:
     async def test_edit_form(self, example_app) -> None:
         """GET /contacts/1/edit returns the inline edit fragment."""
         async with TestClient(example_app) as client:
-            response = await client.get("/contacts/1/edit")
+            response = await client.get("/contacts/1/edit", headers={"HX-Request": "true"})
             assert response.status == 200
+            assert "<table" not in response.text
             assert 'name="name"' in response.text
             assert "Alice Johnson" in response.text
 
     async def test_edit_pushes_url(self, example_app) -> None:
         """The edit fragment pushes a bookmarkable URL."""
         async with TestClient(example_app) as client:
-            response = await client.get("/contacts/1/edit")
+            response = await client.get("/contacts/1/edit", headers={"HX-Request": "true"})
             assert_hx_push_url(response, "/contacts/1/edit")
 
     async def test_save_valid(self, example_app) -> None:

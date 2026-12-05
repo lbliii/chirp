@@ -92,6 +92,29 @@ def test_undo_preserves_another_rows_unsaved_edit(example_app, browser) -> None:
             page.close()
 
 
+def test_restoring_an_edit_keeps_the_contacts_page(browser, example_browser_url: str) -> None:
+    with browser.new_page() as page:
+        route_browser_assets(page, example_browser_url, htmx_browser_assets(HTMX_GA))
+        page.goto(example_browser_url)
+        row = page.locator("#contact-1")
+        edit_url = f"{example_browser_url}/contacts/1/edit"
+        row.get_by_role("button", name="edit").click()
+        expect(page).to_have_url(edit_url)
+        row.get_by_role("button", name="cancel").click()
+        expect(row.get_by_role("button", name="edit")).to_be_visible()
+
+        page.go_back()
+        expect(page).to_have_url(edit_url)
+        expect(page.get_by_role("heading", name="Contacts")).to_be_visible()
+        expect(page.locator("#contact-table #contact-1")).to_have_count(1)
+        expect(row.get_by_role("textbox", name="Name")).to_have_value("Alice Johnson")
+        expect(page.locator("#contact-2")).to_contain_text("Bob Smith")
+
+        page.reload()
+        expect(row.get_by_role("textbox", name="Name")).to_have_value("Alice Johnson")
+        expect(page.locator("#contact-count")).to_have_text("3")
+
+
 def test_add_search_and_delete_with_managed_htmx(example_app, browser) -> None:
     with TestServer(example_app) as server:
         page = browser.new_page()
