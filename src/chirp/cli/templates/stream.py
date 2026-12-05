@@ -143,8 +143,14 @@ STREAM_RESPONSE_HTML = """\
 STREAM_SSE_PANEL_HTML = """\
 {% block sse_panel %}
 <p class="prompt">Prompt: {{ prompt }}</p>
+{% if (__chirp_htmx_tier__ | default("2-managed")) == "4-preview" %}
 {% from "chirp/sse.html" import sse_scope %}
 {{ sse_scope(stream_url, swap="stream_token", sink_class="response", close="close", swap_style="beforeend") }}
+{% else %}
+<div data-hx-ext="sse" data-sse-connect="{{ stream_url }}" data-sse-close="close" data-hx-disinherit="hx-target hx-swap">
+  <div data-sse-swap="stream_token" data-hx-target="this" data-hx-swap="beforeend" class="response"></div>
+</div>
+{% end %}
 {% endblock %}
 
 {% block token %}<span>{{ text_chunk }}</span>{% end %}
@@ -213,13 +219,19 @@ class TestStreamScaffold:
                 }},
             )
             assert response.status == 200
-            assert 'hx-sse:connect="/stream?prompt=Hello"' in response.text
-            assert 'id="stream_token"' in response.text
-            stream = await client.sse("/stream?prompt=Hello", request_type="partial")
+            if app_module.app.config.htmx_version.startswith("4."):
+                assert 'hx-sse:connect="/stream?prompt=Hello"' in response.text
+                assert 'id="stream_token"' in response.text
+                stream = await client.sse("/stream?prompt=Hello", request_type="partial")
+                assert stream.events[0].event is None
+                assert stream.events[0].data.startswith(
+                    '<hx-partial hx-target="#stream_token" hx-swap="beforeend">'
+                )
+            else:
+                assert 'data-sse-connect="/stream?prompt=Hello"' in response.text
+                assert 'data-sse-swap="stream_token"' in response.text
+                stream = await client.sse("/stream?prompt=Hello")
+                assert stream.events[0].event == "stream_token"
             assert stream.events[-1].event == "close"
-            assert stream.events[0].event is None
-            assert stream.events[0].data.startswith(
-                '<hx-partial hx-target="#stream_token" hx-swap="beforeend">'
-            )
             assert "Tokens" in "".join(event.data for event in stream.events)
 """

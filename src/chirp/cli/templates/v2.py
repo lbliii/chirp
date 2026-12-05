@@ -574,6 +574,7 @@ V2_STYLE_CSS = """\
 
 V2_STYLE_CHIRPUI_CSS = """\
 /* Minimal overrides when chirp-ui provides base styles */
+.clock-output:empty::before {{ content: "Connecting..."; }}
 """
 
 V2_CONFTEST_PY = '''\

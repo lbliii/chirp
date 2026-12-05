@@ -188,7 +188,9 @@ async def test_index() -> None:
         response = await client.get("/")
         assert response.status == 200
         assert "AI Chat" in response.text
-        assert 'hx-post="/chat"' in response.text
+        assert 'action="/chat" method="post"' in response.text
+        if app.config.htmx_version.startswith("4."):
+            assert 'hx-post="/chat"' in response.text
 """
 
 AI_ENV_EXAMPLE = """\
