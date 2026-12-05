@@ -9,7 +9,7 @@ from kida import Environment
 
 from chirp._internal.asgi import Receive, Scope, Send
 from chirp.config import AppConfig
-from chirp.context import _current_app
+from chirp.context import _app_runtime
 from chirp.contracts.types import Severity
 from chirp.errors import ConfigurationError, ConsumedAppError
 from chirp.pages.types import LayoutChain, LayoutPreset, OutletSwapMode, PageRoute, Section
@@ -1108,7 +1108,7 @@ class App:
         )
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        with _current_app.set(self):
+        with _app_runtime.set(self._runtime_state):
             await self._runtime.handle(scope, receive, send)
 
     def handle_sync(self, raw: object) -> object | None:
@@ -1253,20 +1253,21 @@ class App:
                 require template_dir or custom kida_env).
         """
         self._ensure_frozen()
-        env = self._runtime_state.kida_env
-        if isinstance(value, InlineTemplate):
+        with _app_runtime.set(self._runtime_state):
+            env = self._runtime_state.kida_env
+            if isinstance(value, InlineTemplate):
+                if env is None:
+                    env = Environment()
+                return env.from_string(value.source).render(value.context)
             if env is None:
-                env = Environment()
-            return env.from_string(value.source).render(value.context)
-        if env is None:
-            msg = (
-                "Fragment/Template return types require kida integration. "
-                "Ensure a template_dir is configured in AppConfig."
-            )
-            raise ConfigurationError(msg)
-        if isinstance(value, Fragment):
-            return render_fragment(env, value)
-        return render_template(env, value)
+                msg = (
+                    "Fragment/Template return types require kida integration. "
+                    "Ensure a template_dir is configured in AppConfig."
+                )
+                raise ConfigurationError(msg)
+            if isinstance(value, Fragment):
+                return render_fragment(env, value)
+            return render_template(env, value)
 
     def _check_not_frozen(self) -> None:
         if self._runtime_state.frozen:

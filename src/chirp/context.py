@@ -19,10 +19,10 @@ from typing import TYPE_CHECKING, Any
 from chirp.http.request import Request
 
 if TYPE_CHECKING:
-    from chirp.app import App
+    from chirp.app.state import RuntimeAppState
 
 
-_current_app: ContextVar[App | None] = ContextVar("chirp_current_app", default=None)
+_app_runtime: ContextVar[RuntimeAppState | None] = ContextVar("chirp_app_runtime", default=None)
 
 # -- Request context --
 

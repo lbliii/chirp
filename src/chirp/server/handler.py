@@ -7,6 +7,7 @@ and sends Response back through ASGI send().
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable, Mapping
 from contextvars import Token
 from dataclasses import replace
@@ -16,7 +17,7 @@ from anyio.to_thread import run_sync
 from kida import Environment
 
 from chirp._internal.asgi import Receive, Scope, Send
-from chirp._internal.invoke import invoke
+from chirp._internal.invoke import _handler_runtime_context, invoke
 from chirp._internal.invoke_plan import InvokePlan
 from chirp.context import force_inline_sync_var, g, request_var
 from chirp.errors import HTTPError
@@ -531,7 +532,8 @@ async def handle_request(
         raise RuntimeError(msg)
 
     try:
-        response = await compiled_handler(request)
+        with _handler_runtime_context.set(None):
+            response = await compiled_handler(request)
         response = enforce_htmx_response_compatibility(
             response,
             manifest=htmx_manifest,
@@ -657,7 +659,11 @@ async def handle_request(
                 captured_context=captured_context,
             )
         case StreamingResponse():
-            await send_streaming_response(response, send, debug=debug, request_id=rid)
+            drain = send_streaming_response(response, send, debug=debug, request_id=rid)
+            if response._runtime_context is None:
+                await drain
+            else:
+                await asyncio.create_task(drain, context=response._runtime_context)
         case FileResponse():
             await send_file_response(
                 response,

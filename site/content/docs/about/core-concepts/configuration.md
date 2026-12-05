@@ -339,6 +339,12 @@ coverage.
 | `i18n_url_prefix` | `bool` | `False` | Provisional i18n option |
 ::::{/dropdown}
 
+When `i18n_enabled=True`, the App loads translations from `i18n_directory`.
+Handler calls to `chirp.i18n.t()`, template translations, and streamed content
+use the serving App’s catalog and request locale. `app.render()` uses that App’s
+catalog and the calling context’s locale. Standalone scripts can configure
+their own catalog with `chirp.i18n.init_catalog()`.
+
 ## Construction-time validation
 
 `AppConfig.__post_init__` enforces a few invariants when you construct the config,

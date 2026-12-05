@@ -66,3 +66,102 @@ async def test_app_without_signals_rejects_its_own_emit(tmp_path):
     async with TestClient(configured), TestClient(empty) as client:
         assert (await client.post("/")).status == 500
         assert ">0</span>" in configured.render(InlineTemplate("{{ signal('n') }}"))
+
+
+async def test_translations_follow_app_during_handlers_nested_renders_and_streams(
+    tmp_path, monkeypatch
+):
+    import json
+    import threading
+
+    from chirp import Stream, Template
+    from chirp.i18n import get_catalog, init_catalog, t
+
+    monkeypatch.setattr("chirp.i18n._catalog", None)
+    standalone = init_catalog(str(tmp_path))
+    render_barrier = threading.Barrier(2, timeout=5)
+
+    def make_app(label):
+        directory = tmp_path / label
+        directory.mkdir()
+        for locale in ("en", "es"):
+            (directory / f"{locale}.json").write_text(json.dumps({"message": f"{label}-{locale}"}))
+        app = App(
+            AppConfig(
+                template_dir=str(directory),
+                i18n_enabled=True,
+                i18n_directory=str(directory),
+                i18n_supported_locales=("en", "es"),
+            )
+        )
+
+        @app.template_global("handler_translation")
+        def handler_translation():
+            return t("message")
+
+        @app.template_global("wait_for_peer")
+        def wait_for_peer():
+            render_barrier.wait()
+            return ""
+
+        source = "{{ handler_translation() }}|{{ t('message') }}|{% trans %}message{% endtrans %}"
+        (directory / "page.html").write_text(source)
+        (directory / "stream.html").write_text("{{ wait_for_peer() }}" + source)
+
+        @app.route("/")
+        def index():
+            assert get_catalog() is not standalone
+            return Template("page.html")
+
+        @app.route("/stream")
+        def stream():
+            return Stream("stream.html")
+
+        return app
+
+    a, b = make_app("first"), make_app("second")
+
+    @b.route("/nested")
+    async def nested():
+        return f"{t('message')} / {a.render(Template('page.html'))} / {t('message')}"
+
+    a.freeze()
+    b.freeze()
+    assert get_catalog() is standalone
+    assert a.render(Template("page.html")) == "first-en|first-en|first-en"
+
+    async with TestClient(a) as first, TestClient(b) as second:
+        spanish = {"Accept-Language": "es"}
+        assert (await second.get("/nested", headers=spanish)).text == (
+            "second-es / first-es|first-es|first-es / second-es"
+        )
+        expected = ["first-es|first-es|first-es", "second-en|second-en|second-en"]
+        for path in ("/", "/stream"):
+            results = await asyncio.gather(first.get(path, headers=spanish), second.get(path))
+            assert [r.text for r in results] == expected
+
+    assert get_catalog() is standalone
+    assert t("message") == "message"
+
+
+async def test_sync_handler_stream_context_is_owned_by_the_dispatch_task():
+    from contextvars import ContextVar
+
+    from chirp._internal.invoke import invoke, take_handler_runtime_context
+
+    label = ContextVar("stream_label")
+    barrier = asyncio.Barrier(2)
+
+    async def capture(name, *, inline):
+        await invoke(label.set, name, inline_sync=inline)
+        await asyncio.wait_for(barrier.wait(), timeout=5)
+        ctx = take_handler_runtime_context()
+        assert ctx is not None
+        return ctx.get(label)
+
+    assert await asyncio.gather(
+        capture("inline", inline=True), capture("worker", inline=False)
+    ) == [
+        "inline",
+        "worker",
+    ]

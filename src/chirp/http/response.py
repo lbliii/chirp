@@ -551,6 +551,9 @@ class StreamingResponse:
     #: never touched in the handler.
     g_snapshot: dict[str, Any] | None = None
 
+    # Context of the handler and middleware that produced the chunks.
+    _runtime_context: contextvars.Context | None = field(default=None, repr=False, kw_only=True)
+
     def with_status(self, status: int) -> StreamingResponse:
         """Return a new StreamingResponse with a different status code."""
         return replace(self, status=status)

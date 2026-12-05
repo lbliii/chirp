@@ -626,6 +626,7 @@ class AppCompiler:
                 secret_key=self._config.secret_key,
             )
             signal_registry.bind_backplane(backplane_plan)
+            self._runtime.signal_emitter = cast("App", app).emit
             self._runtime._signal_backplane_descriptor = backplane_plan.descriptor
             for name, fn in make_signal_globals(
                 signal_registry,
@@ -728,10 +729,15 @@ class AppCompiler:
 
         # Register i18n template global if enabled
         if self._config.i18n_enabled:
-            from chirp.i18n import init_catalog, t
+            from chirp.i18n import MessageCatalog, get_locale
 
-            init_catalog(str(self._config.i18n_directory))
-            self._mutable.template_globals.setdefault("t", t)
+            catalog = MessageCatalog(self._config.i18n_directory)
+            self._runtime.i18n_catalog = catalog
+
+            def _translate(key: str, **kwargs: Any) -> str:
+                return catalog.translate(get_locale(), key, **kwargs)
+
+            self._mutable.template_globals.setdefault("t", _translate)
 
         if self._config.alpine:
             from chirp.server.alpine import alpine_json_config
@@ -815,14 +821,6 @@ class AppCompiler:
 
         # Wire kida's {% trans %} blocks to chirp's i18n catalog
         if self._config.i18n_enabled and self._runtime.kida_env is not None:
-            from chirp.i18n import get_catalog as _get_catalog
-            from chirp.i18n import get_locale
-
-            def _gettext(message: str) -> str:
-                catalog = _get_catalog()
-                if catalog is None:
-                    return message
-                return catalog.translate(get_locale(), message)
 
             def _ngettext(singular: str, plural: str, n: int) -> str:
                 # Plural selection only — chirp's JSON catalogs don't store
@@ -831,7 +829,7 @@ class AppCompiler:
                 # CLDR plural categories requires a catalog format upgrade.
                 return singular if n == 1 else plural
 
-            cast(Any, self._runtime.kida_env).install_gettext_callables(_gettext, _ngettext)
+            cast(Any, self._runtime.kida_env).install_gettext_callables(_translate, _ngettext)
 
         self._runtime.tool_registry = compile_tools(
             [

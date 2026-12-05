@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any
 
 from chirp._internal.asgi import Receive, Scope, Send
 from chirp.config import AppConfig
+from chirp.context import _app_runtime
 from chirp.server.terminal_errors import _plain_error_message
 
 from .state import MutableAppState
@@ -196,9 +197,15 @@ async def single_worker_lifespan(app: App) -> AsyncIterator[None]:
     """Run an in-process app and worker on the task that will serve their requests."""
     app.freeze()
     lifecycle = app._lifecycle
+
+    async def shutdown() -> None:
+        with _app_runtime.set(app._runtime_state):
+            await lifecycle._on_shutdown()
+
     with contextlib.ExitStack() as bindings:
-        await lifecycle._on_startup(bindings)
-        async with _shutdown_on_exit(lifecycle._on_shutdown):
+        with _app_runtime.set(app._runtime_state):
+            await lifecycle._on_startup(bindings)
+        async with _shutdown_on_exit(shutdown):
             await _dispatch_worker_event(app, "pounce.worker.startup")
             async with _shutdown_on_exit(
                 partial(_dispatch_worker_event, app, "pounce.worker.shutdown")

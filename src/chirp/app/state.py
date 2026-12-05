@@ -30,6 +30,7 @@ if TYPE_CHECKING:
     from chirp.data.database import Database
     from chirp.data.schema.types import SchemaSnapshot
     from chirp.health import HealthCheck
+    from chirp.i18n import MessageCatalog
     from chirp.live_blocks import LiveBlockSpec
     from chirp.pages.reactive.bus import ReactiveBus
     from chirp.realtime.signal_backplane import _SignalBackplaneDescriptor
@@ -281,6 +282,8 @@ class RuntimeAppState:
 
     frozen: bool = False
     contracts_ready: bool = False
+    signal_emitter: Callable[..., None] | None = None
+    i18n_catalog: MessageCatalog | None = None
     router: Router | None = None
     middleware: tuple[Callable[..., Any], ...] = ()
     kida_env: Environment | None = None
