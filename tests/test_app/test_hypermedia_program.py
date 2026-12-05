@@ -266,3 +266,58 @@ def test_source_origins_are_semantic_and_public_safe(tmp_path) -> None:
     assert template is not None
     assert template.origin.identifier == "index.html"
     assert target.origin.identifier == "main"
+
+
+def test_target_block_index_preserves_order_filters_and_unresolved_edges() -> None:
+    from itertools import product
+
+    from chirp.app.hypermedia_program import (
+        BlockNode,
+        TargetBlockIndex,
+        TargetNode,
+        TemplateNode,
+        TransitionEdge,
+    )
+
+    names = ("base", "base:é/%", "base%3Aé/%")
+    ids = ("pane", "pane:%", "pane%3A")
+    origin = SourceOrigin("registry", "fixtures")
+    targets = tuple(
+        TargetNode(stable_identity("target", key), key, "slot", True, None, origin) for key in ids
+    )
+    defined = stable_identity("block", names[0], "slot")
+    block = BlockNode(defined, stable_identity("template", names[0]), "slot", origin)
+    templates = tuple(
+        TemplateNode(
+            stable_identity("template", name),
+            name,
+            (defined,) if name == names[0] else (),
+            None,
+            True,
+            True,
+            origin,
+        )
+        for name in names
+    )
+    edges = tuple(
+        TransitionEdge(
+            stable_identity("transition", target.id, template.id),
+            "target_block",
+            target.id,
+            stable_identity("block", template.name, "slot"),
+            template.name == names[0],
+            origin,
+            "declared",
+        )
+        for target, template in product(reversed(targets), reversed(templates))
+    )
+    unrelated = TransitionEdge(
+        "other", "template_block", templates[0].id, defined, True, origin, "inferred"
+    )
+    program = HypermediaProgram(
+        targets=targets, templates=templates, blocks=(block,), transitions=(unrelated, *edges)
+    )
+    index = TargetBlockIndex(program.transitions)
+    for target, template in product((None, "", "unknown", *ids), (None, "", "unknown", *names)):
+        query = {"target_id": target, "template_name": template}
+        assert index.target_block_transitions(**query) == program.target_block_transitions(**query)

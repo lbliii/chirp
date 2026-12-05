@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 
 from kida import Environment
 
+from chirp.app.hypermedia_program import TargetBlockIndex
 from chirp.errors import ConsumedAppError
 from chirp.routing.router import _route_path_has_flask_syntax
 
@@ -700,16 +701,14 @@ def check_with_fragment_targets(
             and not name.startswith(("chirp/", "chirpui/"))
         }
         result.issues.extend(check_landmarks(layout_sources))
-        result.issues.extend(
-            check_page_shell_contracts(
-                snapshot._hypermedia_program,
-            )
+        program = snapshot._hypermedia_program
+        target_index = (
+            TargetBlockIndex(program.transitions)
+            if program is not None and program.targets and program.page_leaf_templates
+            else None
         )
-        result.issues.extend(
-            check_fragment_target_orphans(
-                snapshot._hypermedia_program,
-            )
-        )
+        result.issues.extend(check_page_shell_contracts(program, index=target_index))
+        result.issues.extend(check_fragment_target_orphans(program, index=target_index))
         result.issues.extend(
             check_unreachable_blocks(
                 snapshot.page_leaf_templates,

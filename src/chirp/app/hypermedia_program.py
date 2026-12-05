@@ -134,6 +134,44 @@ class TransitionEdge:
     provenance: Provenance
 
 
+class TargetBlockIndex:
+    """Ordered target-block lookups shared by the checks in a single invocation."""
+
+    __slots__ = ("_by_source", "_by_template", "_edges")
+
+    def __init__(self, transitions: tuple[TransitionEdge, ...]) -> None:
+        edges: list[TransitionEdge] = []
+        by_source: dict[str, list[TransitionEdge]] = {}
+        by_template: dict[str, list[TransitionEdge]] = {}
+        for edge in transitions:
+            if edge.kind != "target_block":
+                continue
+            edges.append(edge)
+            by_source.setdefault(edge.source_id, []).append(edge)
+            # stable_identity escapes colons inside each part. The first two
+            # separators therefore identify the template even for a missing block.
+            parts = edge.destination_id.split(":", 2)
+            if len(parts) == 3 and parts[0] == "block":
+                by_template.setdefault(parts[1], []).append(edge)
+        self._edges = tuple(edges)
+        self._by_source = {key: tuple(rows) for key, rows in by_source.items()}
+        self._by_template = {key: tuple(rows) for key, rows in by_template.items()}
+
+    def target_block_transitions(
+        self, *, target_id: str | None = None, template_name: str | None = None
+    ) -> tuple[TransitionEdge, ...]:
+        """Return matching edges in the same order as the program's transition tuple."""
+        if template_name is not None:
+            rows = self._by_template.get(quote(template_name, safe=""), ())
+            if target_id is None:
+                return rows
+            source_id = stable_identity("target", target_id)
+            return tuple(edge for edge in rows if edge.source_id == source_id)
+        if target_id is not None:
+            return self._by_source.get(stable_identity("target", target_id), ())
+        return self._edges
+
+
 @dataclass(frozen=True, slots=True)
 class HypermediaProgram:
     """Frozen application graph published with runtime state."""

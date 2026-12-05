@@ -26,13 +26,15 @@ Apps can demote globally via
 ``app.override_contract_severity("fragment_target_orphan", Severity.WARNING)``.
 """
 
-from chirp.app.hypermedia_program import HypermediaProgram
+from chirp.app.hypermedia_program import HypermediaProgram, TargetBlockIndex
 
 from .types import ContractIssue, Severity
 
 
 def check_fragment_target_orphans(
     program: HypermediaProgram | None,
+    *,
+    index: TargetBlockIndex | None = None,
 ) -> list[ContractIssue]:
     """Emit ERROR/WARNING issues for targets whose block no template defines."""
     if program is None or not program.page_leaf_templates:
@@ -54,8 +56,11 @@ def check_fragment_target_orphans(
         if template.load_error is not None
     ]
 
+    query = (
+        index.target_block_transitions if index is not None else program.target_block_transitions
+    )
     for target in program.targets:
-        transitions = program.target_block_transitions(target_id=target.target_id)
+        transitions = query(target_id=target.target_id)
         if any(edge.resolved for edge in transitions):
             continue
         severity = Severity.ERROR if target.required else Severity.WARNING
