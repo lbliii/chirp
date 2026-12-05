@@ -62,3 +62,7 @@ Automated wiring proof: `uv run pytest examples/standalone/returns_gallery -q` (
 ## `Stream` and `Suspense` use side pages
 
 `Stream` and `Suspense` each render a full HTML document of their own (the shell is theirs), so they use separate templates (`gallery_stream.html`, `gallery_suspense.html`) linked from the index.
+
+The gallery uses Chirp-managed htmx 4.0.2. The validation form keeps its values
+and controls through a 422 response, and it also works as a native POST.
+The live feed appends five items and closes its connection when it finishes.

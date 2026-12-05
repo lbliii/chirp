@@ -1,12 +1,10 @@
+{% from "chirp/sse.html" import sse_scope %}
 <!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Chirp returns gallery</title>
-  <script src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.10/dist/htmx.min.js"></script>
-  <script src="https://unpkg.com/htmx-ext-sse@2.2.2/sse.js"></script>
-  <script src="https://unpkg.com/htmx-ext-response-targets@2.0.3/response-targets.js"></script>
   <meta name="color-scheme" content="light">
   <style>
     :root { color-scheme: light; }
@@ -54,9 +52,9 @@
 
   <div class="card">
     <span class="pill">Fragment</span>
-    <button hx-get="{{ url_for('fragment') }}" hx-swap="outerHTML">Load fragment</button>
+    <button hx-get="{{ url_for('fragment') }}" hx-target="#fragment-target" hx-swap="outerHTML">Load fragment</button>
     {% block demo_fragment %}
-    <div>Fragment value: <strong>{{ value | default("—") }}</strong></div>
+    <div id="fragment-target">Fragment value: <strong>{{ value | default("—") }}</strong></div>
     {% endblock %}
   </div>
 
@@ -74,8 +72,8 @@
 
   <div class="card">
     <span class="pill">OOB</span>
-    <button hx-post="{{ url_for('oob') }}" hx-target="#oob-primary" hx-swap="innerHTML" hx-disinherit="*">Trigger OOB swap</button>
-    <div id="oob-primary" hx-disinherit="*">
+    <button hx-post="{{ url_for('oob') }}" hx-target="#oob-primary" hx-swap="innerHTML">Trigger OOB swap</button>
+    <div id="oob-primary">
       {% block demo_oob_primary %}
       <div>Primary: <strong>{{ value | default("—") }}</strong></div>
       {% endblock %}
@@ -89,8 +87,12 @@
 
   <div class="card">
     <span class="pill">ValidationError</span>
-    <form hx-post="{{ url_for('validate') }}" hx-target="this" hx-swap="outerHTML" hx-ext="response-targets" hx-target-422="this">
-      {% block demo_form %}
+    {% if accepted ?? false %}
+    <div class="ok">Form accepted: {{ form.name }} &lt;{{ form.email }}&gt;</div>
+    {% else %}
+    {% block demo_form %}
+    <form method="post" action="{{ url_for('validate') }}" hx-post="{{ url_for('validate') }}"
+          hx-target="this" hx-swap="outerHTML" hx-status:422="swap:outerHTML">
       {% set _form = form | default(none) %}
       {% set _errors = errors | default({}) %}
       <label>Name <input name="name" value="{{ _form.name if _form else '' }}"></label>
@@ -98,8 +100,9 @@
       <label>Email <input name="email" value="{{ _form.email if _form else '' }}"></label>
       {% if _errors.email is defined %}<span class="err">{{ _errors.email }}</span>{% endif %}
       <button type="submit">Submit</button>
-      {% endblock %}
     </form>
+    {% endblock %}
+    {% end %}
     {% fragment demo_form_ok %}
     <div class="ok">Form accepted: {{ form.name }} &lt;{{ form.email }}&gt;</div>
     {% end %}
@@ -107,7 +110,9 @@
 
   <div class="card">
     <span class="pill">MutationResult</span>
-    <button hx-post="{{ url_for('mutate') }}" hx-target="this" hx-swap="none">Increment counter</button>
+    <form method="post" action="{{ url_for('mutate') }}" hx-post="{{ url_for('mutate') }}" hx-target="#mutation-counter">
+      <button type="submit">Increment counter</button>
+    </form>
     <div id="mutation-counter">
       {% block demo_mutation_counter %}
       <div>Counter: <strong>{{ count | default(0) }}</strong></div>
@@ -117,11 +122,7 @@
 
   <div class="card">
     <span class="pill">EventStream</span>
-    <div hx-ext="sse" sse-connect="/events" hx-target="this" hx-disinherit="hx-target hx-swap">
-      <div class="log" id="sse-log" sse-swap="message" hx-target="this" hx-swap="beforeend">
-        Connecting…
-      </div>
-    </div>
+    {{ sse_scope("/events", swap="sse-log", sink_class="log", close="close", swap_style="beforeend") }}
     {% fragment demo_sse_item %}
     <div>[{{ index }}] value={{ value }}</div>
     {% end %}

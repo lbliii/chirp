@@ -37,6 +37,8 @@ config = AppConfig(
     template_dir=TEMPLATES_DIR,
     worker_mode="async",
     debug=True,
+    htmx=True,
+    sse_close_event="close",
 )
 app = App(config=config)
 
@@ -54,7 +56,7 @@ def index():
     static content). If you want htmx to get a fragment and browsers to
     get a full page from the same route, use Page instead.
     """
-    return Template("gallery.html", routes=_ROUTES)
+    return Template("gallery.html", routes=_ROUTES, count=_counter["n"])
 
 
 # ---------------------------------------------------------------------------
@@ -236,6 +238,15 @@ async def validate_demo(request: Request):
         errors["name"] = "Name is required."
     if "@" not in form.email:
         errors["email"] = "Valid email required."
+    if not request.is_htmx:
+        return Template(
+            "gallery.html",
+            routes=_ROUTES,
+            count=_counter["n"],
+            form=form,
+            errors=errors,
+            accepted=not errors,
+        ), 422 if errors else 200
     if errors:
         return ValidationError(
             "gallery.html",

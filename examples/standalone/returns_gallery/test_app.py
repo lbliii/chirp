@@ -66,7 +66,7 @@ class TestReturnsGallery:
 
     @pytest.mark.issue(479)
     async def test_eventstream_wiring(self, example_app) -> None:
-        """Page sse-swap listeners must match the wire event names the stream emits."""
+        """The native SSE sink and streamed message payloads agree."""
         async with TestClient(example_app) as client:
             await assert_sse_wired(client, "/", "/events", max_events=7)
 
