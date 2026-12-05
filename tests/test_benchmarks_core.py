@@ -365,3 +365,27 @@ def test_dispatch_counted_only_for_measured_attempts(strategy, monkeypatch):
     assert result.observed_dispatch == "asgi+fused+unattributed"
     result = _RUN.aggregate_rounds([result, result])
     assert len(result.dispatch_rounds) == result.rounds == 2
+
+
+@pytest.mark.parametrize("strategy", ["per-request", "shared-limits"])
+@pytest.mark.parametrize("delivered", [False, True])
+def test_measured_request_latency_is_in_milliseconds(strategy, delivered, monkeypatch):
+    from types import SimpleNamespace
+
+    import httpx
+
+    client_class = httpx.Client
+
+    def handle(request):
+        if delivered:
+            return httpx.Response(200)
+        raise httpx.ConnectError("benchmark failure control", request=request)
+
+    times = iter([1.0, 2.0, 2.125, 3.0])
+    monkeypatch.setattr(_RUN, "time", SimpleNamespace(perf_counter=lambda: next(times)))
+    monkeypatch.setattr(
+        httpx, "Client", lambda **kw: client_class(transport=httpx.MockTransport(handle), **kw)
+    )
+    result = _RUN.run_load_test("http://bench/json", 1, 1, client_strategy=strategy)
+    assert result.avg_ms == result.p50_ms == result.p99_ms == 125
+    assert result.ok == int(delivered)

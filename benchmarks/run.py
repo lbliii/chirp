@@ -313,8 +313,8 @@ def run_load_test(
         try:
             response = client.get(url)
         except httpx.HTTPError:
-            return False, time.perf_counter() - started, "unattributed"
-        latency = time.perf_counter() - started
+            return False, (time.perf_counter() - started) * 1000, "unattributed"
+        latency = (time.perf_counter() - started) * 1000
         path = response.headers.get("x-chirp-bench-path", "") if observe_dispatch else ""
         if path not in ("fused", "asgi"):
             path = "unattributed"
