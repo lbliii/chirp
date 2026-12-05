@@ -1,17 +1,7 @@
 """Islands + htmx Fragment Swap — island inside dynamically swapped content.
 
-Demonstrates the islands lifecycle with htmx swaps: a "Load widget" button
-fetches a fragment containing an island. The runtime unmounts before the swap
-and mounts the new island after. Click "Reload" to swap again — unmount/remount.
-
-Demonstrates:
-- AppConfig(islands=True)
-- Island inside htmx-swapped fragment
-- htmx:beforeSwap / htmx:afterSwap integration
-- Multiple swaps (reload) trigger full unmount/remount cycle
-
-Run:
-    python app.py
+Load a fragment containing a counter island. Each htmx 4 swap unmounts the
+previous island before mounting the replacement with its initial count.
 """
 
 from pathlib import Path
@@ -24,6 +14,7 @@ STATIC_DIR = Path(__file__).parent / "static"
 config = AppConfig(
     template_dir=TEMPLATES_DIR,
     static_dir=STATIC_DIR,
+    htmx=True,
     islands=True,
     debug=True,
 )

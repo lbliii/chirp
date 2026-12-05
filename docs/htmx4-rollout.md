@@ -18,6 +18,7 @@ A self-hosted layout has one authority for the version, its marked core script. 
 | Edit two Contacts rows | Validation and save replace the first row. Undo restores its previous server value. The second input keeps its draft and selection. | A stale or previously used Undo leaves the newer value intact. |
 | Edit the shared Reactive Tasks board in two tabs | The author’s response updates its list once. The other tab receives the updated blocks over one SSE connection and keeps its draft and selection. | Closing a tab updates the remaining viewer count. |
 | Resume the deploy feed after event 2 | The browser sends `Last-Event-ID: 2` and appends events 3–5 once, in order. | The last event closes the stream without another retry. |
+| Reload the counter widget | The outgoing island releases its click handler. The replacement mounts once and increments once per click. | A second reload repeats the same lifecycle. |
 | Generate an SSE app with the default configuration | Its layout, SSE attributes, and emitted stream agree with the configured pin. | Set its managed pin to 2.0.10 and exercise its legacy SSE dialect. |
 
 Use HTTP assertions for negotiation and browser assertions for mutations, focus, and request count. Offline browser tests should load hash-verified bytes for the selected release. Mock the model service to make chat tests deterministic.

@@ -125,6 +125,7 @@ LANE_REGISTRY: dict[str, CapabilityLane] = {
             "htmx_managed/test_browser_smoke.py",
             "contacts/test_browser_smoke.py",
             "reactive_tasks/test_browser_smoke.py",
+            "islands_swap/test_browser_smoke.py",
             "sse_reconnect/test_browser_smoke.py",
             "test_generated_sse_scaffold_uses_one_active_connection[4.0.2]",
             "test_generated_sse_scaffold_uses_one_active_connection[2.0.10]",
