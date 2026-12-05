@@ -37,7 +37,8 @@ classifiers = [
 dependencies = [
     "kida-templates>=0.12.0", # Typed literal block modifiers for enhancement metadata (#347)
     "anyio>=4.0",            # Async runtime (backend-agnostic, structured concurrency)
-    "bengal-pounce>=0.9.0",  # HEAD body suppression across H1/H2/H3 (#554)
+    # Pounce 0.9.2 with the async HTTP/1.1 keep-alive fix (lbliii/pounce#327).
+    "bengal-pounce @ git+https://github.com/lbeezr/pounce.git@067cb45d823bf3e9ce54f99d777dada706e3dc7d",
     "milo-cli>=0.4.1,<0.5",  # Typed CLI registration and deny-by-default agent surfaces (#572)
 ]
 
@@ -126,9 +127,6 @@ Homepage = "https://lbliii.github.io/chirp/"
 Documentation = "https://lbliii.github.io/chirp/"
 Repository = "https://github.com/lbliii/chirp"
 Changelog = "https://github.com/lbliii/chirp/blob/main/CHANGELOG.md"
-
-# No tool.uv.sources table: Chirp is developed as a standalone uv project.
-# Local development, CI, and external installs resolve dependencies from PyPI.
 
 [tool.uv]
 python-preference = "only-managed"

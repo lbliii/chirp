@@ -912,10 +912,7 @@ def test_generated_sse_scaffold_uses_one_active_connection(
         sys.modules.pop("project_paths", None)
 
     assets = htmx_browser_assets(version)
-    # Pounce 0.9.2 may consume the next HTTP/1.1 request in the preceding
-    # request's disconnect monitor. Use separate connections to exercise the
-    # generated SSE route without that cross-version transport race.
-    with TestServer(app, compression=False, max_requests_per_connection=1) as server:
+    with TestServer(app, compression=False) as server:
         page = browser.new_page()
         requests = []
         errors: list[str] = []
