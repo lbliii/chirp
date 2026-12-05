@@ -10,8 +10,8 @@ chirp serving both interfaces from the same app.
 - **Dual interface** — HTML UI at `/` and JSON API at `/api/` from the same data layer
 - **Pokemon cards** — Type-colored badges, stat previews, legendary markers, detail view with stat bars
 - **Search + filter** — htmx-powered search-as-you-type and type filter buttons
-- **Pagination** — `Query.take().skip()` with page navigation
-- **Page rendering** — Full page or fragment depending on htmx request
+- **Pagination** — `Query.take().skip()` with explicit page navigation; the grid also appends the next page as its loading marker enters view
+- **Page rendering** — Full page or fragment through managed htmx 4.0.2; detail and Back links carry the current search, type, page, and view
 - **chirp.data** — SQLite with migrations, `Query` builder, 36 seeded Pokemon
 - **API key auth** — Custom middleware protecting `/api/` routes only
 - **JSON responses** — `dict`/`list` returns for API endpoints, JSON error handlers
