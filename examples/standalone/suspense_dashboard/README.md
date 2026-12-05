@@ -1,15 +1,24 @@
 # Suspense Dashboard
 
-Demonstrates Chirp's `Suspense` return type: the page shell renders instantly with skeleton placeholders, then slow data sources fill in as OOB swaps.
+The initial response paints the dashboard and its loading placeholders. Revenue,
+orders, and visitors load concurrently. Each card replaces its placeholder as
+its loader finishes.
+
+Chirp provisions htmx 4.0.2 through `AppConfig(htmx=True)`. The initial document
+streams each resolved card as a template and script pair, so its update can
+run while the browser is still reading the response.
 
 ## Run
 
 ```bash
-python app.py
+PYTHONPATH=src python examples/standalone/suspense_dashboard/app.py
 ```
 
 ## Test
 
 ```bash
-pytest test_app.py
+uv run pytest examples/standalone/suspense_dashboard -q
 ```
+
+The Chromium smoke test uses local, hash-verified htmx assets and holds each
+loader until it has checked the current dashboard.

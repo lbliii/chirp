@@ -1,8 +1,8 @@
 """Suspense Dashboard — instant shell, deferred data.
 
 Demonstrates Chirp's Suspense return type: the page shell renders instantly
-with skeleton placeholders, then slow data sources fill in as OOB swaps.
-No client framework required.
+with skeleton placeholders, then each card fills in as its data arrives.
+Chirp provisions htmx 4.0.2.
 
 Run:
     python app.py
@@ -16,7 +16,7 @@ from chirp import App, AppConfig, Suspense
 
 TEMPLATES_DIR = Path(__file__).parent / "templates"
 
-config = AppConfig(template_dir=TEMPLATES_DIR, worker_mode="async")
+config = AppConfig(template_dir=TEMPLATES_DIR, worker_mode="async", htmx=True)
 app = App(config=config)
 
 
