@@ -59,12 +59,12 @@ class TestSseScope:
         html = _render(
             env,
             '{% from "chirp/sse.html" import sse_scope %}'
-            '{{ sse_scope("/stream", swap="status", wrapper_class="my-sse") }}',
+            '{{ sse_scope("/stream", swap="status", wrapper_class="my-sse", '
+            'sink_class="visible") }}',
         )
-        assert 'hx-sse:connect="/stream"' in html
-        assert 'hx-target="#status"' in html
-        assert 'id="status"' in html
-        assert "my-sse" in html
+        assert '<div class="my-sse">' in html
+        assert '<div hx-sse:connect="/stream" hx-target="#status" aria-hidden="true"></div>' in html
+        assert '<div id="status" class="visible"></div>' in html
         assert "sse-connect" not in html
         assert "sse-swap" not in html
         assert "hx-disinherit" not in html
@@ -77,3 +77,19 @@ class TestSseScope:
                 '{% from "chirp/sse.html" import sse_scope %}'
                 '{{ sse_scope("/stream", swap="status panel") }}',
             )
+
+    @pytest.mark.parametrize(
+        ("tier", "close_attr"),
+        [("2-managed", "sse-close"), ("4-preview", "hx-sse:close")],
+    )
+    def test_finite_append_scope_with_initial_content(self, tier: str, close_attr: str) -> None:
+        html = _render(
+            _make_env(tier=tier),
+            '{% from "chirp/sse.html" import sse_scope %}'
+            '{% call sse_scope("/stream", swap="status", close="done", swap_style="beforeend") %}'
+            "<p>Waiting</p>{% end %}",
+        )
+        assert f'{close_attr}="done"' in html
+        assert 'hx-swap="beforeend"' in html
+        assert 'class="sse-sink"' in html
+        assert "<p>Waiting</p>" in html

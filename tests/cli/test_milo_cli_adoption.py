@@ -17,6 +17,7 @@ from milo.testing import MCPClient
 from chirp import App, AppConfig
 from chirp.cli import _build_cli
 from chirp.contracts import CheckResult, ContractDiff, ContractIssue, Severity
+from chirp.templating.fragment_target_registry import FragmentTargetRegistry
 
 _ROOT = Path(__file__).resolve().parents[2]
 
@@ -170,31 +171,28 @@ def test_check_mcp_preserves_finding_and_coverage_fields(
         routes_checked=3,
         templates_scanned=2,
     )
-    payload = {
-        "ok": False,
-        "routes_checked": 3,
-        "templates_scanned": 2,
-        "issues": [
-            {
-                "severity": "error",
-                "category": "fragment_target",
-                "message": "Missing target",
-                "template": "pages/index.html",
-                "route": "home",
-                "details": "Register #results before rendering.",
-            }
-        ],
-        "coverage": {"fragment_targets_registered": 0},
-    }
     monkeypatch.setattr(
-        "chirp.cli._check.collect_check_json",
-        lambda *args, **kwargs: (result, payload),
+        "chirp.cli._check.collect_check_diagnostics",
+        lambda *args, **kwargs: (result, FragmentTargetRegistry()),
     )
 
     called = MCPClient(_build_cli()).call("check", app=app_import, coverage=True)
 
     assert called.is_error is False
-    assert called.structured == payload
+    assert called.structured["ok"] is False
+    assert called.structured["routes_checked"] == 3
+    assert called.structured["templates_scanned"] == 2
+    assert called.structured["issues"] == [
+        {
+            "severity": "error",
+            "category": "fragment_target",
+            "message": "Missing target",
+            "template": "pages/index.html",
+            "route": "home",
+            "details": "Register #results before rendering.",
+        }
+    ]
+    assert called.structured["coverage"]["fragment_targets_registered"] == 0
 
 
 @pytest.mark.issue(573)

@@ -11,7 +11,7 @@ infrastructure. Just plain HTTP.
 - **Fragment rendering** — Each message is a kida-rendered HTML fragment pushed to all subscribers via SSE
 - **Session-based usernames** — `SessionMiddleware` + `get_session()` for login
 - **Thread-safe history** — Bounded deque with Lock for recent message storage
-- **Zero client-side JavaScript** — htmx + SSE extension handle everything
+- **Managed htmx** — Native SSE appends messages to the history, leaving the composer separate. A successful send clears the submitted draft if it has not changed.
 
 ## Architecture
 
@@ -49,7 +49,7 @@ pub-sub patterns like `ChatBus` (the `asyncio.Queue` subscriber in one
 thread's event loop can't be woken by `put_nowait` from another).
 
 ```python
-config = AppConfig(template_dir=TEMPLATES_DIR, workers=1, worker_mode="async")
+config = AppConfig(template_dir=TEMPLATES_DIR, workers=1, worker_mode="async", htmx=True)
 ```
 
 ## Why not WebSocket?
@@ -57,4 +57,4 @@ config = AppConfig(template_dir=TEMPLATES_DIR, workers=1, worker_mode="async")
 SSE handles server-to-client push. `hx-post` handles client-to-server commands.
 Together they give you bidirectional communication over plain HTTP — no protocol
 upgrade, no special proxy configuration, no reconnection logic to write. The
-browser's built-in SSE reconnection handles dropped connections automatically.
+managed SSE client reconnects when the connection drops. Reload the page to retrieve recent history.

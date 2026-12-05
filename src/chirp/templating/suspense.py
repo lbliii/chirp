@@ -23,19 +23,21 @@ Pipeline::
     2. Render shell with sync context + ``DEFERRED`` sentinel for awaitable
        keys + the ``__chirp_defer_pending__`` frozenset (``CHIRP_DEFER_PENDING_KEY``)
     3. Yield shell as first chunk (instant first paint)
-    4. Resolve awaitables concurrently (anyio task group)
+    4. Resolve awaitables concurrently
     5. Determine blocks to re-render:
        a. If ``defer_blocks`` is set, use that list directly
        b. Otherwise, discover via ``block_metadata().depends_on``
           and prune ancestor blocks (strict ``depends_on`` superset)
-    6. Render each block with full context
+    6. Render each block once its dependencies resolve
     7. Yield OOB swap chunks (htmx or <template>+<script>)
 """
 
+import asyncio
 import contextvars
 import inspect
 import logging
-from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
+from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable, Mapping
+from contextlib import aclosing
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -50,6 +52,9 @@ from chirp.templating.returns import Suspense
 logger = logging.getLogger("chirp.suspense")
 
 if TYPE_CHECKING:
+    from kida import Template
+    from kida.nodes import Node
+
     from chirp.templating.fragment_target_registry import FragmentTargetRegistry
 
 type DeferEdgeKind = Literal["feeds", "couples"]
@@ -430,6 +435,69 @@ def _close_unstarted_awaitables(awaitables: dict[str, Awaitable[Any]]) -> None:
             close()
 
 
+def _has_opaque_dependencies(template: Template, deferred_keys: frozenset[str]) -> bool:
+    """Recognize templates whose block metadata may miss ambient context reads."""
+    from kida.nodes import CallBlock, Def, Embed, Extends, FromImport, Import, Include
+
+    from chirp.contracts._kida_ast import compiled_template_tree
+
+    tree = compiled_template_tree(template)
+    metadata = template.template_metadata()
+    if tree is None or metadata is None:
+        return True
+    if any(path.split(".", 1)[0] in deferred_keys for path in metadata.top_level_depends_on):
+        return True
+
+    # Includes can be pure yet read a deferred value without naming it in
+    # the block. Dynamic names are omitted even from template.dependencies().
+    work: list[Node] = [tree]
+    while work:
+        node = work.pop()
+        if isinstance(node, (CallBlock, Def, Embed, Extends, FromImport, Import, Include)):
+            return True
+        work.extend(node.iter_child_nodes())
+    return False
+
+
+async def _resolve_deferred(
+    unstarted: dict[str, Awaitable[Any]],
+    schedule: tuple[str, ...],
+    *,
+    progressive: bool,
+) -> AsyncGenerator[tuple[str, Any, Exception | None]]:
+    async def resolve(key: str) -> tuple[str, Any, Exception | None]:
+        try:
+            return key, await unstarted.pop(key), None
+        except Exception as exc:
+            return key, None, exc
+
+    if not progressive:
+        # AnyIO's task group must exit in the task that entered it. Retain the
+        # batched drain on other backends rather than hold its scope over a yield.
+        outcomes: list[tuple[str, Any, Exception | None]] = []
+
+        async def collect(key: str) -> None:
+            outcomes.append(await resolve(key))
+
+        async with anyio.create_task_group() as group:
+            for key in schedule:
+                group.start_soon(collect, key)
+        for outcome in outcomes:
+            yield outcome
+        return
+
+    # The consumer can close the stream from a different task. Retain the
+    # resolver tasks directly instead of spanning yields with a task group.
+    tasks = [asyncio.create_task(resolve(key)) for key in schedule]
+    try:
+        async for task in asyncio.as_completed(tasks):
+            yield task.result()
+    finally:
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+
+
 async def _render_off_loop[T](fn: Callable[[], T]) -> T:
     """Run a discrete, CPU-bound kida render off the event loop (issue #145).
 
@@ -473,6 +541,9 @@ async def render_suspense(
            and ``CHIRP_DEFER_PENDING_KEY`` listing those keys), optionally
            wrapped in the layout chain
         2. One OOB swap chunk per deferred block as its data resolves
+
+    On asyncio (including Pounce), independent blocks stream as loaders finish.
+    Other AnyIO backends retain the batched deferred phase.
 
     Blocks to re-render are determined by:
 
@@ -629,53 +700,12 @@ async def render_suspense(
         **dict.fromkeys(pending, DEFERRED),
         CHIRP_DEFER_PENDING_KEY: frozenset(pending),
     }
-    yield await _render_page_and_wrap(
-        lambda: template.render(shell_ctx),
-        {**layout_ctx, **shell_ctx},
-    )
-
-    # -- Phase 3: Resolve awaitables concurrently, isolating per-key failures --
-    # Each task swallows its OWN exception into ``errors`` so one failing data
-    # source never cancels its siblings (true per-block isolation, issue #158).
-    # Catch ``Exception`` only — ``CancelledError`` / ``KeyboardInterrupt`` /
-    # ``SystemExit`` must still propagate and tear the task group down.
     resolved: dict[str, Any] = {}
     errors: dict[str, BaseException] = {}
 
-    async def _resolve(key: str, awaitable: Awaitable[Any]) -> None:
-        try:
-            resolved[key] = await awaitable
-        except Exception as exc:  # isolate per-block failure (siblings keep resolving)
-            errors[key] = exc
+    unstarted = dict(pending)
 
-    async with anyio.create_task_group() as tg:
-        # Schedule independent defer keys first when a plan exists; coupled
-        # keys still run in the same task group (true concurrency). The
-        # execution DAG documents independence for pool checkout (#950) and
-        # the future defer-independence contract (#949).
-        if defer_plan is not None:
-            independent = defer_plan.independent_keys()
-            schedule = (
-                *(key for key in defer_plan.deferred_keys if key in independent and key in pending),
-                *(key for key in pending if key not in independent),
-            )
-        else:
-            schedule = tuple(pending)
-        for key in schedule:
-            tg.start_soon(_resolve, key, pending[key])
-
-    if errors:
-        logger.warning(
-            "Suspense: %d deferred key(s) failed to resolve for template=%r "
-            "(failed=%r) — shell already sent, replacing those skeletons with "
-            "error indicators while sibling blocks render real data",
-            len(errors),
-            template_name,
-            sorted(errors.keys()),
-            exc_info=errors[next(iter(errors))],
-        )
-
-    async def _emit_error(*, block_name: str, deferred_key: str) -> str:
+    async def _emit_error(deferred_key: str, target_id: str) -> str:
         """Render and OOB-wrap the error fallback for *deferred_key*.
 
         ``block_name`` is the *context key* (not the template block name),
@@ -685,62 +715,36 @@ async def render_suspense(
         """
         fallback_html = await _render_error_html(
             env,
-            block_name=block_name,
+            block_name=deferred_key,
             deferred_key=deferred_key,
             error=errors[deferred_key],
             error_template=error_template,
             error_block=error_block,
             suspense_error_block=suspense.error_block,
         )
-        target_id = defer_map.get(deferred_key, deferred_key)
         if use_htmx_fmt:
             return format_oob_htmx(fallback_html, target_id)
         return format_oob_script(fallback_html, target_id, nonce=_nonce)
 
-    # -- Phase 4: Re-render affected blocks with full context --
-    # blocks_to_render was resolved + validated before the shell was sent.
-    # Errored keys are deliberately absent from full_ctx (they are not in
-    # ``resolved``) so any block that touches one raises in render and hits the
-    # render-time except — the defer_blocks fallback for keys discovery missed.
-    full_ctx = {
-        **layout_ctx,
-        **sync_ctx,
-        **resolved,
-        CHIRP_DEFER_PENDING_KEY: frozenset(),
-    }
-
-    block_deps = template.block_metadata()
-
-    for block_name in blocks_to_render:
+    async def _render_block(block_name: str) -> str:
         target_id = defer_map.get(block_name, block_name)
-
-        # If any deferred key this block depends on failed, render that key's
-        # error fallback instead of attempting the real block render — a sibling
-        # block bound to a resolved key still gets real data below.
-        meta = block_deps.get(block_name)
-        failed_key: str | None = None
-        if meta is not None:
-            for dep_path in meta.depends_on:
-                root_key = dep_path.split(".")[0]
-                if root_key in errors:
-                    failed_key = root_key
-                    break
+        failed_key = next((key for key in errors if key in block_keys[block_name]), None)
         if failed_key is not None:
-            yield await _emit_error(block_name=failed_key, deferred_key=failed_key)
-            continue
+            return await _emit_error(failed_key, target_id)
 
+        block_ctx = {**sync_ctx, **resolved, CHIRP_DEFER_PENDING_KEY: frozenset()}
         try:
             block_html = await _render_off_loop(
-                lambda bn=block_name: template.render_block(bn, full_ctx)
+                lambda: template.render_block(block_name, block_ctx)
             )
             if use_htmx_fmt:
                 if oob_registry is not None:
                     swap, wrap = oob_registry.resolve_serialization(target_id)
                 else:
                     swap, wrap = "true", True
-                yield format_oob_htmx(block_html, target_id, swap, wrap=wrap)
+                return format_oob_htmx(block_html, target_id, swap, wrap=wrap)
             else:
-                yield format_oob_script(block_html, target_id, nonce=_nonce)
+                return format_oob_script(block_html, target_id, nonce=_nonce)
         except Exception as exc:
             logger.warning(
                 "Suspense: error rendering deferred block=%r in template=%r, "
@@ -760,6 +764,77 @@ async def render_suspense(
                 suspense_error_block=suspense.error_block,
             )
             if use_htmx_fmt:
-                yield format_oob_htmx(error_html, target_id)
+                return format_oob_htmx(error_html, target_id)
             else:
-                yield format_oob_script(error_html, target_id, nonce=_nonce)
+                return format_oob_script(error_html, target_id, nonce=_nonce)
+
+    try:
+        yield await _render_page_and_wrap(
+            lambda: template.render(shell_ctx),
+            {**layout_ctx, **shell_ctx},
+        )
+        # The shell has been delivered. Plan when to emit each deferred block.
+        block_metadata = template.block_metadata()
+        block_keys: dict[str, frozenset[str]] = {}
+        dependencies: dict[str, frozenset[str]] = {}
+        all_keys = frozenset(pending)
+        try:
+            progressive = asyncio.current_task() is not None
+        except RuntimeError:
+            progressive = False
+        opaque = (
+            progressive
+            and suspense.defer_blocks is None
+            and len(all_keys) > 1
+            and _has_opaque_dependencies(template, all_keys)
+        )
+        for block in blocks_to_render:
+            meta = block_metadata.get(block)
+            roots = {path.split(".", 1)[0] for path in meta.depends_on} if meta else set()
+            block_keys[block] = all_keys.intersection(roots)
+            if (
+                not progressive
+                or opaque
+                or suspense.defer_blocks is not None
+                or meta is None
+                or meta.is_pure != "pure"
+                or CHIRP_DEFER_PENDING_KEY in roots
+            ):
+                dependencies[block] = all_keys
+            else:
+                dependencies[block] = block_keys[block] or all_keys
+
+        schedule = tuple(pending)
+        if defer_plan is not None:
+            independent = defer_plan.independent_keys()
+            schedule = (
+                *(key for key in defer_plan.deferred_keys if key in independent),
+                *(key for key in pending if key not in independent),
+            )
+        unresolved = set(pending)
+        async with aclosing(
+            _resolve_deferred(unstarted, schedule, progressive=progressive)
+        ) as outcomes:
+            async for key, value, error in outcomes:
+                unresolved.remove(key)
+                if error is None:
+                    resolved[key] = value
+                else:
+                    # A failed source affects only blocks that depend on it.
+                    errors[key] = error
+                    logger.warning(
+                        "Suspense: deferred key=%r failed for template=%r",
+                        key,
+                        template_name,
+                        exc_info=error,
+                    )
+                ready = [
+                    block
+                    for block, required in dependencies.items()
+                    if required.isdisjoint(unresolved)
+                ]
+                for block in ready:
+                    yield await _render_block(block)
+                    del dependencies[block]
+    finally:
+        _close_unstarted_awaitables(unstarted)

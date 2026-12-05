@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import json
+from dataclasses import FrozenInstanceError, replace
+from typing import Any
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from chirp import App
+from chirp.contracts.rules_skill_contract import SkillContractRecord
 from chirp.skill import (
     Envelope,
     Manifest,
@@ -21,6 +24,79 @@ from chirp.skill import (
 def _keypair() -> tuple[Ed25519PrivateKey, bytes]:
     private = Ed25519PrivateKey.generate()
     return private, private.public_key().public_bytes_raw()
+
+
+def test_description_exposes_safe_snapshot_before_and_after_freeze() -> None:
+    private, public = _keypair()
+    skill = Skill("demo", version="1.0", private_key=private, key_id="key")
+
+    @skill.tool("first", scopes=("read", "write"))
+    def first() -> str:
+        return "ok"
+
+    @skill.tool("second")
+    def second() -> str:
+        return "ok"
+
+    before = skill.description
+    assert isinstance(before, SkillContractRecord)
+    assert (before.name, before.version) == ("demo", "1.0")
+    assert before.tools == (("first", ("read", "write")), ("second", ()))
+    assert before.has_signing_key
+    assert (before.public_key, before.content_digest, before.manifest_complete) == ("", "", None)
+    with pytest.raises((FrozenInstanceError, AttributeError)):
+        before.name = "changed"  # type: ignore[misc]  # Exercise the frozen boundary.
+    with pytest.raises(AttributeError):
+        skill.description = before  # type: ignore[misc]  # Exercise the read-only boundary.
+
+    app = App()
+    use_skill(app, skill)
+    app.freeze()
+    after = skill.description
+    assert after.tools == before.tools
+    assert after.public_key == skill.manifest.public_key
+    assert after.content_digest == skill.manifest.content_digest
+    assert after.manifest_complete is True
+    assert before.content_digest == ""  # The earlier snapshot remains unchanged.
+
+    verifier = Skill("verifier", version="1.0", key_id="key", public_key=public)
+
+    @verifier.tool("verify")
+    def verify() -> str:
+        return "ok"
+
+    assert not verifier.description.has_signing_key
+    verifier_app = App()
+    use_skill(verifier_app, verifier)
+    verifier_app.freeze()
+    assert not verifier.description.has_signing_key
+    assert verifier.description.manifest_complete is True
+
+
+def test_use_skill_registers_the_public_description() -> None:
+    class DescribedSkill(Skill):
+        def __getattribute__(self, name: str) -> Any:
+            if name == "_private_key" and object.__getattribute__(self, "guard_key"):
+                raise AssertionError("mount must not read private key material")
+            return super().__getattribute__(name)
+
+        @property
+        def description(self) -> SkillContractRecord:
+            return replace(super().description, version="from-description")
+
+    private, _ = _keypair()
+    skill = DescribedSkill("demo", version="1.0", private_key=private, key_id="key")
+    skill.guard_key = False
+
+    @skill.tool("echo")
+    def echo() -> str:
+        return "ok"
+
+    skill.guard_key = True
+    app = App()
+    use_skill(app, skill)
+    record = app._contract_check_snapshot().extras["skills"][0]
+    assert record.version == "from-description"
 
 
 @pytest.mark.issue(970)

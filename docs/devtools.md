@@ -6,7 +6,9 @@ off in production.
 
 DevTools is native Chirp runtime wiring. Debug assets, browser reload, internal
 debug endpoints, and framework-owned routes are published during app freeze as
-internal wiring and validated by `app.check()`. Browser code listens to public
+internal wiring and validated by `app.check()`. The first request for the debug
+script assembles its packaged JavaScript on a worker thread. Later requests
+reuse the same script. Browser code listens to public
 htmx lifecycle events, but Chirp-owned facts such as render intent, render-plan
 metadata, and EventStream lifecycle traces come from the server.
 

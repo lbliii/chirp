@@ -1,0 +1,1 @@
+Concurrent startup and first requests now wait for debug contract validation. A failed check prevents further startup or request handling on that App. The chirp-ui Alpine validation probe can run paired startup and shutdown hooks for its own GET while independent requests wait.

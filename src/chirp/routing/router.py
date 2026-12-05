@@ -164,16 +164,16 @@ class Router:
         match = router.match("GET", "/users/42")
     """
 
-    __slots__ = ("_compiled", "_root", "_route_shapes")
+    __slots__ = ("_root", "_route_shapes", "_route_table")
 
     def __init__(self) -> None:
         self._root = _TrieNode()
         self._route_shapes: dict[tuple[tuple[str, str], ...], dict[str, Route]] = {}
-        self._compiled = False
+        self._route_table: tuple[Route, ...] | None = None
 
     def add(self, route: Route) -> None:
         """Add a route to the router. Must be called before compile()."""
-        if self._compiled:
+        if self._route_table is not None:
             msg = "Cannot add routes after compilation."
             raise RuntimeError(msg)
 
@@ -253,16 +253,17 @@ class Router:
 
     @property
     def routes(self) -> list[Route]:
-        """Return all registered routes.
+        """Return a caller-owned list of the registered routes."""
+        return list(self.route_table)
 
-        Traverses the trie to collect every unique Route object.
-        Useful for introspection and contract validation.
-
-        """
-        seen: set[int] = set()
+    @property
+    def route_table(self) -> tuple[Route, ...]:
+        """Read-only routes in trie traversal order, shared once compiled."""
+        if self._route_table is not None:
+            return self._route_table
         result: list[Route] = []
-        self._collect_routes(self._root, seen, result)
-        return result
+        self._collect_routes(self._root, set(), result)
+        return tuple(result)
 
     def _collect_routes(
         self,
@@ -292,7 +293,7 @@ class Router:
 
     def compile(self) -> None:
         """Freeze the router. No more routes can be added."""
-        self._compiled = True
+        self._route_table = self.route_table
 
     def match(self, method: str, path: str) -> RouteMatch:
         """Match a request path and method against compiled routes.

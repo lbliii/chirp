@@ -1,6 +1,7 @@
 """Chirp DevTools lifecycle compatibility proof for htmx 2 and htmx 4."""
 
 import asyncio
+import os
 import threading
 from pathlib import Path
 
@@ -20,6 +21,8 @@ from chirp.middleware.csp_nonce import CSPNonceMiddleware
 TEMPLATES_DIR = Path(__file__).parent / "templates"
 PREVIEW_TEMPLATES_DIR = Path(__file__).parent / "preview_templates"
 SIGNAL_PREVIEW_TEMPLATES_DIR = Path(__file__).parent / "signal_preview_templates"
+_MANAGED_VERSION = os.environ.get("CHIRP_DEVTOOLS_HTMX_VERSION")
+_VERSION_OVERRIDE = {"htmx_version": _MANAGED_VERSION} if _MANAGED_VERSION else {}
 
 TIMING_LISTENER_JS = b"""window.__timingEvents = [];
 function timingMarker(event, attribute) {
@@ -69,9 +72,9 @@ preview_app = App(
     config=AppConfig(
         template_dir=PREVIEW_TEMPLATES_DIR,
         htmx=True,
-        htmx_version="4.0.0-beta5",
         debug=True,
         sse_retry_ms=100,
+        **_VERSION_OVERRIDE,
     )
 )
 preview_app.add_middleware(CSPNonceMiddleware(style_unsafe_inline=True))
@@ -80,8 +83,9 @@ signal_preview_app = App(
     config=AppConfig(
         template_dir=SIGNAL_PREVIEW_TEMPLATES_DIR,
         htmx=True,
-        htmx_version="4.0.0-beta5",
         debug=True,
+        sse_heartbeat_interval=1.0,
+        **_VERSION_OVERRIDE,
     )
 )
 
@@ -281,7 +285,7 @@ def preview_events(request: Request):
             id="2",
         )
         yield SSEEvent(data="named payload", event="notice")
-        # Keep native EventSource reconnect proof fast on loaded CI runners.
+        # Keep native SSE reconnect proof fast on loaded CI runners.
         yield SSEEvent(data="cursor", event="cursor", id="3", retry=100)
         # A clean EOF makes reconnect behavior independent from the separate
         # generator-error event below.

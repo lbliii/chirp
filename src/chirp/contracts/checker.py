@@ -11,6 +11,8 @@ from typing import TYPE_CHECKING
 
 from kida import Environment
 
+from chirp.app.hypermedia_program import TargetBlockIndex
+from chirp.errors import ConsumedAppError
 from chirp.routing.router import _route_path_has_flask_syntax
 
 from .declarations import FormContract, FragmentContract, SSEContract
@@ -126,8 +128,6 @@ from .template_scan import (
     extract_targets_from_source,
     extract_template_references,
     extract_wizard_form_ids,
-    load_template_inventory,
-    load_template_sources,
     resolve_template_reference,
 )
 from .types import CheckResult, ContractCoverage, ContractIssue, Severity
@@ -145,18 +145,17 @@ _MODULE_TEMPLATE_CONST_PATTERN = re.compile(
 if TYPE_CHECKING:
     from chirp.app import App
     from chirp.app.state import ContractCheckSnapshot
-    from chirp.data.schema.types import SchemaSnapshot
+    from chirp.templating.fragment_target_registry import FragmentTargetRegistry
 
 
 def _build_coverage(snapshot: ContractCheckSnapshot) -> ContractCoverage:
-    routes = tuple(getattr(snapshot.router, "routes", ()))
     post_routes = 0
     post_routes_with_form_contract = 0
     mounted_page_routes = 0
     mounted_page_routes_with_contract = 0
     webmcp_projections_declared = 0
     webmcp_parameters_declared = 0
-    for route in routes:
+    for route in snapshot.router.route_table:
         contract = getattr(route.handler, "_chirp_contract", None)
         if "POST" in getattr(route, "methods", frozenset()):
             post_routes += 1
@@ -187,23 +186,6 @@ def _build_coverage(snapshot: ContractCheckSnapshot) -> ContractCoverage:
         webmcp_projections_compiled=len(snapshot.extras.get("webmcp_valid_tools", ())),
         webmcp_parameters_declared=webmcp_parameters_declared,
     )
-
-
-def _build_contract_schema(migrations_dir: str | None) -> SchemaSnapshot | None:
-    """Build the declared schema snapshot from a migrations directory, or None.
-
-    Mirrors ``chirp.app._build_contract_schema`` for the fallback snapshot
-    builder. Returns ``None`` for db-less apps so the ``data`` shape contract is
-    a silent no-op, and swallows malformed-migration errors (data is optional).
-    """
-    if not migrations_dir:
-        return None
-    try:
-        from chirp.data.schema.parse import schema_from_migrations
-
-        return schema_from_migrations(migrations_dir)
-    except Exception:
-        return None
 
 
 def _handler_module(handler: object) -> types.ModuleType | None:
@@ -407,76 +389,6 @@ def _collect_defer_blocks_templates(router: object) -> frozenset[str]:
     return frozenset(exempt)
 
 
-def _build_snapshot(app: App) -> ContractCheckSnapshot:
-    snapshot_builder = getattr(app, "_contract_check_snapshot", None)
-    if callable(snapshot_builder):
-        return snapshot_builder()
-    app._ensure_frozen()
-    router = app._router
-    if router is None:
-        msg = "No router available — app may not have routes."
-        raise RuntimeError(msg)
-    from chirp.app.state import ContractCheckSnapshot as _Snapshot
-
-    kida_env = app._kida_env
-    ts: dict[str, str] = {}
-    if kida_env is not None and kida_env.loader is not None:
-        ts = load_template_sources(kida_env)
-
-    migrations_dir = getattr(app._mutable_state, "migrations_dir", None)
-    schema = _build_contract_schema(migrations_dir)
-
-    return _Snapshot(
-        router=router,
-        kida_env=kida_env,
-        layout_chains=getattr(app, "_discovered_layout_chains", []),
-        page_route_paths=getattr(app, "_page_route_paths", set()),
-        page_leaf_templates=getattr(app, "_page_leaf_templates", set()),
-        page_templates=getattr(app, "_page_templates", set()),
-        fragment_target_registry=app._mutable_state.fragment_target_registry,
-        islands_contract_strict=app.config.islands_contract_strict,
-        oob_registry=getattr(app._runtime_state, "oob_registry", None),
-        sections=getattr(app._mutable_state, "sections", {}),
-        permission_registry=frozenset(getattr(app._mutable_state, "permission_registry", set())),
-        policy_registry=frozenset(getattr(app._mutable_state, "policy_registry", {})),
-        scope_registry=frozenset(getattr(app._mutable_state, "scope_registry", set())),
-        route_metas=getattr(app._mutable_state, "route_metas", {}),
-        route_templates=getattr(app._mutable_state, "route_templates", {}),
-        discovered_routes=getattr(app._mutable_state, "discovered_routes", []),
-        page_handler_findings=list(getattr(app._mutable_state, "page_handler_findings", [])),
-        route_name_collisions=dict(getattr(app._runtime_state, "route_name_collisions", {})),
-        mount_app_skips=list(getattr(app._mutable_state, "mount_app_skips", [])),
-        plugin_quarantines=list(getattr(app._mutable_state, "plugin_quarantines", [])),
-        template_sources=ts,
-        extras=dict(getattr(app._mutable_state, "contract_check_data", {})),
-        signal_names=_signal_names(app),
-        schema=schema,
-        _hypermedia_program=getattr(app._runtime_state, "hypermedia_program", None),
-        _signal_graph=getattr(app._runtime_state, "_signal_graph", None),
-        _suspense_defer_dag=getattr(app._runtime_state, "_suspense_defer_dag", None),
-        _htmx_manifest=getattr(app._runtime_state, "htmx_manifest", None),
-        _signal_backplane_descriptor=getattr(
-            app._runtime_state, "_signal_backplane_descriptor", None
-        ),
-    )
-
-
-def _signal_names(app: App) -> frozenset[str]:
-    """Return every registered signal/derived producer name for the snapshot."""
-    registry = getattr(app._mutable_state, "signal_registry", None)
-    if registry is None:
-        return frozenset()
-    return registry.names
-
-
-def _session_signal_names(app: App) -> frozenset[str]:
-    """Return every session-scoped signal/derived name for contract checks."""
-    registry = getattr(app._mutable_state, "signal_registry", None)
-    if registry is None:
-        return frozenset()
-    return registry.session_names
-
-
 def _issue_with_template_aliases(
     issue: ContractIssue,
     aliases_by_canonical: dict[str, tuple[str, ...]],
@@ -492,12 +404,18 @@ def _issue_with_template_aliases(
     return dataclasses.replace(issue, details=details)
 
 
-def _mixed_audience_derived_names(app: App) -> frozenset[str]:
-    """Return derived signals whose deps span global and session audiences."""
-    registry = getattr(app._mutable_state, "signal_registry", None)
-    if registry is None:
-        return frozenset()
-    return registry.mixed_audience_derived_names
+def plugin_failure_issue(name: str, exc: Exception) -> ContractIssue:
+    """Report a failed check without retaining its exception or application data."""
+    return ContractIssue(
+        severity=Severity.ERROR,
+        category="plugin_check_error",
+        message=(f"Custom check '{name}' raised {type(exc).__name__} before it produced findings."),
+        details=(
+            f"Repair surface: custom check {name!r}. Inspect its local "
+            "implementation; exception text is omitted so contract output "
+            "cannot leak credentials, private paths, or application data."
+        ),
+    )
 
 
 def check_hypermedia_surface(app: App, *, deploy: bool = False) -> CheckResult:
@@ -516,9 +434,27 @@ def check_hypermedia_surface(app: App, *, deploy: bool = False) -> CheckResult:
             real ``app.config`` is never mutated. Tighten-only: a genuinely
             deploy-ready app still passes.
     """
+    result, _ = check_with_fragment_targets(app, deploy=deploy)
+    return result
+
+
+def check_with_fragment_targets(
+    app: App, *, deploy: bool = False
+) -> tuple[CheckResult, FragmentTargetRegistry | None]:
+    """Run one validation and return its snapshot's registry for terminal reporting."""
     result = CheckResult()
     try:
-        snapshot = _build_snapshot(app)
+        snapshot = app._contract_check_snapshot()
+    except ConsumedAppError as exc:
+        result.issues.append(
+            ContractIssue(
+                severity=Severity.ERROR,
+                category="setup",
+                message="Run contract checks on the parent app that mounted this app.",
+                details=str(exc),
+            )
+        )
+        return result, None
     except RuntimeError:
         result.issues.append(
             ContractIssue(
@@ -528,14 +464,12 @@ def check_hypermedia_surface(app: App, *, deploy: bool = False) -> CheckResult:
                 details="Register at least one route or mount pages before calling app.check().",
             )
         )
-        return result
+        return result, None
     router = snapshot.router
     kida_env = snapshot.kida_env
     result.coverage = _build_coverage(snapshot)
-    middleware_list = getattr(getattr(app, "_mutable_state", None), "middleware_list", [])
-    middleware_priorities = getattr(
-        getattr(app, "_mutable_state", None), "middleware_priorities", None
-    )
+    middleware_list = list(snapshot._user_middleware)
+    middleware_priorities = list(snapshot._middleware_priorities)
 
     # Deploy-preflight posture (#160): the env-aware rules below decide severity
     # from config.env. To answer "would this app pass in production?" without a
@@ -560,6 +494,11 @@ def check_hypermedia_surface(app: App, *, deploy: bool = False) -> CheckResult:
     result.issues.extend(check_plugin_quarantine(snapshot.plugin_quarantines))
     result.issues.extend(check_debug_wiring(snapshot.debug_wiring))
     result.issues.extend(check_template_declarations(snapshot._hypermedia_program))
+    result.issues.extend(
+        check_mcp_legacy_offramp(
+            getattr(app, "tools", None), mcp_path=getattr(app.config, "mcp_path", "/mcp")
+        )
+    )
     from chirp.contracts.rules_signal_backplane import check_signal_bus_single_worker
 
     result.issues.extend(
@@ -576,30 +515,27 @@ def check_hypermedia_surface(app: App, *, deploy: bool = False) -> CheckResult:
     check_inline_templates(router, result)
 
     template_sources = snapshot.template_sources
-    if kida_env is not None and kida_env.loader is not None and not template_sources:
-        template_sources = load_template_sources(kida_env)
     template_aliases = getattr(kida_env, "template_aliases", None) if kida_env is not None else None
     alias_to_canonical: dict[str, str] = {}
     aliases_by_canonical: dict[str, tuple[str, ...]] = {}
-    if kida_env is not None and kida_env.loader is not None:
-        inventory = load_template_inventory(kida_env)
-        if inventory.sources == template_sources:
-            referenced_for_identity = (
-                set(referenced_templates_from_routes)
-                | set(snapshot.page_templates)
-                | set(snapshot.page_leaf_templates)
+    inventory = snapshot._template_inventory
+    if inventory is not None and inventory.sources == template_sources:
+        referenced_for_identity = (
+            set(referenced_templates_from_routes)
+            | set(snapshot.page_templates)
+            | set(snapshot.page_leaf_templates)
+        )
+        if snapshot._hypermedia_program is not None:
+            referenced_for_identity.update(snapshot._hypermedia_program.declared_template_names)
+        for template_name, source in template_sources.items():
+            referenced_for_identity.update(
+                resolve_template_reference(reference, template_name, template_aliases)
+                for reference in extract_template_references(source)
             )
-            if snapshot._hypermedia_program is not None:
-                referenced_for_identity.update(snapshot._hypermedia_program.declared_template_names)
-            for template_name, source in inventory.sources.items():
-                referenced_for_identity.update(
-                    resolve_template_reference(reference, template_name, template_aliases)
-                    for reference in extract_template_references(source)
-                )
-            canonical_scan = inventory.canonicalize(referenced_for_identity)
-            template_sources = canonical_scan.sources
-            alias_to_canonical = canonical_scan.alias_to_canonical
-            aliases_by_canonical = canonical_scan.aliases_by_canonical
+        canonical_scan = inventory.canonicalize(referenced_for_identity)
+        template_sources = canonical_scan.sources
+        alias_to_canonical = canonical_scan.alias_to_canonical
+        aliases_by_canonical = canonical_scan.aliases_by_canonical
     template_issue_start = len(result.issues)
     result.issues.extend(check_query_contracts(router, template_sources, middleware_list))
     if kida_env is not None and kida_env.loader is not None:
@@ -751,11 +687,14 @@ def check_hypermedia_surface(app: App, *, deploy: bool = False) -> CheckResult:
         result.issues.extend(check_sse_token_swap_mode(template_sources, router))
         result.issues.extend(check_sse_eager_connect(template_sources))
         result.issues.extend(check_signal_bindings(template_sources, snapshot.signal_names))
-        result.issues.extend(check_signal_scope(middleware_list, _session_signal_names(app)))
+        signal_graph = snapshot._signal_graph
+        if signal_graph is not None:
+            result.issues.extend(check_signal_scope(middleware_list, signal_graph.session_names))
         result.issues.extend(check_signal_connect_budget(template_sources))
-        result.issues.extend(
-            check_signal_mixed_audience_derived(_mixed_audience_derived_names(app))
-        )
+        if signal_graph is not None:
+            result.issues.extend(
+                check_signal_mixed_audience_derived(signal_graph.mixed_audience_derived_names)
+            )
         result.issues.extend(
             check_layout_chains(
                 snapshot.layout_chains,
@@ -776,16 +715,14 @@ def check_hypermedia_surface(app: App, *, deploy: bool = False) -> CheckResult:
             and not name.startswith(("chirp/", "chirpui/"))
         }
         result.issues.extend(check_landmarks(layout_sources))
-        result.issues.extend(
-            check_page_shell_contracts(
-                snapshot._hypermedia_program,
-            )
+        program = snapshot._hypermedia_program
+        target_index = (
+            TargetBlockIndex(program.transitions)
+            if program is not None and program.targets and program.page_leaf_templates
+            else None
         )
-        result.issues.extend(
-            check_fragment_target_orphans(
-                snapshot._hypermedia_program,
-            )
-        )
+        result.issues.extend(check_page_shell_contracts(program, index=target_index))
+        result.issues.extend(check_fragment_target_orphans(program, index=target_index))
         result.issues.extend(
             check_unreachable_blocks(
                 snapshot.page_leaf_templates,
@@ -834,19 +771,8 @@ def check_hypermedia_surface(app: App, *, deploy: bool = False) -> CheckResult:
         )
         result.issues.extend(check_duplicate_routes(discovered))
         result.issues.extend(check_section_tab_hrefs(snapshot.sections, snapshot.page_route_paths))
-        providers = getattr(app._mutable_state, "providers", None)
-        result.issues.extend(
-            check_context_provider_signatures(
-                discovered,
-                providers,
-            )
-        )
-        result.issues.extend(
-            check_context_cascade(
-                discovered,
-                providers,
-            )
-        )
+        result.issues.extend(check_context_provider_signatures(discovered, snapshot.provider_types))
+        result.issues.extend(check_context_cascade(discovered, snapshot.provider_types))
         result.issues.extend(
             check_island_mounts(template_sources, strict=snapshot.islands_contract_strict)
         )
@@ -869,18 +795,10 @@ def check_hypermedia_surface(app: App, *, deploy: bool = False) -> CheckResult:
                 snapshot.extras.get("webmcp_valid_tools", ()),
             )
         )
-        tool_registry = getattr(getattr(app, "_runtime_state", None), "tool_registry", None)
-        result.issues.extend(
-            check_mcp_legacy_offramp(
-                tool_registry,
-                mcp_path=getattr(getattr(app, "config", None), "mcp_path", "/mcp"),
-            )
-        )
         result.issues.extend(check_oob_targets(template_sources, all_ids))
         result.issues.extend(check_duplicate_static_ids(template_sources))
-        signal_registry = getattr(app._mutable_state, "signal_registry", None)
         result.issues.extend(
-            check_oob_fragment_producers(template_sources, router, signal_registry)
+            check_oob_fragment_producers(template_sources, router, snapshot._signal_fragment_blocks)
         )
         # OOB registry coverage: warn when registered blocks are missing from layouts
         layout_template_names: list[str] = []
@@ -956,9 +874,7 @@ def check_hypermedia_surface(app: App, *, deploy: bool = False) -> CheckResult:
         result.issues.extend(check_template_privacy(kida_env, template_sources))
 
         # Reactive bus contract checks (if a DependencyIndex is registered)
-        reactive_index = getattr(app, "_reactive_index", None) or snapshot.extras.get(
-            "reactive_index"
-        )
+        reactive_index = snapshot.extras.get("reactive_index")
         if reactive_index is not None:
             result.issues.extend(check_reactive_block_existence(reactive_index, kida_env))
             result.issues.extend(check_reactive_derivation_dag(reactive_index))
@@ -1295,8 +1211,9 @@ def check_hypermedia_surface(app: App, *, deploy: bool = False) -> CheckResult:
     # rule is wrapped so an analysis error returns [] and never crashes check().
     result.issues.extend(check_shapecheck(snapshot))
 
-    live_blocks = getattr(app._mutable_state, "live_blocks", {})
-    result.issues.extend(check_live_blocks(live_blocks, router, snapshot.route_templates, kida_env))
+    result.issues.extend(
+        check_live_blocks(snapshot.live_blocks, router, snapshot.route_templates, kida_env)
+    )
 
     if aliases_by_canonical:
         result.issues[template_issue_start:] = [
@@ -1305,33 +1222,15 @@ def check_hypermedia_surface(app: App, *, deploy: bool = False) -> CheckResult:
         ]
 
     # Run registered plugin checks
-    registered_checks = getattr(app, "_mutable_state", None)
-    if registered_checks is not None:
-        for check_fn in getattr(registered_checks, "contract_checks", ()):
-            try:
-                check_fn(snapshot, result)
-            except Exception as exc:
-                name = getattr(check_fn, "__name__", None) or type(check_fn).__name__
-                result.issues.append(
-                    ContractIssue(
-                        severity=Severity.ERROR,
-                        category="plugin_check_error",
-                        message=(
-                            f"Custom check '{name}' raised {type(exc).__name__} "
-                            "before it produced findings."
-                        ),
-                        details=(
-                            f"Repair surface: custom check {name!r}. Inspect its local "
-                            "implementation; exception text is omitted so contract output "
-                            "cannot leak credentials, private paths, or application data."
-                        ),
-                    )
-                )
+    for check_fn in snapshot._contract_checks:
+        try:
+            check_fn(snapshot, result)
+        except Exception as exc:
+            name = getattr(check_fn, "__name__", None) or type(check_fn).__name__
+            result.issues.append(plugin_failure_issue(name, exc))
 
     # Apply severity overrides as post-processing
-    overrides: dict[str, Severity] = {}
-    if registered_checks is not None:
-        overrides = getattr(registered_checks, "contract_severity_overrides", {})
+    overrides = snapshot._severity_overrides
     if overrides:
         result.issues = [
             ContractIssue(
@@ -1347,4 +1246,4 @@ def check_hypermedia_surface(app: App, *, deploy: bool = False) -> CheckResult:
             for issue in result.issues
         ]
 
-    return result
+    return result, snapshot.fragment_target_registry

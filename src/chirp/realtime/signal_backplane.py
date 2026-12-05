@@ -147,6 +147,13 @@ class _SignalBackplaneCoordinator:
     def distributed(self) -> bool:
         return self._plan.descriptor.backend == "redis"
 
+    def for_lifespan(self) -> _SignalBackplaneCoordinator:
+        """Reuse a live transport or create a fresh owner after shutdown."""
+        with self._lock:
+            if self._closed:
+                return _SignalBackplaneCoordinator(self._plan, self._bus)
+        return self
+
     async def start(self) -> None:
         if not self.distributed:
             return

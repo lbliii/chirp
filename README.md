@@ -18,6 +18,9 @@ Build the app on the server without maintaining a parallel SPA, a second set of
 partials, or a JavaScript build pipeline. Install as **`bengal-chirp`**, import as
 **`chirp`**. Python 3.14+ required.
 
+Lawrence Lane created Chirp at [lbliii/chirp](https://github.com/lbliii/chirp),
+its primary repository. He developed the htmx 4 migration on [his fork](https://github.com/lbeezr/chirp).
+
 ## Why Chirp
 
 Server-rendered applications often split a single interaction across page templates,

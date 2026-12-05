@@ -14,10 +14,10 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
-from chirp import App, AppConfig, FormAction, Fragment, Page, Request, ValidationError
+from chirp import App, AppConfig, FormAction, Fragment, Page, Request, Template, ValidationError
 from chirp.data import Query
 from chirp.middleware.csrf import CSRFMiddleware
-from chirp.middleware.security_headers import SecurityHeadersMiddleware
+from chirp.middleware.security_headers import SecurityHeadersConfig, SecurityHeadersMiddleware
 from chirp.middleware.sessions import SessionConfig, SessionMiddleware
 
 TEMPLATES_DIR = Path(__file__).parent / "templates"
@@ -44,7 +44,12 @@ ALL_TODOS = Query(Todo, "todos").order_by("id")
 # ---------------------------------------------------------------------------
 
 app = App(
-    config=AppConfig(template_dir=TEMPLATES_DIR),
+    config=AppConfig(
+        template_dir=TEMPLATES_DIR,
+        static_dir=TEMPLATES_DIR.parent / "static",
+        htmx=True,
+        csp_nonce_enabled=True,
+    ),
     db=f"sqlite:///{DB_PATH}",
     migrations=str(MIGRATIONS_DIR),
 )
@@ -52,7 +57,8 @@ _secret = os.environ.get("SESSION_SECRET_KEY", "dev-only-not-for-production")
 
 app.add_middleware(SessionMiddleware(SessionConfig(secret_key=_secret)))
 app.add_middleware(CSRFMiddleware())
-app.add_middleware(SecurityHeadersMiddleware())
+# The nonce middleware supplies the policy for managed scripts.
+app.add_middleware(SecurityHeadersMiddleware(SecurityHeadersConfig(content_security_policy=None)))
 
 # No custom filter needed — using inline ternary in the template instead:
 #   class="{{ 'done' if todo.done else '' }}"
@@ -73,15 +79,14 @@ async def index():
 async def add_todo(request: Request):
     """Add a todo with an htmx fragment and a plain-POST redirect fallback."""
     form = await request.form()
-    text = (form.get("text") or "").strip()
+    draft = form.get("text") or ""
+    text = draft.strip()
     if not text:
         todos = await ALL_TODOS.fetch(app.db)
-        return ValidationError(
-            "index.html",
-            "todo_list",
-            error="Todo text is required",
-            todos=todos,
-        )
+        context = {"error": "Todo text is required", "todos": todos, "draft": draft}
+        if request.is_htmx:
+            return ValidationError("index.html", "todo_list", **context)
+        return Template("index.html", **context), 422
     await app.db.execute("INSERT INTO todos (text, done) VALUES (?, ?)", text, False)
     todos = await ALL_TODOS.fetch(app.db)
     return FormAction("/", Fragment("index.html", "todo_list", todos=todos))

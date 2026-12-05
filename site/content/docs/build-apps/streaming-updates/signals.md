@@ -154,14 +154,20 @@ def net_worth(balance, holdings):
 
 Bind it like any signal: `{{ signal('net_worth') }}`. A single
 `app.emit("balance", ...)` updates `balance` *and* re-derives `net_worth` in the
-same cascade. Derived-of-a-derived propagates too.
+same cascade. When a signal depends on two branches of the same update, Chirp
+refreshes both inputs before computing the result. The first page render follows
+the same dependency order using initial values. If a computation fails, dependent
+signals keep their last value and independent branches continue updating.
+
+A mutation handler can return `SignalEmit(("balance", amount))` to publish through
+the App serving the request and return HTTP 204. Session-scoped signals use the
+current request’s audience key.
 
 ### Bindings — `signal()`, `signal_block()`, `signal_connect()`
 
 Three template globals, registered automatically when any signal exists:
 
-The examples below describe the default htmx 2 tier. On the exact htmx 4
-preview, the same helpers emit `data-chirp-signal="name"` on each sink and one
+The expanded markup below shows the explicit htmx 2 rollback. On managed htmx 4, the same helpers emit `data-chirp-signal="name"` on each sink and one
 `hx-sse:connect` wrapper. An unnamed `<hx-partial>` targets all matching markers,
 so repeated sinks, SSR seeds, topic scoping, and `signal_bind()`'s wrapper-free
 layout contract stay the same.
@@ -208,7 +214,7 @@ template either opens the connect itself or is composed under a layout that does
 :::{dropdown} Inside `signal_connect()` — the markup and the subscribe-all rule
 `signal_connect()` emits an opening legacy
 `<div hx-ext="sse" sse-connect="/_chirp/live" hx-disinherit="hx-target hx-swap">`
-(or `<div hx-sse:connect="/_chirp/live">` on the exact htmx 4 preview)
+(or `<div hx-sse:connect="/_chirp/live">` on managed htmx 4)
 with public `topics=` names when bindings are scoped. Session audience keys stay
 in trusted server state and never appear in this URL. htmx binds `sse-swap`
 via `querySelectorAll`, which excludes the connect element itself, so every sink

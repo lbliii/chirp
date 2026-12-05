@@ -1,79 +1,47 @@
 # Reactive Tasks
 
-Live-updating task board using Chirp's reactive system.
+A shared task board using Chirp’s managed htmx 4.0.2 bundle and server-sent events.
+Each tab keeps its draft in the add-task input while the server updates the list,
+task count, last-updated time, and viewer count.
 
-## What it demonstrates
+## Try it with two tabs
 
-- **ReactiveBus**: thread-safe pub/sub for data change events
-- **DependencyIndex**: maps context paths to template blocks
-- **reactive_stream()**: auto-pushes re-rendered blocks via SSE
-- **ConnectionInfo**: tracks connected viewers for presence-aware streams
-- **Audience-ready streams**: the same connection metadata supports
-  `ChangeEvent(audience=...)` when updates should go only to selected users
-- **Origin filtering**: your own mutations don't echo back (pass `origin=` on the stream when emitting with `ChangeEvent(origin=...)`)
-- **Changed-path context builders**: `reactive_stream()` passes
-  `changed_paths` into a one-argument `context_builder` for selective data loading
-- **on_disconnect**: presence count updates when tabs close
-- **Contract metadata**: exposes the reactive index and emitted paths to `app.check()`
+Start the example from the repository root.
 
-Four blocks update in real time: the task list, the count badge,
-the presence counter, and the last-updated timestamp.
-
-## Run
-
-```bash
-python app.py
+```sh
+PYTHONPATH=src python examples/standalone/reactive_tasks/app.py
 ```
 
-Open **two browser tabs** to `http://localhost:8000`. Add, toggle, or
-delete tasks in one tab — the other tab updates within a second.
+1. Open the board in two tabs and wait for both to show **2 viewing**.
+2. Type a draft in the second tab and select some of its text.
+3. Add a task in the first tab. Both lists and count badges update. Return to the
+   second tab to see the draft and selection still in place.
+4. Toggle a task, then close the second tab. The first tab shows **1 viewing**.
 
-## What to observe
+## How updates reach each tab
 
-1. The task list in the second tab updates without a page refresh
-2. The count badge updates alongside the list
-3. The presence counter changes as tabs connect and disconnect
-4. The timestamp shows when the last change happened
-5. All updates are server-pushed via SSE — no polling
-6. Mutations in the originating tab do not echo back over SSE (origin filtering)
+The server generates an origin ID each time it renders a board page. That page
+uses the same ID for its mutation requests and its SSE subscription. An add,
+toggle, or delete returns the list directly to the tab that made the request,
+with out-of-band updates for the count and timestamp.
 
-## SSE wiring
+The handler also emits a `ChangeEvent` with the page’s origin. `reactive_stream()`
+skips that change on the matching subscription. For the other tabs, the
+`DependencyIndex` maps the changed `tasks` path to three template blocks.
+Chirp sends each block as an HTML partial targeting its existing element.
 
-Each live region uses a **named channel** matching its block name:
+Each page opens one stream from an empty connection element. The add form and
+the live regions sit outside that element. Task updates leave the form in place,
+and a presence change updates only the viewer count.
 
-- `sse-swap="task_list"`, `sse-swap="task_count"`, etc.
-- `reactive_stream()` yields `Fragment(..., target=block_name)` for each affected block.
+## Verify
 
-The `sse-connect` wrapper is on `<main>` with `hx-disinherit="hx-target hx-swap"`.
-Individual sinks carry their own `hx-target` / `hx-swap`.
-
-## Contract checks
-
-This example registers reactive metadata so `app.check()` can validate the stream:
-
-| Key | Value in this app |
-|-----|-------------------|
-| `reactive_index` | the `DependencyIndex` used by the stream |
-| `reactive_emitted_paths` | `{"tasks", "presence"}` |
-| `reactive_connection_scopes` | `{"board"}` |
-
-If an example starts emitting audience-filtered events, add matching entries to
-`reactive_audience_scopes` as well.
-
-From the repository root:
-
-```bash
+```sh
+uv sync --group dev --group browser
+uv run playwright install chromium
 uv run pytest examples/standalone/reactive_tasks -q
 ```
 
-The test suite asserts page rendering, mutation fragments, SSE response
-headers, named fragment events over the wire (`task_list`, `task_count`), and
-clean `check_hypermedia_surface()` output for the reactive metadata and template
-wiring.
-
-## Browser smoke
-
-1. Open two tabs to `/`.
-2. Confirm the presence counter reads `2 viewing` (or higher if more tabs are open).
-3. Add a task in tab A — tab B's list, count badge, and timestamp update without refresh.
-4. Close tab A — tab B's presence counter decrements within a second.
+The HTTP and SSE tests cover the response fragments, validation, and contract
+metadata. The Chromium test opens two tabs and checks actual list updates and
+the draft’s input, value, and selection.

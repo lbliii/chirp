@@ -41,7 +41,16 @@ from project_paths import ROOT
 
 from chirp import App, AppConfig, EventStream, Fragment, Request, Template, secure_stack
 
-app = App(AppConfig.from_env(template_dir=ROOT / "templates", csp_nonce_enabled=True, worker_mode="async"))
+app = App(
+    AppConfig.from_env(
+        htmx=True,
+        template_dir=ROOT / "templates",
+        static_dir=ROOT / "static",
+        csp_nonce_enabled=True,
+        worker_mode="async",
+        sse_close_event="close",
+    )
+)
 for middleware in secure_stack(app.config):
     app.add_middleware(middleware)
 
@@ -54,7 +63,9 @@ async def index(request: Request) -> Template:
 @app.route("/stream", referenced=True)
 async def stream(request: Request) -> EventStream:
     async def events():
-        yield Fragment("index.html", "stream_block", text="Hello from SSE!")
+        yield Fragment(
+            "index.html", "stream_block", target="stream_block", text="Hello from SSE!"
+        )
 
     return EventStream(events())
 
@@ -66,17 +77,25 @@ if __name__ == "__main__":
 SSE_INDEX_HTML = """\
 {% extends "chirp/layouts/boost.html" %}
 {% block title %}{{ greeting }}{% end %}
+{% block head %}<link rel="stylesheet" href="/static/style.css">{% end %}
 {% block content %}
 <h1>{{ greeting }}</h1>
-<p>Waiting for stream...</p>
+<p>The live greeting appears below when streaming is available.</p>
 {% end %}
 
 {% block sse_scope %}
+{% if (__chirp_htmx_tier__ | default("2-managed")) == "4-preview" %}
 {% from "chirp/sse.html" import sse_scope %}
-{{ sse_scope("/stream", swap="stream_block") }}
+{{ sse_scope("/stream", swap="stream_block", sink_class="sse-output", close="close") }}
+{% else %}
+{# Upstream's htmx 2 macro predates the close option. Close this finite stream on its terminal event. #}
+<div data-hx-ext="sse" data-sse-connect="/stream" data-sse-close="close" data-hx-disinherit="hx-target hx-swap">
+  <div data-sse-swap="stream_block" data-hx-target="this" class="sse-output"></div>
+</div>
+{% end %}
 {% end %}
 
 {% block stream_block %}
-<p>{{ text }}</p>
+<p>{{ text | default("") }}</p>
 {% end %}
 """

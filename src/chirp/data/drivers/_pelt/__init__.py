@@ -21,6 +21,8 @@ Part of the Bengal ecosystem:
     pelt        Postgres driver    (talks to the database)   <- this package
 """
 
+from typing import TYPE_CHECKING
+
 # PEP 703: declare this module free-threading safe. pelt is pure Python and never re-enables
 # the GIL on import; this marker keeps the whole stack's intent explicit and is the contract
 # any future optional accelerator must also honor.
@@ -37,6 +39,10 @@ from chirp.data.drivers._pelt.errors import (  # noqa: E402
 )
 from chirp.data.drivers._pelt.pool import connect, create_pool  # noqa: E402
 from chirp.data.drivers._pelt.types import ConnectionConfig, PoolConfig  # noqa: E402
+
+if TYPE_CHECKING:
+    from chirp.data.drivers._pelt.connection import Connection
+    from chirp.data.drivers._pelt.pool import Pool
 
 __all__ = [
     "AuthenticationError",

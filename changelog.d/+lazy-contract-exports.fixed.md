@@ -1,0 +1,1 @@
+Importing contract types such as `Severity` and `ContractIssue` now leaves the contract checker, application server, and template engine unloaded. Requesting the checker through `chirp.contracts` loads it on demand.

@@ -14,8 +14,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from chirp.app.skill_manifests import finalized_skill_manifests
 from chirp.contracts.checker import check_hypermedia_surface
-from chirp.skill.mount import Skill
 from chirp.skill.smoke import AnswerFn, CorpusPrompt, SmokeReport, run_smoke
 
 STAGE_CHECK = "check"
@@ -100,11 +100,6 @@ def format_publish_receipt(receipt: PublishReceipt) -> str:
     return "\n".join(lines) + "\n"
 
 
-def _iter_skills(app: Any) -> tuple[Skill, ...]:
-    domains = getattr(getattr(app, "_mutable_state", None), "pending_domains", ())
-    return tuple(d for d in domains if isinstance(d, Skill))
-
-
 def _check_stage(app: Any, *, warnings_as_errors: bool) -> StageResult:
     result = check_hypermedia_surface(app)
     error_count = len(result.errors)
@@ -129,8 +124,7 @@ def _check_stage(app: Any, *, warnings_as_errors: bool) -> StageResult:
 
 
 def _freeze_stage(app: Any) -> tuple[StageResult, tuple[dict[str, str], ...]]:
-    app.freeze()
-    skills = _iter_skills(app)
+    skills = tuple(entry for entry in finalized_skill_manifests(app) if entry.publishable)
     manifests: list[dict[str, str]] = []
     problems: list[str] = []
 
@@ -138,10 +132,9 @@ def _freeze_stage(app: Any) -> tuple[StageResult, tuple[dict[str, str], ...]]:
         problems.append("no skills mounted via use_skill()")
 
     for skill in skills:
-        try:
-            manifest = skill.manifest
-        except RuntimeError as exc:
-            problems.append(f"{skill.name}: {exc}")
+        manifest = skill.manifest
+        if manifest is None:
+            problems.append(f"{skill.name}: {skill.error}")
             continue
         entry = {
             "name": manifest.name,

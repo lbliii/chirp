@@ -80,7 +80,12 @@ from chirp.cli.templates import (
     V2_STYLE_CHIRPUI_CSS,
     V2_TEST_APP_PY,
 )
-from chirp.cli.templates.scaffold import PROJECT_PATHS_PY, PROJECT_README
+from chirp.cli.templates.scaffold import (
+    CHIRP_REPO_URL,
+    MANAGED_HTMX_INSTALL,
+    PROJECT_PATHS_PY,
+    PROJECT_README,
+)
 from chirp.cli.templates.shell import (
     SHELL_APP_CHIRPUI_PY,
     SHELL_ITEMS_PAGE_CHIRPUI_HTML,
@@ -129,9 +134,14 @@ def _write_scaffold_extras(project_dir: Path, name: str) -> None:
     (mig / "README.md").write_text(MIGRATIONS_README, encoding="utf-8")
 
 
-def _finish_project_metadata(project_dir: Path, args: argparse.Namespace) -> None:
-    """Make each profile's flat source tree explicit to the build backend."""
-    (project_dir / "README.md").write_text(PROJECT_README.format(name=args.name), encoding="utf-8")
+def _finish_project_metadata(
+    project_dir: Path, args: argparse.Namespace, *, managed_htmx: bool
+) -> None:
+    """Make each profile's source tree and dependencies explicit."""
+    install = MANAGED_HTMX_INSTALL if managed_htmx else ""
+    (project_dir / "README.md").write_text(
+        PROJECT_README.format(name=args.name, managed_htmx_install=install), encoding="utf-8"
+    )
     (project_dir / ".python-version").write_text(platform.python_version() + "\n", encoding="utf-8")
     (project_dir / "project_paths.py").write_text(
         PROJECT_PATHS_PY.format(
@@ -153,6 +163,10 @@ def _finish_project_metadata(project_dir: Path, args: argparse.Namespace) -> Non
     if getattr(args, "with_chirpui", False):
         extras.append("ui")
     source = re.sub(r"bengal-chirp\[[^]]+\]", "bengal-chirp[" + ",".join(extras) + "]", source)
+    if managed_htmx:
+        source += (
+            f'\n[tool.uv.sources]\nbengal-chirp = {{ git = "{CHIRP_REPO_URL}", branch = "main" }}\n'
+        )
     source += (
         '\n[dependency-groups]\ndev = ["pytest>=8,<10", "pytest-asyncio>=1,<2", "httpx>=0.27,<1"]\n'
     )
@@ -198,11 +212,14 @@ def create_project(args: argparse.Namespace) -> None:
         )
         raise SystemExit(1)
 
+    managed_htmx = True
     if args.minimal:
+        managed_htmx = False
         _create_minimal(project_dir, args.name)
     elif getattr(args, "ai", False):
         _create_ai(project_dir, args.name)
     elif getattr(args, "skill", False):
+        managed_htmx = False
         _create_skill(project_dir, args.name)
     elif getattr(args, "stream", False):
         _create_stream(project_dir, args.name)
@@ -221,7 +238,7 @@ def create_project(args: argparse.Namespace) -> None:
             with_chirpui=getattr(args, "with_chirpui", False),
         )
 
-    _finish_project_metadata(project_dir, args)
+    _finish_project_metadata(project_dir, args, managed_htmx=managed_htmx)
 
     print(f"Created project '{args.name}'")
     if getattr(args, "skill", False):

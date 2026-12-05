@@ -136,3 +136,33 @@ class TestSeverityOverride:
         orphans = _orphans(result)
         assert len(orphans) == 1
         assert orphans[0].severity == Severity.WARNING
+
+
+def test_check_uses_index_for_both_required_and_optional_targets(tmp_path, monkeypatch):
+    from chirp.app.hypermedia_program import HypermediaProgram
+    from chirp.contracts import Severity
+
+    app = _page_app(tmp_path)
+    app.register_page_shell_contract(
+        PageShellContract(
+            "shell",
+            (
+                PageShellTarget("main", fragment_block="absent", required=True),
+                PageShellTarget("extra", fragment_block="gone", required=False),
+            ),
+        )
+    )
+
+    # The indexed pair must never fall back to a full graph scan per template or target.
+    monkeypatch.delattr(HypermediaProgram, "target_block_transitions")
+    result = check_hypermedia_surface(app)
+    findings = [
+        (i.category, i.severity)
+        for i in result.issues
+        if i.category in {"page_shell", "fragment_target_orphan"}
+    ]
+    assert findings == [
+        ("page_shell", Severity.ERROR),
+        ("fragment_target_orphan", Severity.WARNING),
+        ("fragment_target_orphan", Severity.ERROR),
+    ]

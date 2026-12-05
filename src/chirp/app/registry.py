@@ -4,10 +4,11 @@ import inspect
 import logging
 from collections.abc import Callable
 from pathlib import Path
+from types import ModuleType
 from typing import Any
 
 from chirp.http.request import Request
-from chirp.pages.types import Section
+from chirp.pages.types import PageRoute, Section
 
 from .hypermedia_program import TemplateDeclaration
 from .state import MutableAppState, PendingRoute, PendingTool
@@ -16,11 +17,33 @@ from .state import MutableAppState, PendingRoute, PendingTool
 class AppRegistry:
     """Owns setup-time registration and page mount wiring."""
 
-    __slots__ = ("_ensure_mutable", "_state")
+    __slots__ = ("_ensure_mutable", "_lazy_preview_caches", "_state")
 
     def __init__(self, state: MutableAppState, ensure_mutable: Callable[[], None]) -> None:
         self._state = state
         self._ensure_mutable = ensure_mutable
+        self._lazy_preview_caches: dict[str, dict[Path, ModuleType]] = {}
+
+    def preview_lazy_page_routes(self, pages_dir: str) -> list[PendingRoute]:
+        """Preview lazy filesystem routes without reading HTML templates.
+
+        The preview imports each page Python module so route names, methods and
+        handlers are the same as real discovery.  A registry-owned module cache
+        lets the subsequent full discovery reuse those imports while still
+        parsing layouts and sibling templates normally.
+        """
+        from chirp.pages.discovery import discover_pages_with_findings
+
+        root = str(Path(pages_dir).resolve())
+        cache = self._lazy_preview_caches.setdefault(root, {})
+        page_routes, _ = discover_pages_with_findings(
+            root,
+            layout_presets=self._state.layout_presets,
+            routes_only=True,
+            module_cache=cache,
+        )
+
+        return [self.make_page_route(page_route) for page_route in page_routes]
 
     def route(
         self,
@@ -264,9 +287,13 @@ class AppRegistry:
     def discover_and_register_pages(self, pages_dir: str) -> None:
         from chirp.pages.discovery import discover_pages_with_findings
 
+        root = str(Path(pages_dir).resolve())
         page_routes, findings = discover_pages_with_findings(
-            pages_dir, layout_presets=self._state.layout_presets
+            root,
+            layout_presets=self._state.layout_presets,
+            module_cache=self._lazy_preview_caches.get(root),
         )
+        self._lazy_preview_caches.pop(root, None)
         self._state.discovered_routes = page_routes
         self._state.page_handler_findings.extend(findings)
         for page_route in page_routes:
@@ -283,37 +310,10 @@ class AppRegistry:
                 self._state.page_templates.add(layout.template_name)
 
         for page_route in page_routes:
-            self.register_page_handler(
-                url_path=page_route.url_path,
-                handler=page_route.handler,
-                methods=list(page_route.methods),
-                layout_chain=page_route.layout_chain,
-                context_providers=page_route.context_providers,
-                template_name=page_route.template_name,
-                meta=page_route.meta,
-                meta_provider=page_route.meta_provider,
-                actions=page_route.actions,
-                viewmodel_provider=page_route.viewmodel_provider,
-                kind=page_route.kind,
-                name=page_route.name,
-            )
+            self._state.pending_routes.append(self.make_page_route(page_route))
 
-    def register_page_handler(
-        self,
-        *,
-        url_path: str,
-        handler: Callable[..., Any],
-        methods: list[str],
-        layout_chain: Any,
-        context_providers: tuple[Any, ...],
-        template_name: str | None = None,
-        meta: Any = None,
-        meta_provider: Any = None,
-        actions: tuple[Any, ...] = (),
-        viewmodel_provider: Any = None,
-        kind: str = "page",
-        name: str | None = None,
-    ) -> None:
+    def make_page_route(self, page: PageRoute) -> PendingRoute:
+        """Build the runtime wrapper for one discovered page route."""
         from chirp._internal.invoke import invoke
         from chirp.pages.actions import dispatch_action
         from chirp.pages.auth_gate import enforce_route_meta_auth
@@ -323,20 +323,17 @@ class AppRegistry:
         from chirp.pages.sections import resolve_section_context
         from chirp.pages.shell_context import build_shell_context, resolve_meta
 
-        _handler = handler
-        _kind = kind
-        _chain = layout_chain
-        _providers = context_providers
-        _template = template_name
-        _meta = meta
-        _meta_provider = meta_provider
-        _actions = actions
-        _viewmodel_provider = viewmodel_provider
+        _handler = page.handler
+        _kind = page.kind
+        _chain = page.layout_chain
+        _providers = page.context_providers
+        _template = page.template_name
+        _meta = page.meta
+        _meta_provider = page.meta_provider
+        _actions = page.actions
+        _viewmodel_provider = page.viewmodel_provider
         _sections = self._state.sections
         _policy_registry = self._state.policy_registry
-        if template_name:
-            self._state.page_leaf_templates.add(template_name)
-            self._state.page_templates.add(template_name)
         _service_providers = self._state.providers
 
         def _resolve_policy(name: str) -> Callable[..., Any]:
@@ -449,13 +446,11 @@ class AppRegistry:
         if route_contract is not None:
             page_wrapper.__dict__["_chirp_contract"] = route_contract
 
-        self._state.pending_routes.append(
-            PendingRoute(
-                url_path,
-                page_wrapper,
-                methods,
-                name=name,
-                referenced=False,
-                page_source_handler=_handler,
-            )
+        return PendingRoute(
+            page.url_path,
+            page_wrapper,
+            list(page.methods),
+            name=page.name,
+            referenced=False,
+            page_source_handler=_handler,
         )

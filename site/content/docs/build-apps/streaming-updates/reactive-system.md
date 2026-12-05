@@ -78,7 +78,7 @@ def events(request: Request):
 ```
 :::
 
-The full runnable app lives at [`examples/standalone/reactive_tasks`](https://github.com/lbliii/chirp/tree/main/examples/standalone/reactive_tasks).
+In the managed htmx 4.0.2 board, each tab gets its own origin ID. A mutation updates the author through its HTTP response and the other tabs through targeted SSE partials. The add form sits outside those targets, so a remote update preserves its input and selection. See [`examples/standalone/reactive_tasks`](https://github.com/lbliii/chirp/tree/main/examples/standalone/reactive_tasks).
 
 :::{note} See also
 

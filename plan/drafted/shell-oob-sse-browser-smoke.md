@@ -1,6 +1,6 @@
 # Plan: Shell/OOB/SSE Browser Smoke
 
-**Status:** Planned, not executed
+**Status:** Partial browser coverage. After a boosted swap, proving a later event updates the original listener and checking shell controls at both viewport sizes still require a matched browser run.
 **Created:** 2026-05-09
 **Scope:** One deterministic browser smoke for app-shell navigation, OOB shell updates, and SSE listener survival.
 
@@ -11,8 +11,7 @@ SSE reconnect/replay. They do not prove the live DOM behavior that htmx owns:
 listener attachment, inherited `hx-*` attributes, OOB swaps against actual
 element IDs, and whether boosted navigation replaces the SSE listener.
 
-The repository currently has no Playwright/browser harness or `tests/browser`
-tree, so this remains a scoped plan rather than a claimed browser proof.
+The [managed htmx Playwright smoke](../../examples/standalone/htmx_managed/test_browser_smoke.py) checks the SSE request, OOB counter update and boosted navigation. Its final assertions check the panel and URL. They leave post-navigation event delivery and the two-viewport layout check unobserved.
 
 ## Fixture
 
@@ -40,16 +39,15 @@ The browser smoke must assert all of the following:
 - no OOB target referenced by the stream is missing from the DOM;
 - mobile and desktop viewport screenshots show no overlapping shell controls.
 
-## Command Shape
+## Existing browser check
 
-Prefer a committed test command over a manual checklist:
+With the browser dependency group and Chromium installed, run:
 
-```text
-uv run pytest tests/browser/test_shell_oob_sse_smoke.py -q
+```sh
+uv run --group browser pytest examples/standalone/htmx_managed/test_browser_smoke.py -q
 ```
 
-If the repo adds a different browser-test runner first, update this plan and
-the roadmap with the concrete command.
+Check the pytest outcome for an executed test before recording browser proof.
 
 ## Not Now
 

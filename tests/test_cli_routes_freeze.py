@@ -21,10 +21,12 @@ import sys
 import types
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import pytest
 
 from chirp import App
+from chirp.app.diagnostics import route_table
 from chirp.cli._freeze import run_freeze
 from chirp.cli._routes import collect_routes_result, run_routes
 from chirp.config import AppConfig
@@ -61,8 +63,9 @@ class TestChirpRoutes:
             return "ok"
 
         import_string = _register_app_module(monkeypatch, app)
-        run_routes(SimpleNamespace(app=import_string))
-
+        with patch("chirp.cli._routes.route_table", wraps=route_table) as table:
+            run_routes(SimpleNamespace(app=import_string))
+        table.assert_called_once_with(app, discover=True)
         out = capsys.readouterr().out
         # Header row.
         assert "METHOD" in out
@@ -74,6 +77,56 @@ class TestChirpRoutes:
         assert "widgets" in out
         # POST method shown for the multi-method route.
         assert "POST" in out
+
+    @pytest.mark.parametrize("debug", [False, True])
+    def test_cold_route_listing_does_not_load_templates_or_migrations(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, debug: bool
+    ) -> None:
+        from kida import Environment, FileSystemLoader
+
+        from chirp.contracts import check_hypermedia_surface
+        from chirp.data.schema import parse
+
+        (tmp_path / "page.html").write_text("<main>Notes</main>")
+        migrations = tmp_path / "migrations"
+        migrations.mkdir()
+        (migrations / "001_init.sql").write_text("CREATE TABLE notes (id INTEGER PRIMARY KEY);")
+        app = App(AppConfig(template_dir=str(tmp_path), debug=debug), migrations=str(migrations))
+
+        @app.route("/notes", template="page.html")
+        def notes():
+            return "ok"
+
+        app_import = _register_app_module(monkeypatch, app)
+        with (
+            patch.object(
+                Environment, "get_template", autospec=True, side_effect=Environment.get_template
+            ) as load,
+            patch.object(
+                FileSystemLoader,
+                "list_templates",
+                autospec=True,
+                side_effect=FileSystemLoader.list_templates,
+            ) as inventory,
+            patch.object(
+                FileSystemLoader,
+                "get_source",
+                autospec=True,
+                side_effect=FileSystemLoader.get_source,
+            ) as source,
+            patch.object(
+                parse, "schema_from_migrations", wraps=parse.schema_from_migrations
+            ) as schema,
+        ):
+            listing = collect_routes_result(app_import)
+            assert "/notes" in [row["path"] for row in listing["routes"]]
+            for spy in (load, inventory, source, schema):
+                spy.assert_not_called()
+
+            # Positive control: the very same app and instrumentation observe a full check.
+            check_hypermedia_surface(app)
+            for spy in (load, inventory, source, schema):
+                spy.assert_called()
 
     def test_no_router_exits_one(
         self,
@@ -89,11 +142,8 @@ class TestChirpRoutes:
 
         import_string = _register_app_module(monkeypatch, app)
 
-        # Force the degenerate state the guard defends against: a frozen app
-        # whose router resolved to None. ``run_routes`` freezes first, so patch
-        # _ensure_frozen to a no-op and null out the router alias.
-        monkeypatch.setattr(App, "_ensure_frozen", lambda self: None)
-        app._router = None
+        # Force the degenerate state the shared route view defends against.
+        monkeypatch.setattr("chirp.cli._routes.route_table", lambda _app, *, discover: None)
 
         with pytest.raises(SystemExit) as exc_info:
             run_routes(SimpleNamespace(app=import_string))
@@ -164,8 +214,21 @@ class TestChirpFreeze:
         import_string = _register_app_module(monkeypatch, app)
         output = tmp_path / "dist"
 
-        run_freeze(SimpleNamespace(app=import_string, output=str(output), exclude=None))
+        # The export must compile through App.freeze() before enumerating URLs.
+        # The TestClient lifespan also calls it later on the already-frozen app.
+        frozen_at_call = []
+        real_freeze = App.freeze
 
+        def observe_freeze(target: App) -> None:
+            frozen_at_call.append(target._runtime_state.frozen)
+            real_freeze(target)
+
+        monkeypatch.setattr(App, "freeze", observe_freeze)
+        with patch("chirp.freeze.route_table", wraps=route_table) as table:
+            run_freeze(SimpleNamespace(app=import_string, output=str(output), exclude=None))
+        table.assert_called()
+        assert frozen_at_call
+        assert not frozen_at_call[0]
         # Both pages rendered to disk.
         assert (output / "index.html").exists()
         assert (output / "about" / "index.html").exists()

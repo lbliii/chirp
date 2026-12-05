@@ -15,7 +15,8 @@ from types import SimpleNamespace
 
 from kida import DictLoader, Environment
 
-from chirp.contracts.rules_data_shapes import _parse_select_columns, check_data_shapes
+from chirp._internal.sql_projection import parse_select_columns
+from chirp.contracts.rules_data_shapes import check_data_shapes
 from chirp.contracts.rules_shapecheck import check_shapecheck
 from chirp.contracts.types import Severity
 from chirp.data import Composite, Shape, composite, get_db, nested, shape
@@ -576,7 +577,7 @@ def test_injectable_scoped_shape_does_not_error() -> None:
 
 
 # A scoped Shape with an inline block comment AND a line comment in the
-# projection. Before the fix _parse_select_columns returned None (the comment
+# projection. Before the fix parse_select_columns returned None (the comment
 # defeated the regex), the SQL looked opaque, and the scope-injectability check
 # false-rejected it with a misleading "CTE / UNION / SELECT * / derived-table"
 # message. The columns are perfectly analyzable once comments are stripped.
@@ -594,19 +595,19 @@ class ShapeCheckCommentedScoped:
 def test_parse_select_columns_is_comment_aware() -> None:
     # R3-5: inline block + line comments in the projection no longer make the
     # SELECT opaque -- the analyzable column list is recovered.
-    assert _parse_select_columns("SELECT id /* note */, name FROM t WHERE id = :id") == (
+    assert parse_select_columns("SELECT id /* note */, name FROM t WHERE id = :id") == (
         "id",
         "name",
     )
-    assert _parse_select_columns("SELECT id, -- trailing\nname FROM t") == ("id", "name")
+    assert parse_select_columns("SELECT id, -- trailing\nname FROM t") == ("id", "name")
     # A comment that hides part of a column name is stripped to a space, so
     # adjacent tokens never merge into a bogus identifier.
-    assert _parse_select_columns("SELECT a /**/ , b FROM t") == ("a", "b")
+    assert parse_select_columns("SELECT a /**/ , b FROM t") == ("a", "b")
     # String-literal aware: a ``/*`` inside a ``'...'`` literal is NOT a comment,
     # so it does not swallow the rest of the SQL -- the trailing alias and FROM
     # are still recovered (the literal column is non-analyzable, but the aliased
     # one resolves to its output name).
-    assert _parse_select_columns("SELECT 'a /* b' AS note, id FROM t") == ("note", "id")
+    assert parse_select_columns("SELECT 'a /* b' AS note, id FROM t") == ("note", "id")
 
 
 def test_commented_scoped_shape_is_injectable_not_false_rejected() -> None:
@@ -1118,3 +1119,20 @@ def test_overfetch_still_fires_when_no_binding_reads_the_column() -> None:
     issues = check_shapecheck(_multi_handler_snapshot(env, handler))
     overfetch = [w for w in _of(issues, Severity.WARNING) if "sidebar" in w.message]
     assert overfetch, [w.message for w in _of(issues, Severity.WARNING)]
+
+
+def test_shape_registry_drift_still_checked_without_a_preserved_tree() -> None:
+    env = Environment(
+        preserve_ast=False,
+        loader=DictLoader({"board.html": "{% block detail %}{{ board.absent }}{% end %}"}),
+    )
+
+    def handler():
+        board = Shape.fetch(ShapeCheckBoardCard, get_db(), id=1)
+        return Fragment("board.html", "detail", board=board)
+
+    extras = {"surface_contracts": {"detail": "UnknownShapeName"}}
+    issues = check_shapecheck(_snapshot(env, handler, extras=extras))
+    assert len(issues) == 1
+    assert issues[0].severity is Severity.ERROR
+    assert "UnknownShapeName" in issues[0].message

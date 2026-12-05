@@ -10,6 +10,7 @@ import pytest
 
 from chirp import App, AppConfig
 from chirp.app.htmx_manifest import (
+    HTMX4_GA_VERSION,
     HTMX4_PREVIEW_VERSION,
     HTMX_ROLLBACK_VERSION,
     compile_htmx_manifest,
@@ -33,23 +34,40 @@ def test_manifest_preserves_disabled_and_historical_non4_behavior() -> None:
     assert managed.rollback_version == HTMX_ROLLBACK_VERSION
 
 
-def test_verified_rollback_and_scaffold_default_remain_htmx2() -> None:
-    from pathlib import Path
+def test_managed_default_and_explicit_rollback_select_matching_bundles() -> None:
+    defaults = AppConfig(htmx=True)
+    manifest = compile_htmx_manifest(enabled=defaults.htmx, version=defaults.htmx_version)
+    assert manifest.version == HTMX4_GA_VERSION
+    assert [asset.role for asset in manifest.assets] == ["core", "compat", "sse"]
 
-    assert AppConfig().htmx_version == HTMX_ROLLBACK_VERSION
     rollback = compile_htmx_manifest(enabled=True, version=HTMX_ROLLBACK_VERSION)
     assert rollback.tier == "2-managed"
     assert [asset.role for asset in rollback.assets] == ["core"]
 
-    scaffold = (Path(__file__).resolve().parents[1] / "src/chirp/cli/templates/v2.py").read_text(
-        encoding="utf-8"
-    )
-    assert "htmx.org@2.0.10/dist/htmx.min.js" in scaffold
-    assert "4.0.0-beta5" not in scaffold
 
-
-def test_preview_manifest_is_exact_ordered_and_immutable() -> None:
-    manifest = compile_htmx_manifest(enabled=True, version=HTMX4_PREVIEW_VERSION)
+@pytest.mark.parametrize(
+    ("version", "digests"),
+    [
+        (
+            HTMX4_PREVIEW_VERSION,
+            [
+                "192d2d425dda6834bd15973a10f55940cea217a3a840f3f819ffd16063be9a68",
+                "7d7fe881d6ae6d4e661b0113e8504bb15acfc1dc1970f07db109bb20c432e53d",
+                "fcc844a52779d8450c1c4796feea8d038943f908b9ee974322c276230e6c86cc",
+            ],
+        ),
+        (
+            HTMX4_GA_VERSION,
+            [
+                "fd25ba3fe5e44768756f23862a6daa4f928192199a121e825e882e719bc8aabd",
+                "e98eff067af00002b0cd8b37c73e42f8d6a7266df3d3aa4c2874234430db2bf6",
+                "650d88a96a017a50ca0e16ffcf8663ca9ebd12a7e2e73ab22086540e5924ce5f",
+            ],
+        ),
+    ],
+)
+def test_preview_manifest_is_exact_ordered_and_immutable(version: str, digests: list[str]) -> None:
+    manifest = compile_htmx_manifest(enabled=True, version=version)
 
     assert manifest.tier == "4-preview"
     assert [asset.role for asset in manifest.assets] == ["core", "compat", "sse"]
@@ -58,8 +76,8 @@ def test_preview_manifest_is_exact_ordered_and_immutable() -> None:
         "htmx-2-compat.min.js",
         "hx-sse.min.js",
     ]
-    assert all(f"htmx.org@{HTMX4_PREVIEW_VERSION}/dist/" in asset.url for asset in manifest.assets)
-    assert all(asset.sha256 for asset in manifest.assets)
+    assert all(f"htmx.org@{version}/dist/" in asset.url for asset in manifest.assets)
+    assert [asset.sha256 for asset in manifest.assets] == digests
     assert manifest.client_policy is not None
     assert manifest.client_policy.no_swap_statuses == (204, 304, "5xx")
     assert manifest.client_policy.default_timeout_ms == 60_000
@@ -74,7 +92,7 @@ def test_preview_manifest_is_exact_ordered_and_immutable() -> None:
         manifest.version = "4.0.0"  # type: ignore[misc]
 
 
-@pytest.mark.parametrize("version", ["4", "4.0.0", "4.0.0-beta6", "v4.0.0-beta5"])
+@pytest.mark.parametrize("version", ["4", "4.0.0", "4.0.0-beta6", "4.0.3", "v4.0.2", "^4.0.2"])
 def test_unknown_or_malformed_htmx4_pin_fails_before_serving(version: str) -> None:
     app = App(AppConfig(htmx=True, htmx_version=version))
 
@@ -82,7 +100,7 @@ def test_unknown_or_malformed_htmx4_pin_fails_before_serving(version: str) -> No
     def index():
         return "<html><body>never served</body></html>"
 
-    with pytest.raises(ConfigurationError, match="exact provisional pin"):
+    with pytest.raises(ConfigurationError, match="supported exact pin"):
         app.freeze()
 
 
@@ -107,8 +125,9 @@ def test_preview_snippet_carries_order_metadata_and_shared_nonce() -> None:
     assert snippet.index("htmx-2-compat.min.js") < snippet.index("hx-sse.min.js")
 
 
-async def test_freeze_publishes_manifest_used_by_buffered_injection() -> None:
-    app = App(AppConfig(htmx=True, htmx_version=HTMX4_PREVIEW_VERSION))
+@pytest.mark.parametrize("version", [HTMX4_PREVIEW_VERSION, HTMX4_GA_VERSION])
+async def test_freeze_publishes_manifest_used_by_buffered_injection(version: str) -> None:
+    app = App(AppConfig(htmx=True, htmx_version=version))
 
     @app.route("/")
     def index():
@@ -120,7 +139,8 @@ async def test_freeze_publishes_manifest_used_by_buffered_injection() -> None:
     manifest = app._runtime_state.htmx_manifest
     assert manifest is not None
     assert manifest.tier == "4-preview"
-    assert response.text.count(f'data-chirp-htmx-version="{HTMX4_PREVIEW_VERSION}"') == 4
+    assert manifest.version == version
+    assert response.text.count(f'data-chirp-htmx-version="{version}"') == 4
     assert [response.text.index(asset.url) for asset in manifest.assets] == sorted(
         response.text.index(asset.url) for asset in manifest.assets
     )
@@ -167,7 +187,8 @@ async def test_preview_bundle_uses_one_live_nonce_under_csp() -> None:
     assert len(preview_tags) == 3
 
 
-async def test_preview_bundle_rewrites_streaming_html_in_order(tmp_path) -> None:
+@pytest.mark.parametrize("version", [HTMX4_PREVIEW_VERSION, HTMX4_GA_VERSION])
+async def test_preview_bundle_rewrites_streaming_html_in_order(tmp_path, version: str) -> None:
     from chirp import Stream
 
     (tmp_path / "stream.html").write_text(
@@ -177,7 +198,7 @@ async def test_preview_bundle_rewrites_streaming_html_in_order(tmp_path) -> None
     app = App(
         AppConfig(
             htmx=True,
-            htmx_version=HTMX4_PREVIEW_VERSION,
+            htmx_version=version,
             template_dir=tmp_path,
         )
     )
@@ -190,6 +211,7 @@ async def test_preview_bundle_rewrites_streaming_html_in_order(tmp_path) -> None
         response = await client.get("/")
 
     assert response.text.count('data-chirp-htmx-tier="4-preview"') == 4
+    assert response.text.count(f'data-chirp-htmx-version="{version}"') == 4
     assert response.text.index("htmx.min.js") < response.text.index("htmx-2-compat.min.js")
     assert response.text.index("htmx-2-compat.min.js") < response.text.index("hx-sse.min.js")
     assert response.text.index("hx-sse.min.js") < response.text.index("</body>")

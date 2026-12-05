@@ -1,6 +1,8 @@
 {# Skill console registry browse.
    Blocks: skill_list #}
-{% include "chirp_skill/_console_styles.html" %}
+{% extends "chirp_skill/_console_layout.html" %}
+
+{% block console %}
 
 {% block skill_list %}
 <div id="skill_list" class="chirp-skill-console">
@@ -46,3 +48,4 @@
   {% endif %}
 </div>
 {% endblock %}
+{% end %}

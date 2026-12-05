@@ -92,12 +92,22 @@ def test_version_native_templates_are_clean() -> None:
 <script>document.addEventListener("htmx:afterSwap", done)</script>"""
     preview = """<form hx-action="/save" hx-method="post" hx-config="credentials:include"
   hx-confirm:inherited="Sure?" hx-status:422="swap:none">
-  <button>Save</button>
+  <button hx-disable="this">Save</button>
 </form>
 <script>document.addEventListener("htmx:after:request", done)</script>"""
 
     assert check_htmx_compatibility({"stable.html": stable}, _stable()) == []
     assert check_htmx_compatibility({"preview.html": preview}, _preview()) == []
+
+
+def test_v4_rejects_unset_as_a_fragment_selector() -> None:
+    page = {"save.html": '<button hx-post="/save" hx-select="unset">Save</button>'}
+    ga = compile_htmx_manifest(enabled=True, version="4.0.2")
+    issues = check_htmx_compatibility(page, ga)
+    assert len(issues) == 1
+    assert issues[0].severity is Severity.ERROR
+    assert "can swap empty HTML" in issues[0].message
+    assert check_htmx_compatibility(page, _stable()) == []
 
 
 def test_unmarked_conditional_multi_version_fixture_has_no_inferred_tier() -> None:

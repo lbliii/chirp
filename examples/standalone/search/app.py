@@ -23,7 +23,7 @@ from chirp import App, AppConfig, Page, Request
 
 TEMPLATES_DIR = Path(__file__).parent / "templates"
 
-config = AppConfig(template_dir=TEMPLATES_DIR)
+config = AppConfig(template_dir=TEMPLATES_DIR, htmx=True)
 app = App(config=config)
 
 # ---------------------------------------------------------------------------

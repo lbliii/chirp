@@ -139,6 +139,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.dry_run:
         print(comment)
         print(json.dumps(payload, indent=2))
+        if summary_path := os.environ.get("GITHUB_STEP_SUMMARY"):
+            with Path(summary_path).open("a", encoding="utf-8") as summary:
+                print(comment, file=summary)
     else:
         token = os.environ.get("GITHUB_TOKEN")
         repository = os.environ.get("GITHUB_REPOSITORY")

@@ -11,11 +11,9 @@ from __future__ import annotations
 
 from typing import Any
 
-from chirp.tools.handler import (
-    _LEGACY_OFFRAMP_UNTIL,
-    _LEGACY_PROTOCOL_VERSION,
-    _MCP_VERSION,
-)
+from chirp.tools.protocol import LEGACY_OFFRAMP_UNTIL as _LEGACY_OFFRAMP_UNTIL
+from chirp.tools.protocol import LEGACY_PROTOCOL_VERSION as _LEGACY_PROTOCOL_VERSION
+from chirp.tools.protocol import MCP_VERSION as _MCP_VERSION
 
 from .types import ContractIssue, Severity
 

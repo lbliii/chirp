@@ -17,12 +17,15 @@ Then open two browser tabs to the same URL and add/toggle tasks in one
 — the other tab updates within a second.
 """
 
+import asyncio
 import threading
 import time
+from contextlib import aclosing
 from dataclasses import dataclass
 from pathlib import Path
+from uuid import uuid4
 
-from chirp import App, AppConfig, Fragment, Request, Template, ValidationError
+from chirp import OOB, App, AppConfig, EventStream, Fragment, Request, Template, ValidationError
 from chirp.middleware import SecurityHeadersMiddleware
 from chirp.pages.reactive import BlockRef, ChangeEvent, ConnectionInfo, DependencyIndex, ReactiveBus
 from chirp.pages.reactive.stream import reactive_stream
@@ -49,7 +52,7 @@ class Task:
 class TaskStore:
     """Simple thread-safe task store backed by a list."""
 
-    __slots__ = ("_lock", "_next_id", "_tasks")
+    __slots__ = ("_last_update", "_lock", "_next_id", "_tasks")
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
@@ -59,16 +62,18 @@ class TaskStore:
             Task(id=3, title="Watch it update", done=False),
         ]
         self._next_id = 4
+        self._last_update = ""
 
-    def all(self) -> list[Task]:
+    def snapshot(self) -> tuple[list[Task], str]:
         with self._lock:
-            return list(self._tasks)
+            return list(self._tasks), self._last_update
 
     def add(self, title: str) -> Task:
         with self._lock:
             task = Task(id=self._next_id, title=title)
             self._next_id += 1
             self._tasks.append(task)
+            self._last_update = time.strftime("%H:%M:%S")
             return task
 
     def toggle(self, task_id: int) -> Task | None:
@@ -77,6 +82,7 @@ class TaskStore:
                 if t.id == task_id:
                     toggled = Task(id=t.id, title=t.title, done=not t.done)
                     self._tasks[i] = toggled
+                    self._last_update = time.strftime("%H:%M:%S")
                     return toggled
         return None
 
@@ -84,7 +90,10 @@ class TaskStore:
         with self._lock:
             before = len(self._tasks)
             self._tasks = [t for t in self._tasks if t.id != task_id]
-            return len(self._tasks) < before
+            if len(self._tasks) == before:
+                return False
+            self._last_update = time.strftime("%H:%M:%S")
+            return True
 
 
 # ---------------------------------------------------------------------------
@@ -104,6 +113,7 @@ dep_index.register("presence", BlockRef(template_name="board.html", block_name="
 config = AppConfig(
     template_dir=TEMPLATES_DIR,
     worker_mode="async",
+    htmx=True,
     sse_close_event="close",
 )
 app = App(config=config)
@@ -116,36 +126,38 @@ app.set_contract_check_data("reactive_index", dep_index)
 app.set_contract_check_data("reactive_emitted_paths", {"tasks", "presence"})
 app.set_contract_check_data("reactive_connection_scopes", {"board"})
 
-_last_update = ""
 
-
-def _context(changed_paths: frozenset[str] | None = None) -> dict:
+def _context() -> dict:
     """Build the current context for reactive re-renders."""
-    _ = changed_paths
-    tasks = store.all()
+    tasks, last_update = store.snapshot()
+    viewers = {connection.session_id for connection in bus.presence("board")}
     return {
         "tasks": tasks,
         "count": len(tasks),
-        "last_update": _last_update,
-        "viewer_count": len(bus.presence("board")),
+        "last_update": last_update,
+        "viewer_count": len(viewers),
     }
 
 
-def _notify(origin: str | None = None) -> None:
-    """Emit a change event after a mutation."""
-    global _last_update
-    _last_update = time.strftime("%H:%M:%S")
+def _mutation_response(request: Request) -> OOB:
+    """Push the change to peers and update the initiating board directly."""
     bus.emit_sync(
         ChangeEvent(
             scope="board",
             changed_paths=frozenset({"tasks"}),
-            origin=origin,
+            origin=request.headers.get("x-board-origin"),
         )
+    )
+    context = _context()
+    return OOB(
+        Fragment("board.html", "task_list", **context),
+        Fragment("board.html", "task_count", swap="innerHTML", **context),
+        Fragment("board.html", "last_update", swap="innerHTML", **context),
     )
 
 
 def _notify_presence() -> None:
-    """Emit a presence-only update for other connected clients."""
+    """Send the updated viewer count to connected boards."""
     bus.emit_sync(
         ChangeEvent(
             scope="board",
@@ -162,7 +174,7 @@ def _notify_presence() -> None:
 @app.route("/")
 def index():
     """Full page render."""
-    return Template("board.html", **_context())
+    return Template("board.html", origin=uuid4().hex, **_context())
 
 
 @app.route("/tasks", methods=["POST"], name="tasks.add")
@@ -178,39 +190,45 @@ async def add_task(request: Request):
             **_context(),
         )
     store.add(title)
-    _notify()
-    return Fragment("board.html", "task_list", **_context())
+    return _mutation_response(request)
 
 
 @app.route("/tasks/{task_id}/toggle", methods=["POST"], name="tasks.toggle")
-def toggle_task(task_id: int):
+def toggle_task(request: Request, task_id: int):
     """Toggle a task's done state."""
     store.toggle(task_id)
-    _notify()
-    return Fragment("board.html", "task_list", **_context())
+    return _mutation_response(request)
 
 
 @app.route("/tasks/{task_id}", methods=["DELETE"], name="tasks.delete")
-def delete_task(task_id: int):
+def delete_task(request: Request, task_id: int):
     """Delete a task."""
     store.delete(task_id)
-    _notify()
-    return Fragment("board.html", "task_list", **_context())
+    return _mutation_response(request)
 
 
 @app.route("/events", referenced=True)
 def events(request: Request):
     """SSE stream — auto-pushes reactive block updates."""
-    session_id = request.headers.get("x-session-id") or f"anon-{id(request)}"
-    _notify_presence()
-    return reactive_stream(
+    origin = request.query.get("origin")
+    stream = reactive_stream(
         bus,
         scope="board",
         index=dep_index,
         context_builder=_context,
-        connection=ConnectionInfo(session_id=session_id),
+        origin=origin,
+        connection=ConnectionInfo(session_id=origin or uuid4().hex),
         on_disconnect=lambda _scope, _connection: _notify_presence(),
     )
+
+    async def generate():
+        async with aclosing(stream.generator) as fragments:
+            # The first iteration subscribes before waiting for a bus event.
+            asyncio.get_running_loop().call_soon(_notify_presence)
+            async for fragment in fragments:
+                yield fragment
+
+    return EventStream(generate())
 
 
 if __name__ == "__main__":

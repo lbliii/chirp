@@ -21,7 +21,7 @@ import os
 import threading
 import time
 from collections import deque
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -32,7 +32,7 @@ TEMPLATES_DIR = Path(__file__).parent / "templates"
 
 _secret = os.environ.get("SESSION_SECRET_KEY", "dev-only-not-for-production")
 
-config = AppConfig(template_dir=TEMPLATES_DIR, workers=1, worker_mode="async")
+config = AppConfig(template_dir=TEMPLATES_DIR, workers=1, worker_mode="async", htmx=True)
 app = App(config=config)
 app.add_middleware(SessionMiddleware(SessionConfig(secret_key=_secret)))
 
@@ -106,7 +106,7 @@ class ChatBus:
         with contextlib.suppress(asyncio.QueueFull):
             queue.put_nowait(message)
 
-    async def subscribe(self) -> AsyncIterator[ChatMessage]:
+    async def subscribe(self) -> AsyncGenerator[ChatMessage]:
         """Subscribe to chat messages.
 
         Returns an async iterator that yields messages as they arrive.
@@ -223,12 +223,15 @@ def chat_events():
     """SSE endpoint — stream new messages as rendered HTML fragments."""
 
     async def generate():
-        async for message in _bus.subscribe():
-            yield Fragment(
-                "chat.html",
-                "message",
-                msg=message,
-            )
+        async with contextlib.aclosing(_bus.subscribe()) as messages:
+            async for message in messages:
+                yield Fragment(
+                    "chat.html",
+                    "message",
+                    target="messages",
+                    swap="beforeend",
+                    msg=message,
+                )
 
     return EventStream(generate())
 

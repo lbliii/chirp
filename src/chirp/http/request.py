@@ -16,6 +16,8 @@ from chirp.http.headers import Headers
 from chirp.http.query import QueryParams
 
 if TYPE_CHECKING:
+    from anyio import Lock
+
     from chirp.http.forms import FormData
     from chirp.middleware.auth import User
 
@@ -643,6 +645,22 @@ class Request:
 
     # -- Async body access --
 
+    def _body_lock(self) -> Lock:
+        """Copies with a scoped URL share one ASGI reader through the cache."""
+        if "_body_lock" not in self._cache:
+            from anyio import Lock
+
+            self._cache["_body_lock"] = Lock()
+        return self._cache["_body_lock"]
+
+    def _cached_body_prefix(self, limit: int) -> tuple[bytes, int] | None:
+        """Read an audit prefix only when the request body is already complete."""
+        cached = self._cache.get("_body")
+        if cached is not None:
+            return cached[:limit], len(cached)
+        replay = self._cache.get("_multipart_replay")
+        return replay.prefix(limit) if replay is not None else None
+
     async def body(self) -> bytes:
         """Read the full request body.
 
@@ -656,10 +674,21 @@ class Request:
         """
         if "_body" in self._cache:
             return self._cache["_body"]
-        chunks = [chunk async for chunk in self.stream()]
-        result = b"".join(chunks)
-        self._cache["_body"] = result
-        return result
+        async with self._body_lock():
+            return await self._read_body()
+
+    async def _read_body(self) -> bytes:
+        """Read under the shared body/form lock."""
+        if "_body" not in self._cache:
+            replay = self._cache.get("_multipart_replay")
+            if replay is None:
+                result = b"".join([chunk async for chunk in self.stream()])
+            else:
+                result = await replay.read()
+                replay.close()
+                del self._cache["_multipart_replay"]
+            self._cache["_body"] = result
+        return self._cache["_body"]
 
     async def stream(self) -> AsyncGenerator[bytes]:
         """Stream the request body in chunks.
@@ -672,6 +701,8 @@ class Request:
         multipart-specific ``_max_upload_size`` is enforced separately by the
         multipart parser (see ``form()``); this cap is the outer envelope.
         """
+        from chirp.http._body_replay import check_body_size
+
         limit = self._max_request_body_size
         total = 0
         while True:
@@ -680,17 +711,7 @@ class Request:
             if body:
                 if limit is not None:
                     total += len(body)
-                    if total > limit:
-                        from chirp.errors import PayloadTooLarge
-
-                        # NOTE: raising here leaves the ASGI receive channel
-                        # partially consumed — the read-once invariant is not
-                        # preserved across a failed-then-retried body()/stream()
-                        # call. Moot in practice: an overflowing request is
-                        # aborted with a 413 and never read again.
-                        raise PayloadTooLarge(
-                            f"Request body exceeds the maximum size of {limit} bytes."
-                        )
+                    check_body_size(total, limit)
                 yield body
             if not message.get("more_body", False):
                 break
@@ -727,22 +748,38 @@ class Request:
         if "_form" in self._cache:
             return self._cache["_form"]
 
-        from chirp.http.forms import parse_form_data
+        from chirp.http.forms import DEFAULT_SPOOL_THRESHOLD, _parse_multipart, parse_form_data
 
-        ct = self.content_type or "application/x-www-form-urlencoded"
-        raw = await self.body()
-        result = await parse_form_data(
-            raw,
-            ct,
-            max_parts=self._max_upload_parts,
-            max_total_size=self._max_upload_size,
-            spool_threshold=self._upload_spool_threshold,
-        )
+        async with self._body_lock():
+            if "_form" in self._cache:
+                return self._cache["_form"]
+            ct = self.content_type or "application/x-www-form-urlencoded"
+            if ct.partition(";")[0].strip().lower() == "multipart/form-data":
+                from chirp.http._body_replay import MultipartReplay
 
-        # Cache in the mutable dict (frozen dataclass allows mutating
-        # the dict object itself, just not replacing the field reference)
-        self._cache["_form"] = result
-        return result
+                threshold = self._upload_spool_threshold
+                if threshold is None:
+                    threshold = DEFAULT_SPOOL_THRESHOLD
+                source = self._cache.get("_body")
+                if source is None:
+                    replay = self._cache.get("_multipart_replay")
+                    if replay is None:
+                        replay = MultipartReplay(
+                            self._receive, threshold, self._max_request_body_size
+                        )
+                        self._cache["_multipart_replay"] = replay
+                    source = replay.chunks()
+                result = await _parse_multipart(
+                    source,
+                    ct,
+                    max_parts=self._max_upload_parts,
+                    max_total_size=self._max_upload_size,
+                    spool_threshold=threshold,
+                )
+            else:
+                result = await parse_form_data(await self._read_body(), ct)
+            self._cache["_form"] = result
+            return result
 
     # -- Factory --
 

@@ -97,6 +97,21 @@ class _SignalGraph:
         producer_id = stable_identity("signal_producer", name)
         return next((node for node in self.producers if node.id == producer_id), None)
 
+    @property
+    def session_names(self) -> frozenset[str]:
+        return frozenset(node.name for node in self.producers if node.audience == "session")
+
+    @property
+    def mixed_audience_derived_names(self) -> frozenset[str]:
+        """Derived producers with both global and session-scoped direct dependencies."""
+        audiences = {node.name: node.audience for node in self.producers}
+        return frozenset(
+            node.name
+            for node in self.producers
+            if node.kind == "derived"
+            and {"global", "session"}.issubset(audiences[dep] for dep in node.dependencies)
+        )
+
     def sink_ids_for(self, name: str) -> tuple[str, ...]:
         """Return direct and transitively-derived bindings reachable from *name*."""
         producer_id = stable_identity("signal_producer", name)

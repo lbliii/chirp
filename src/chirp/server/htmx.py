@@ -22,7 +22,17 @@ import json
 from dataclasses import dataclass
 from typing import Any
 
-from chirp.app.htmx_manifest import HtmxProvisioningManifest, compile_htmx_manifest
+from chirp.app.htmx_manifest import (
+    HTMX4_GA_VERSION,
+    HtmxProvisioningManifest,
+    compile_htmx_manifest,
+)
+from chirp.http.handoff import (
+    _finalize_htmx4_focus_handoff,
+    _prepare_htmx4_focus_handoff,
+    _without_focus_content_length,
+)
+from chirp.http.response import Response
 
 _REMOVED_TIMING_HEADERS = {
     "hx-trigger-after-swap": (
@@ -63,6 +73,14 @@ def enforce_htmx_response_compatibility(
     """Reject removed timing headers only for a proven managed htmx 4 request."""
     if manifest is None or manifest.tier != "4-preview":
         return response
+    if isinstance(response, Response):
+        if is_htmx_request:
+            if response._focus_handoff_rendered:
+                response = _finalize_htmx4_focus_handoff(response)
+            elif response._focus_handoff is not None:
+                response = _prepare_htmx4_focus_handoff(response)
+        elif response._focus_handoff is not None:
+            response = _without_focus_content_length(response)
     headers = getattr(response, "headers", ())
     for name, _value in headers:
         removed = _REMOVED_TIMING_HEADERS.get(name.lower())
@@ -101,8 +119,11 @@ def htmx_manifest_snippet(manifest: HtmxProvisioningManifest, *, nonce: str = ""
             if asset.role == "core"
             else f' data-chirp-htmx-extension="{asset.role}"'
         )
+        # At the end of body, parser-loaded GA core waits for DOMContentLoaded.
+        # A deferred core can initialize before a slow deferred extension arrives.
+        defer = "" if asset.role == "core" and manifest.version == HTMX4_GA_VERSION else " defer"
         tags.append(
-            f'<script defer src="{html.escape(asset.url, quote=True)}"{nonce_attr}'
+            f'<script{defer} src="{html.escape(asset.url, quote=True)}"{nonce_attr}'
             f' data-chirp="{marker}"{role_attr}'
             f' data-chirp-htmx-tier="{manifest.tier}"'
             f' data-chirp-htmx-version="{html.escape(manifest.version, quote=True)}"></script>'

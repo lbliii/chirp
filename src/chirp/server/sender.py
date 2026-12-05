@@ -6,6 +6,7 @@ Handles both standard single-body responses and chunked streaming responses.
 import logging
 from collections.abc import AsyncIterator
 from contextvars import Token
+from email.utils import formatdate
 from types import MappingProxyType
 from typing import Any, Protocol, cast
 
@@ -350,13 +351,6 @@ async def send_streaming_response(
     )
 
 
-def _format_http_date(timestamp: float) -> str:
-    """Format a POSIX timestamp as an RFC 7231 IMF-fixdate string."""
-    from email.utils import formatdate
-
-    return formatdate(timestamp, usegmt=True)
-
-
 def _if_range_matches(if_range: str, etag: str, last_modified: str) -> bool:
     """Return True if an ``If-Range`` validator still matches the representation.
 
@@ -486,7 +480,7 @@ async def send_file_response(
 
     size = st.st_size
     etag = f'"{size:x}-{st.st_mtime_ns:x}"'
-    last_modified = _format_http_date(st.st_mtime)
+    last_modified = formatdate(st.st_mtime, usegmt=True)
     content_type = response.resolved_content_type
 
     # -- Common headers --

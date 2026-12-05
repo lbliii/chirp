@@ -8,6 +8,7 @@ Scaffolds a project, then runs an HTTP flow in a subprocess:
 - GET /dashboard unauthenticated → 302 to /login
 - GET /dashboard authenticated   → 200 with "Admin"
 - POST /dashboard/refresh (v2+chirpui only) → 200 with OOB counter + stamp
+- GET /time (v2+chirpui only) → native SSE targeting the rendered clock
 
 Complementary to ``test_scaffold_contracts.py`` (which only exercises freeze).
 """
@@ -98,7 +99,16 @@ async def main():
             "has_admin": "Admin" in r.text,
             "has_refresh_target": 'id="refresh-counter"' in r.text
             and 'hx-target="#refresh-counter"' in r.text,
+            "has_clock_sink": 'id="time_block"' in r.text and 'Connecting...' in r.text,
         }
+        if out["steps"]["dashboard_auth"]["has_clock_sink"]:
+            clock = await client.sse("/time", request_type="partial", max_events=1)
+            tick = clock.events[0]
+            out["steps"]["clock"] = {
+                "status": clock.status,
+                "event": tick.event,
+                "data": tick.data,
+            }
 
         # 7. POST /dashboard/refresh — OOB two-target swap (v2+chirpui only)
         csrf2 = _extract_csrf(r.text)
@@ -166,5 +176,10 @@ def test_v2_scaffold_runtime(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mo
         assert refresh["has_count"] is True
         assert refresh["has_oob_stamp"] is True
         assert steps["dashboard_auth"]["has_refresh_target"] is True
+        assert steps["dashboard_auth"]["has_clock_sink"] is True
+        assert steps["clock"]["status"] == 200
+        assert steps["clock"]["event"] is None
+        assert steps["clock"]["data"].startswith('<hx-partial hx-target="#time_block"><span>')
+        assert "Connecting..." not in steps["clock"]["data"]
     else:
         assert refresh["status"] == 404

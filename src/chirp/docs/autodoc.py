@@ -14,10 +14,12 @@ from __future__ import annotations
 
 import inspect
 import re
+from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any
 
 from kida.template import Markup
 
+from chirp.app.diagnostics import route_table
 from chirp.docs.models import (
     DocMetadata,
     DocPage,
@@ -45,20 +47,18 @@ def generate_autodoc(app: App) -> tuple[DocPage, ...]:
     """
     pages: list[DocPage] = []
 
-    # Routes
-    router = app._runtime_state.router
-    if router is not None:
-        route_docs = introspect_routes(router.routes)
-        for i, rd in enumerate(route_docs):
-            pages.append(_route_doc_to_page(rd, order=i))
+    routes = route_table(app)
+    if routes is None:
+        return ()
+    route_docs = introspect_routes(routes)
+    for i, rd in enumerate(route_docs):
+        pages.append(_route_doc_to_page(rd, order=i))
 
-    # Tools
-    tool_registry = app._runtime_state.tool_registry
-    if tool_registry is not None and len(tool_registry) > 0:
-        tool_infos = tool_registry.list_tools()
-        tool_docs = introspect_tools(tool_infos)
-        for i, td in enumerate(tool_docs):
-            pages.append(_tool_doc_to_page(td, order=i))
+    # A passive route table is published only after the compiler has finished
+    # publishing the runtime, including the tool registry.
+    tool_docs = introspect_tools(app.tools.list_tools())
+    for i, td in enumerate(tool_docs):
+        pages.append(_tool_doc_to_page(td, order=i))
 
     return tuple(pages)
 
@@ -66,7 +66,7 @@ def generate_autodoc(app: App) -> tuple[DocPage, ...]:
 # -- Route introspection ---------------------------------------------------
 
 
-def introspect_routes(routes: list[Route]) -> tuple[RouteDoc, ...]:
+def introspect_routes(routes: Sequence[Route]) -> tuple[RouteDoc, ...]:
     """Extract ``RouteDoc`` from each registered route."""
     docs: list[RouteDoc] = []
     for route in routes:

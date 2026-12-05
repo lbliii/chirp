@@ -4,7 +4,6 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Islands Swap</title>
-  <script src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.10/dist/htmx.min.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -44,9 +43,8 @@
   {% block content %}
   <p>
     Click "Load widget" to fetch a fragment and swap it in. The fragment contains
-    an island. The runtime unmounts before the swap and mounts after. Click
-    "Reload" to swap again — watch the console for <code>chirp:island:unmount</code>
-    and <code>chirp:island:remount</code>.
+    a counter island. Click "Reload" to unmount the old counter and mount a new
+    one with the count reset to zero.
   </p>
 
   <div id="widget-area">

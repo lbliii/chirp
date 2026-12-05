@@ -270,6 +270,12 @@ use_skill(app, skill)
 app.register_scope("webhook:write")
 ```
 
+You can inspect the required scopes before mounting the skill. For the example
+above, `skill.description.tools` is `(("dispatch", ("webhook:write",)),)`.
+`skill.description.has_signing_key` reports whether a private key was supplied.
+After freeze, a fresh description also includes the finalized manifest’s public
+key and content digest.
+
 A caller missing the scope gets a 403 from ``enforce_auth``; the skill wrapper
 maps that to ``ToolAuthError`` and MCP ``tools/call`` returns a JSON-RPC error
 (``-32603``, message ``Forbidden``) while emitting ``authz.scope.denied``.

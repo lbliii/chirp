@@ -2,8 +2,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}Checkout{% endblock %}</title>
-  <script src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.10/dist/htmx.min.js"></script>
+  <title>Checkout</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -44,27 +43,28 @@
   </style>
 </head>
 <body hx-boost="true"
-      hx-target="#content"
-      hx-swap="innerHTML transition:true"
+      hx-target="#wizard-step"
+      hx-swap="outerHTML"
       hx-indicator="#step-loader">
   <div id="step-loader" class="htmx-indicator" style="position:fixed;top:0;left:0;width:100%;height:3px;background:#3b82f6;animation:loading 1s ease-in-out infinite;">Loading...</div>
   <style>.htmx-indicator{opacity:0;transition:opacity 0.2s;}.htmx-request .htmx-indicator,.htmx-request.htmx-indicator{opacity:1;}@keyframes loading{0%{transform:scaleX(0);transform-origin:left;}50%{transform:scaleX(1);transform-origin:left;}100%{transform:scaleX(0);transform-origin:right;}}</style>
-  {# --- Step indicators: showcases ??, tuple unpacking, {% end %} --- #}
-  {% set current = step ?? 0 %}
-  <div class="steps">
-    {% for num, label in [(1, "Personal Info"), (2, "Shipping"), (3, "Review")] %}
-      {% if current == num %}
-        <div class="step-indicator active">{{ num }}. {{ label }}</div>
-      {% elif current > num %}
-        <div class="step-indicator done">{{ num }}. {{ label }}</div>
-      {% else %}
-        <div class="step-indicator">{{ num }}. {{ label }}</div>
+  {% block wizard_step %}
+  <main id="wizard-step">
+    {% set current = step ?? 0 %}
+    <div class="steps">
+      {% for num, label in [(1, "Personal Info"), (2, "Shipping"), (3, "Review")] %}
+        {% if current == num %}
+          <div class="step-indicator active" aria-current="step">{{ num }}. {{ label }}</div>
+        {% elif current > num %}
+          <div class="step-indicator done">{{ num }}. {{ label }}</div>
+        {% else %}
+          <div class="step-indicator">{{ num }}. {{ label }}</div>
+        {% end %}
       {% end %}
-    {% end %}
-  </div>
+    </div>
 
-  <div id="content">
-  {% block content %}{% endblock %}
-  </div>
+    {% block content %}{% endblock %}
+  </main>
+  {% endblock %}
 </body>
 </html>

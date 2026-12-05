@@ -165,10 +165,6 @@ _OPTIMISTIC_ADAPTER_JS = """
   }
 
   function optimisticConfirm(requestKey) {
-    // htmx:afterSwap fires ONLY when htmx actually swapped (a 2xx, or an error
-    // response the app explicitly opted into swapping). It is the authoritative
-    // signal that the server fragment landed — NOT htmx:beforeSwap, which also
-    // fires for non-swapping error responses.
     var record = optimisticInflight.get(requestKey);
     if (!record) return;
     var entry = optimisticRegions.get(record.regionEl);
@@ -236,15 +232,19 @@ _OPTIMISTIC_ADAPTER_JS = """
   });
   onHtmxLifecycle(["htmx:afterSwap", "htmx:after:swap"], function(evt) {
     var detail = optimisticDetail(evt);
+    // htmx 4 completes the swap lifecycle even for a no-swap response.
+    if (detail.ctx && (detail.ctx.swap || "").split(" ")[0] === "none") return;
     optimisticConfirm(optimisticRequestKey(detail));
   });
-  onHtmxLifecycle(["htmx:afterRequest", "htmx:after:request"], function(evt) {
+  function settleOptimisticRequest(evt) {
     var detail = optimisticDetail(evt);
     optimisticSettle(optimisticRequestKey(detail), optimisticStatus(detail));
-  });
-  onHtmxLifecycle(["htmx:sendError", "htmx:timeout", "htmx:error"], function(evt) {
-    var detail = optimisticDetail(evt);
-    optimisticSettle(optimisticRequestKey(detail), optimisticStatus(detail));
+  }
+  // htmx 4 receives the response before it swaps. Its compatibility extension
+  // also emits afterRequest at that point. Wait for the native final event.
+  document.addEventListener("htmx:finally:request", settleOptimisticRequest);
+  onHtmxLifecycle(["htmx:afterRequest", "htmx:sendError", "htmx:timeout"], function(evt) {
+    if (!optimisticDetail(evt).ctx) settleOptimisticRequest(evt);
   });
   // <<< optimistic_apply adapter
 """

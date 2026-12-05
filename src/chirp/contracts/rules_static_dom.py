@@ -12,6 +12,7 @@ import inspect
 import re
 import textwrap
 from collections import Counter
+from collections.abc import Callable, Iterable
 from typing import Any
 
 from chirp.routing.router import Router
@@ -94,21 +95,49 @@ def _called_function_names(func_def: ast.FunctionDef | ast.AsyncFunctionDef) -> 
     return names
 
 
-def _nested_functions(
-    func_def: ast.FunctionDef | ast.AsyncFunctionDef,
-) -> list[ast.FunctionDef | ast.AsyncFunctionDef]:
-    nested: list[ast.FunctionDef | ast.AsyncFunctionDef] = [func_def]
-    nested.extend(
-        node
-        for node in ast.walk(func_def)
-        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) and node is not func_def
-    )
-    return nested
+def _direct_callees(node: ast.AST) -> set[str]:
+    """Named calls in this function's scope, excluding nested definitions."""
+    names: set[str] = set()
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+        names.add(node.func.id)
+    for child in ast.iter_child_nodes(node):
+        if isinstance(child, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef | ast.Lambda):
+            continue
+        if isinstance(child, ast.GeneratorExp | ast.ListComp | ast.SetComp | ast.DictComp):
+            # Only the first iterable is evaluated in the enclosing scope.
+            names.update(_direct_callees(child.generators[0].iter))
+        else:
+            names.update(_direct_callees(child))
+    return names
+
+
+def _infer_bound_handler_blocks(handler: Any) -> set[str]:
+    """Inspect a nested callback itself, where its helper may be a closure binding."""
+    try:
+        tree = ast.parse(textwrap.dedent(inspect.getsource(handler)))
+    except OSError, SyntaxError, TypeError:
+        return set()
+    blocks: set[str] = set()
+    _collect_fragment_calls(tree, set(), blocks)
+    if not (inspect.isfunction(handler) or inspect.ismethod(handler)):
+        return blocks
+    try:
+        bindings = inspect.getclosurevars(handler)
+    except ValueError:
+        return blocks  # A closure cell has no bound value to inspect.
+    for name in _direct_callees(tree.body[0]):
+        helper = bindings.nonlocals.get(name, bindings.globals.get(name))
+        if inspect.isfunction(helper) and helper.__module__ == handler.__module__:
+            _, helper_blocks = infer_fragment_producers(helper)
+            blocks.update(helper_blocks)
+    return blocks
 
 
 def infer_handler_fragment_blocks(handler: Any) -> set[str]:
     """Infer fragment block names from a handler and its same-module callees."""
     unwrapped = inspect.unwrap(handler)
+    if getattr(unwrapped, "__qualname__", None) != getattr(unwrapped, "__name__", ""):
+        return _infer_bound_handler_blocks(unwrapped)
     module = inspect.getmodule(unwrapped)
     if module is None:
         _pairs, blocks = infer_fragment_producers(handler)
@@ -121,20 +150,18 @@ def infer_handler_fragment_blocks(handler: Any) -> set[str]:
         return blocks
 
     func_map = _function_defs(module_tree)
-    handler_def = func_map.get(unwrapped.__name__)
+    handler_def = func_map.get(getattr(unwrapped, "__name__", ""))
     if handler_def is None:
         _pairs, blocks = infer_fragment_producers(handler)
         return blocks
 
     produced: set[tuple[str, str]] = set()
     blocks: set[str] = set()
-    for fn in _nested_functions(handler_def):
-        _collect_fragment_calls(fn, produced, blocks)
+    _collect_fragment_calls(handler_def, produced, blocks)
     for helper_name in _called_function_names(handler_def):
         helper = func_map.get(helper_name)
         if helper is not None:
-            for fn in _nested_functions(helper):
-                _collect_fragment_calls(fn, produced, blocks)
+            _collect_fragment_calls(helper, produced, blocks)
     return blocks
 
 
@@ -145,19 +172,12 @@ def infer_fragment_block_names(handler: Any) -> set[str]:
 
 
 def collect_fragment_block_producers(
-    router: Router,
-    signal_registry: Any | None = None,
-) -> set[str]:
-    """Collect fragment block names produced by routes and signal render callbacks."""
-    blocks: set[str] = set()
-    for route in router.routes:
-        blocks.update(infer_handler_fragment_blocks(route.handler))
-    if signal_registry is not None:
-        for name in signal_registry.names:
-            spec = signal_registry.spec(name)
-            if spec is not None and spec.render is not None:
-                blocks.update(infer_handler_fragment_blocks(spec.render))
-    return blocks
+    handlers: Iterable[Callable[..., Any]],
+) -> frozenset[str]:
+    """Collect statically identifiable fragment block names without calling the handlers."""
+    return frozenset(
+        block for handler in handlers for block in infer_handler_fragment_blocks(handler)
+    )
 
 
 def _extract_oob_fragment_blocks(source: str) -> list[str]:
@@ -226,10 +246,11 @@ def check_duplicate_static_ids(template_sources: dict[str, str]) -> list[Contrac
 def check_oob_fragment_producers(
     template_sources: dict[str, str],
     router: Router,
-    signal_registry: Any | None = None,
+    signal_fragment_blocks: frozenset[str] = frozenset(),
 ) -> list[ContractIssue]:
     """Warn when an OOB fragment block has no route/signal handler that renders it."""
-    produced_blocks = collect_fragment_block_producers(router, signal_registry)
+    route_blocks = collect_fragment_block_producers(route.handler for route in router.route_table)
+    produced_blocks = route_blocks | signal_fragment_blocks
 
     issues: list[ContractIssue] = []
     for template_name, source in template_sources.items():

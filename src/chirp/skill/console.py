@@ -25,6 +25,7 @@ from chirp.templating.returns import Page
 
 if TYPE_CHECKING:
     from chirp.app import App
+    from chirp.skill.mount import Skill
     from chirp.skill.smoke import SmokeReport
 
 DEFAULT_CONSOLE_PATH = "/console"
@@ -159,23 +160,11 @@ class KeyStatusRow:
         return "unknown"
 
 
-def contract_summary_for_skill(skill: Any, *, env: str = "development") -> ContractSummary:
+def contract_summary_for_skill(skill: Skill, *, env: str = "development") -> ContractSummary:
     """Evaluate ``skill_contract`` for a live skill (detail-page context)."""
-    from chirp.contracts.rules_skill_contract import (
-        check_skill_contract,
-        skill_record_from_skill,
-    )
+    from chirp.contracts.rules_skill_contract import check_skill_contract
 
-    record = skill_record_from_skill(skill)
-    # Prefer freeze-finalized manifest fields when available.
-    try:
-        manifest = skill.manifest
-        public_key = manifest.public_key
-        content_digest = manifest.content_digest
-    except RuntimeError:
-        public_key = record.public_key
-        content_digest = record.content_digest
-
+    record = skill.description
     issues = check_skill_contract(
         (record,),
         scope_registry=frozenset(),
@@ -183,8 +172,8 @@ def contract_summary_for_skill(skill: Any, *, env: str = "development") -> Contr
         has_auth_middleware=True,  # avoid noise on the console; mount already gates
     )
     messages = tuple(i.message for i in issues)
-    public_ok = bool(public_key)
-    digest_ok = bool(content_digest)
+    public_ok = bool(record.public_key)
+    digest_ok = bool(record.content_digest)
     ok = record.has_signing_key and public_ok and digest_ok and not messages
     return ContractSummary(
         ok=ok,

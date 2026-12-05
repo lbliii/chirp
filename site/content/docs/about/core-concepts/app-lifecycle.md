@@ -90,29 +90,20 @@ app.on_startup()     │  create env    shared state)
 ─────────────────────┴──────────────────────────────
 ```
 
-Freeze is guarded by double-check locking: the first request or `app.run()`
-triggers it, concurrent requests block briefly on the lock, then proceed against
-the frozen state.
+The first request, worker startup, or explicit `app.freeze()` compiles the App.
+In debug mode, Chirp runs contract checks on the compiled routes and templates
+before serving requests. Other callers wait for validation to finish. A failing
+contract check raises `SystemExit(1)` for the caller and future startup attempts
+on the same App. Correct the configuration and construct a fresh App to retry.
 
-:::{dropdown} Advanced: how freeze stays thread-safe
-The freeze operation uses double-check locking so it is safe under free-threading.
-This is internal mechanism — you never call it directly.
+When the chirp-ui Alpine check inspects a page, it sends a full-page GET through
+the compiled middleware and route. Before the App starts serving, the probe runs
+a paired App and worker lifespan so the handler can use resources from startup
+hooks. The probe keeps readiness closed and runs shutdown hooks after the GET.
+A check on an already running App uses its active resources.
 
-```python
-# Simplified — actual implementation is App._ensure_frozen / App._freeze
-if not self._frozen:
-    with self._freeze_lock:
-        if not self._frozen:
-            self._compile_routes()
-            self._create_kida_env()
-            self._frozen = True
-```
-
-The first request (or `app.run()`) triggers the freeze. Concurrent requests block
-briefly on the lock, then proceed with the frozen state. After that, no
-synchronization is needed on the hot path. The deep "why no locks" model lives in
-[[docs/about/thread-safety|Thread Safety]].
-:::{/dropdown}
+After successful validation, requests read the published runtime directly.
+See [[docs/about/thread-safety|Thread Safety]] for the concurrency model.
 
 ## Lifecycle Hooks
 

@@ -10,16 +10,23 @@
 
    Or with options:
        {{ sse_scope("/events", swap="status", wrapper_class="my-sse") }}
+
+   Supply close="close" when the server sends a named terminal event.
+   Pass swap_style="beforeend" for an append-only sink. A call block may
+   supply initial content for the sink.
 -#}
 
-{% def sse_scope(url, swap="message", wrapper_class="", sink_class="sse-sink") %}
+{% def sse_scope(url, swap="message", wrapper_class="", sink_class="sse-sink", close="", swap_style="") %}
 {% if (__chirp_htmx_tier__ | default("2-managed")) == "4-preview" %}
-<div hx-sse:connect="{{ url }}" hx-target="#{{ __chirp_sse_target__(swap) }}"{{ wrapper_class | attr("class") }}>
-  <div id="{{ __chirp_sse_target__(swap) }}" class="{{ sink_class }}"></div>
+{# Keep swapped markup outside the source to prevent inherited connections in compat mode. #}
+{% let target_id = __chirp_sse_target__(swap) %}
+<div{{ wrapper_class | attr("class") }}>
+  <div hx-sse:connect="{{ url }}" hx-target="#{{ target_id }}"{% if close %} hx-sse:close="{{ close }}"{% end %}{% if swap_style %} hx-swap="{{ swap_style }}"{% end %} aria-hidden="true"></div>
+  <div id="{{ target_id }}" class="{{ sink_class }}">{% slot %}</div>
 </div>
 {% else %}
-<div hx-ext="sse" sse-connect="{{ url }}" hx-disinherit="hx-target hx-swap"{{ wrapper_class | attr("class") }}>
-  <div sse-swap="{{ swap }}" hx-target="this" class="{{ sink_class }}"></div>
+<div hx-ext="sse" sse-connect="{{ url }}"{% if close %} sse-close="{{ close }}"{% end %} hx-disinherit="hx-target hx-swap"{{ wrapper_class | attr("class") }}>
+  <div sse-swap="{{ swap }}" hx-target="this" class="{{ sink_class }}"{% if swap_style %} hx-swap="{{ swap_style }}"{% end %}>{% slot %}</div>
 </div>
 {% end %}
 {% end %}

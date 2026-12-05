@@ -7,11 +7,22 @@ import re
 from dataclasses import dataclass
 from html.parser import HTMLParser
 
-from chirp.app.htmx_manifest import HTMX4_PREVIEW_VERSION, HtmxProvisioningManifest
+from chirp.app.htmx_manifest import (
+    HTMX4_GA_VERSION,
+    HTMX4_PREVIEW_PINS,
+    HtmxProvisioningManifest,
+    htmx4_preview_manifest,
+    is_htmx4_version,
+)
 
 from .types import ContractIssue, Severity
 
-_SOURCE_VERSION = re.compile(r"htmx\.org@([^/]+)", re.IGNORECASE)
+_SOURCE_VERSION = re.compile(r"(?:^|/)htmx\.org@([^/?#]+)", re.IGNORECASE)
+_CDN_SOURCE = re.compile(
+    r"^(?:https?:)?//(?:cdn\.jsdelivr\.net/npm|unpkg\.com)/htmx\.org"
+    r"(?:@(?P<version>[^/?#]*))?(?:/(?P<path>[^?#]*))?(?:[?#].*)?$",
+    re.IGNORECASE,
+)
 _QUEUE_MODIFIER = re.compile(r"(?:^|\s)queue:(?:all|first|last|none)(?=\s|$)", re.IGNORECASE)
 _SERVER_ERROR_STATUS = re.compile(r"^hx-status:(?:5\d\d|5xx|5x\d|5\dx)$", re.IGNORECASE)
 _IGNORED_ELEMENTS = frozenset({"code", "pre"})
@@ -86,7 +97,7 @@ _HTMX2_ATTRIBUTE_MIGRATIONS: dict[str, tuple[str, str]] = {
 }
 _HTMX4_ONLY_ATTRIBUTES = frozenset({"hx-action", "hx-config", "hx-ignore", "hx-method"})
 
-_EXTENSION_EVENT_RENAMES: dict[str, str] = {
+_BETA_EXTENSION_EVENT_RENAMES: dict[str, str] = {
     "htmx:sseOpen": "htmx:after:sse:connection",
     "htmx:sseError": "htmx:sse:error",
     "htmx:sseBeforeMessage": "htmx:before:sse:message",
@@ -99,6 +110,18 @@ _EXTENSION_EVENT_RENAMES: dict[str, str] = {
     "htmx:wsAfterSend": "htmx:after:ws:request",
     "htmx:wsBeforeMessage": "htmx:before:ws:message",
     "htmx:wsAfterMessage": "htmx:after:ws:message",
+}
+
+_GA_EXTENSION_EVENT_RENAMES = _BETA_EXTENSION_EVENT_RENAMES | {
+    "htmx:sseOpen": "htmx:sse:after:connection",
+    "htmx:sseBeforeMessage": "htmx:sse:before:message",
+    "htmx:sseMessage": "htmx:sse:after:message",
+    "htmx:wsOpen": "htmx:ws:after:connection",
+    "htmx:wsConfigSend": "htmx:ws:before:message:outgoing",
+    "htmx:wsBeforeSend": "htmx:ws:before:message:outgoing",
+    "htmx:wsAfterSend": "htmx:ws:after:message:outgoing",
+    "htmx:wsBeforeMessage": "htmx:ws:before:message:incoming",
+    "htmx:wsAfterMessage": "htmx:ws:after:message:incoming",
 }
 
 _HTMX2_EVENT_RENAMES: dict[str, str] = {
@@ -167,6 +190,9 @@ class _Script:
     role: str | None
     tier: str | None
     version: str | None
+    declared_core_role: str | None
+    is_async: bool
+    is_deferred: bool
 
     @property
     def source_version(self) -> str | None:
@@ -321,15 +347,17 @@ class _TemplateParser(HTMLParser):
                 self._elements.append(_Element(tag, line, attribute_names))
             return
 
-        src = values.get("src", "")
+        src = values.get("src", "").strip()
         self._inline_script = not src
         marker = values.get("data-chirp") or None
         extension = values.get("data-chirp-htmx-extension") or None
         role: str | None = None
-        if marker == "htmx" or re.search(r"(?:^|/)htmx(?:\.min)?\.js(?:$|[?#])", src):
+        if marker == "htmx":
             role = "core"
         elif marker == "htmx-extension":
             role = extension or "unknown"
+        elif re.search(r"(?:^|/)htmx(?:\.min)?\.js(?:$|[?#])", src):
+            role = "core"
         elif "htmx-2-compat" in src:
             role = "compat"
         elif re.search(r"(?:^|/)hx-sse(?:\.min)?\.js(?:$|[?#])", src):
@@ -346,6 +374,9 @@ class _TemplateParser(HTMLParser):
                 role=role,
                 tier=values.get("data-chirp-htmx-tier") or None,
                 version=values.get("data-chirp-htmx-version") or None,
+                declared_core_role=values.get("data-chirp-htmx-role") or None,
+                is_async="async" in values,
+                is_deferred="defer" in values or values.get("type", "").strip().lower() == "module",
             )
         )
 
@@ -496,8 +527,8 @@ def _effective_tier(
     marked = [item for item in scripts if item.marker in {"htmx", "htmx-extension"}]
     if any(
         item.tier == "4-preview"
-        or item.version == HTMX4_PREVIEW_VERSION
-        or (item.source_version or "").startswith("4.")
+        or is_htmx4_version(item.version or "")
+        or is_htmx4_version(item.source_version or "")
         for item in marked
     ):
         return "4-preview"
@@ -515,6 +546,7 @@ def _check_template_drift(
     template: str,
     parsed: _TemplateParser,
     tier: str | None,
+    preview: HtmxProvisioningManifest | None,
 ) -> list[ContractIssue]:
     if tier is None:
         return []
@@ -546,7 +578,9 @@ def _check_template_drift(
                         severity=Severity.ERROR,
                     )
                 )
-            elif attribute.name == "hx-disable":
+            # A selector names the controls to disable during a v4 request.
+            # The bare v2 spelling disabled htmx throughout the subtree.
+            elif attribute.name == "hx-disable" and not attribute.value.strip():
                 issues.append(
                     _drift_issue(
                         template,
@@ -556,7 +590,24 @@ def _check_template_drift(
                             "the name changed meaning from ignoring a subtree to disabling controls, "
                             "so browser behavior is ambiguous"
                         ),
-                        remediation="rename the htmx 2 use to 'hx-ignore' before previewing htmx 4",
+                        remediation="use 'hx-ignore' for a subtree or supply a selector to disable a control",
+                        line=attribute.line,
+                        severity=Severity.ERROR,
+                    )
+                )
+            elif (
+                preview is not None
+                and preview.version == HTMX4_GA_VERSION
+                and attribute.name == "hx-select"
+                and attribute.value.strip() == "unset"
+            ):
+                issues.append(
+                    _drift_issue(
+                        template,
+                        tier=tier,
+                        construct='hx-select="unset"',
+                        consequence="htmx 4.0.2 treats 'unset' as a selector and can swap empty HTML",
+                        remediation="scope hx-select to navigation or select an element in the returned fragment",
                         line=attribute.line,
                         severity=Severity.ERROR,
                     )
@@ -610,20 +661,37 @@ def _check_template_drift(
                     severity=Severity.WARNING,
                 )
             )
-        removed_events = _HTMX2_REMOVED_EVENTS | frozenset(_EXTENSION_EVENT_RENAMES)
-        for line, event in _inline_occurrences(parsed, removed_events):
-            replacement = _EXTENSION_EVENT_RENAMES.get(event)
+        event_renames: dict[str, str] = {}
+        if preview is not None:
+            if preview.version == HTMX4_GA_VERSION:
+                selected, alternate = _GA_EXTENSION_EVENT_RENAMES, _BETA_EXTENSION_EVENT_RENAMES
+            else:
+                selected, alternate = _BETA_EXTENSION_EVENT_RENAMES, _GA_EXTENSION_EVENT_RENAMES
+            event_renames = selected | {
+                name: selected[old_name]
+                for old_name, name in alternate.items()
+                if name != selected[old_name]
+            }
+        removed_events = _HTMX2_REMOVED_EVENTS | _BETA_EXTENSION_EVENT_RENAMES.keys()
+        for line, event in _inline_occurrences(parsed, removed_events | event_renames.keys()):
+            replacement = event_renames.get(event)
+            consequence = (
+                f"htmx {preview.version} does not emit this extension event"
+                if preview is not None and event in event_renames
+                else "htmx 4 removed this event and compatibility mode does not restore it"
+            )
+            remediation = (
+                f"listen for '{replacement}'"
+                if replacement is not None
+                else "use native browser validation/fetch events or the documented htmx 4 lifecycle"
+            )
             issues.append(
                 _drift_issue(
                     template,
                     tier=tier,
                     construct=event,
-                    consequence="htmx 4 removed this event and compatibility mode does not restore it",
-                    remediation=(
-                        f"listen for '{replacement}'"
-                        if replacement is not None
-                        else "use native browser validation/fetch events or the documented htmx 4 lifecycle"
-                    ),
+                    consequence=consequence,
+                    remediation=remediation,
                     line=line,
                     severity=Severity.ERROR,
                 )
@@ -674,7 +742,7 @@ def _check_template_drift(
                 tier=tier,
                 construct=attribute.name,
                 consequence="htmx 2 does not implement this htmx 4 construct, so the behavior is inert",
-                remediation="use the htmx 2 equivalent or select the exact htmx 4 preview tier",
+                remediation="use the htmx 2 equivalent or select the managed htmx 4 tier",
                 line=attribute.line,
                 severity=Severity.ERROR,
             )
@@ -688,7 +756,7 @@ def _check_template_drift(
                 tier=tier,
                 construct=event,
                 consequence="htmx 2 does not emit this htmx 4 lifecycle event",
-                remediation="listen for the htmx 2 event name or select the preview tier",
+                remediation="listen for the htmx 2 event name or select managed htmx 4",
                 line=line,
                 severity=Severity.ERROR,
             )
@@ -815,13 +883,26 @@ def _check_preview_bundle(
     template: str,
     scripts: list[_Script],
     configs: list[_HtmxConfig],
+    preview: HtmxProvisioningManifest | None,
 ) -> list[ContractIssue]:
     issues: list[ContractIssue] = []
+    if preview is None:
+        core = next((item for item in scripts if item.role == "core"), None)
+        pins = " or ".join(repr(pin) for pin in HTMX4_PREVIEW_PINS)
+        detected = core.version if core is not None else None
+        issues.append(
+            _issue(
+                template,
+                f"Htmx 4 core declares {detected!r}. Set data-chirp-htmx-version on "
+                f"core to a supported exact htmx 4 pin ({pins}) and align the complete bundle.",
+                line=core.line if core is not None else None,
+            )
+        )
     if not configs:
         issues.append(
             _issue(
                 template,
-                "Htmx 4 preview bundle is missing its htmx-config policy metadata. Add the "
+                "Htmx 4 bundle is missing its htmx-config policy metadata. Add the "
                 "marked noSwap/defaultTimeout/compat policy before core, or use managed injection.",
             )
         )
@@ -829,7 +910,7 @@ def _check_preview_bundle(
         issues.append(
             _issue(
                 template,
-                f"Htmx 4 preview bundle declares {len(configs)} htmx-config policies; "
+                f"Htmx 4 bundle declares {len(configs)} htmx-config policies; "
                 "the browser contract must be declared exactly once.",
                 line=configs[1].line,
             )
@@ -845,33 +926,44 @@ def _check_preview_bundle(
                     line=config.line,
                 )
             )
-        if config.tier != "4-preview" or config.version != HTMX4_PREVIEW_VERSION:
+        if config.tier != "4-preview":
             issues.append(
                 _issue(
                     template,
-                    "Htmx 4 policy metadata must declare tier '4-preview' and exact version "
-                    f"{HTMX4_PREVIEW_VERSION!r}.",
+                    "Htmx 4 policy metadata must declare tier '4-preview'.",
                     line=config.line,
                 )
             )
+        if preview is not None and config.version != preview.version:
+            issues.append(
+                _issue(
+                    template,
+                    f"Htmx 4 policy metadata must declare exact version {preview.version!r}; "
+                    f"detected {config.version!r}. Align it with the selected bundle.",
+                    line=config.line,
+                )
+            )
+        policy = preview.client_policy if preview is not None else None
         try:
             payload = json.loads(config.content)
         except TypeError, ValueError:
             payload = None
-        valid_policy = (
+        if policy is not None and not (
             isinstance(payload, dict)
-            and payload.get("noSwap") == [204, 304, "5xx"]
-            and payload.get("defaultTimeout") == 60_000
+            and payload.get("noSwap") == list(policy.no_swap_statuses)
+            and payload.get("defaultTimeout") == policy.default_timeout_ms
             and isinstance(payload.get("compat"), dict)
-            and payload["compat"].get("swapErrorResponseCodes") is True
-        )
-        if not valid_policy:
+            and payload["compat"].get("swapErrorResponseCodes")
+            is policy.compat_swap_error_responses
+        ):
             issues.append(
                 _issue(
                     template,
                     "Htmx 4 policy metadata disagrees with Chirp's accepted defaults. Set "
-                    "noSwap to [204,304,'5xx'], defaultTimeout to 60000, and "
-                    "compat.swapErrorResponseCodes to true.",
+                    f"noSwap to {list(policy.no_swap_statuses)!r}, "
+                    f"defaultTimeout to {policy.default_timeout_ms}, and "
+                    "compat.swapErrorResponseCodes to "
+                    f"{json.dumps(policy.compat_swap_error_responses)}.",
                     line=config.line,
                 )
             )
@@ -892,20 +984,25 @@ def _check_preview_bundle(
             issues.append(
                 _issue(
                     template,
-                    f"Htmx 4 preview bundle is missing the {role!r} script. Include core, "
-                    "htmx-2-compat, and hx-sse in that order, or roll back to htmx 2.0.10.",
+                    f"Htmx 4 bundle is missing the {role!r} script. Include core, "
+                    'htmx-2-compat, and hx-sse in that order. For a legacy core, set htmx_version="2.0.10".',
                 )
             )
         elif len(items) > 1:
             issues.append(
                 _issue(
                     template,
-                    f"Htmx 4 preview bundle declares {len(items)} {role!r} scripts; each role "
+                    f"Htmx 4 bundle declares {len(items)} {role!r} scripts; each role "
                     "must load exactly once.",
                     line=items[1].line,
                 )
             )
 
+    cdn_paths: dict[str, str] = (
+        {asset.role: asset.url.partition(f"@{preview.version}/")[2] for asset in preview.assets}
+        if preview is not None
+        else {}
+    )
     for item in scripts:
         expected_marker = "htmx" if item.role == "core" else "htmx-extension"
         if item.marker != expected_marker:
@@ -934,13 +1031,68 @@ def _check_preview_bundle(
                     line=item.line,
                 )
             )
-        versions = {value for value in (item.version, item.source_version) if value is not None}
-        if versions != {HTMX4_PREVIEW_VERSION}:
+        if item.declared_core_role is not None and item.declared_core_role != item.role:
             issues.append(
                 _issue(
                     template,
-                    f"Htmx 4 {item.role!r} script must use and declare the exact preview pin "
-                    f"{HTMX4_PREVIEW_VERSION!r}; detected {sorted(versions)!r}.",
+                    f"Htmx 4 {item.role!r} script has conflicting data-chirp-htmx-role "
+                    f"{item.declared_core_role!r}. Align the role metadata with the asset.",
+                    line=item.line,
+                )
+            )
+        if preview is not None and preview.version == HTMX4_GA_VERSION:
+            if item.role == "core" and (item.is_async or item.is_deferred):
+                issues.append(
+                    _issue(
+                        template,
+                        f"Htmx {preview.version} core must load as a parser-blocking classic "
+                        "script before compatibility and SSE. Remove async, defer, or module "
+                        "execution from core to prevent an initialization race.",
+                        line=item.line,
+                    )
+                )
+            elif item.role in {"compat", "sse"} and item.is_async:
+                issues.append(
+                    _issue(
+                        template,
+                        f"Htmx {preview.version} {item.role!r} script must load in document "
+                        "order. Remove async and place compatibility before SSE.",
+                        line=item.line,
+                    )
+                )
+        cdn_source = _CDN_SOURCE.match(item.src)
+        if not item.src or (cdn_source is not None and not cdn_source["version"]):
+            issues.append(
+                _issue(
+                    template,
+                    f"Htmx 4 {item.role!r} script needs a version-pinned CDN URL or a "
+                    "self-hosted asset URL for the selected release.",
+                    line=item.line,
+                )
+            )
+        if cdn_source is not None and cdn_source["version"] and item.role in cdn_paths:
+            expected_path = cdn_paths[item.role]
+            unminified_path = expected_path.replace(".min.js", ".js")
+            if cdn_source["path"] not in {expected_path, unminified_path}:
+                issues.append(
+                    _issue(
+                        template,
+                        f"Htmx 4 {item.role!r} script must use CDN file {expected_path!r} "
+                        f"or {unminified_path!r}; detected {cdn_source['path']!r}. "
+                        "Select the official package asset or provide a self-hosted URL.",
+                        line=item.line,
+                    )
+                )
+        if preview is not None and (
+            item.version != preview.version
+            or (item.source_version is not None and item.source_version != preview.version)
+        ):
+            issues.append(
+                _issue(
+                    template,
+                    f"Htmx 4 {item.role!r} script must use and declare the exact htmx 4 pin "
+                    f"{preview.version!r}; marker is {item.version!r}, "
+                    f"URL pin is {item.source_version!r}. Align the asset and metadata.",
                     line=item.line,
                 )
             )
@@ -951,8 +1103,8 @@ def _check_preview_bundle(
             issues.append(
                 _issue(
                     template,
-                    "Htmx 4 preview scripts are out of order. Load core, htmx-2-compat, then "
-                    "hx-sse so classic defer execution preserves compatibility.",
+                    "Htmx 4 scripts are out of order. Load core, htmx-2-compat, then "
+                    "hx-sse in document order to preserve compatibility.",
                     line=min(item.line for item in scripts),
                 )
             )
@@ -971,9 +1123,16 @@ def check_htmx_compatibility(
         source = template_sources[template]
         parsed = _parse_template(source)
         scripts = parsed.scripts
-        marked = [item for item in scripts if item.marker in {"htmx", "htmx-extension"}]
         effective_tier = _effective_tier(manifest, scripts)
-        issues.extend(_check_template_drift(template, parsed, effective_tier))
+        preview: HtmxProvisioningManifest | None = None
+        if effective_tier == "4-preview":
+            if manifest.enabled:
+                preview = manifest
+            else:
+                core = next((item for item in scripts if item.marker == "htmx"), None)
+                if core is not None and core.version is not None:
+                    preview = htmx4_preview_manifest(core.version)
+        issues.extend(_check_template_drift(template, parsed, effective_tier, preview))
         issues.extend(_check_default_contract_drift(template, parsed, effective_tier))
 
         if not scripts:
@@ -995,9 +1154,8 @@ def check_htmx_compatibility(
                     )
                 )
 
-        preview_observed = effective_tier == "4-preview"
-        if preview_observed and (manifest.enabled or marked):
-            issues.extend(_check_preview_bundle(template, scripts, parsed.htmx_configs))
+        if effective_tier == "4-preview":
+            issues.extend(_check_preview_bundle(template, scripts, parsed.htmx_configs, preview))
             continue
 
         if manifest.tier != "2-managed":
@@ -1010,13 +1168,20 @@ def check_htmx_compatibility(
                 issues.append(
                     _issue(
                         template,
-                        f"Htmx 2 managed tier found unexpected {item.role!r} preview extension.",
+                        f"Htmx 2 managed tier found unexpected {item.role!r} htmx 4 extension.",
                         line=item.line,
                     )
                 )
                 continue
-            detected = item.version or item.source_version
-            if detected is not None and detected != manifest.version:
+            detected = next(
+                (
+                    value
+                    for value in (item.version, item.source_version)
+                    if value is not None and value != manifest.version
+                ),
+                None,
+            )
+            if detected is not None:
                 issues.append(
                     _issue(
                         template,

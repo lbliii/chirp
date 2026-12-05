@@ -407,18 +407,22 @@ async def handle_sse(
         producer_task = asyncio.create_task(produce_events())
     monitor_task = asyncio.create_task(monitor_disconnect())
 
+    tasks = {producer_task, monitor_task}
     try:
-        # Wait for either the producer to finish or disconnect
-        _done, pending = await asyncio.wait(
-            {producer_task, monitor_task},
-            return_when=asyncio.FIRST_COMPLETED,
-        )
-        if trace_sink is not None and monitor_task.done() and not producer_task.done():
-            trace_sink("disconnect", {})
+        try:
+            # Wait for either the producer to finish or disconnect.
+            _done, pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+            if trace_sink is not None and monitor_task.done() and not producer_task.done():
+                trace_sink("disconnect", {})
+        finally:
+            # An ASGI server can cancel the request before the disconnect monitor wins.
+            for task in tasks:
+                if not task.done():
+                    task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
         for task in pending:
-            task.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await task
+            if not task.cancelled():
+                task.result()
     finally:
         if close_event:
             with contextlib.suppress(Exception):

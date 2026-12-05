@@ -58,6 +58,7 @@ _SIGNAL_NAME_RE = re.compile(r"^[A-Za-z0-9_.:-]+$")
 #: Bus scope prefix so signal fan-out never collides with reactive-document
 #: scopes sharing the same ``ReactiveBus`` family of keys.
 _SCOPE_PREFIX = "signal:"
+_UNSEEDED = object()
 
 # Process-private key keeps session identifiers out of ReactiveBus scopes and
 # therefore out of its bounded-drop diagnostics. Memory subjects need only be
@@ -161,10 +162,12 @@ class SignalRegistry:
 
     _specs: dict[str, SignalSpec] = field(default_factory=dict)
     _derived: dict[str, DerivedSpec] = field(default_factory=dict)
-    #: signal name -> dependent derived names (reverse index for recompute).
-    _dependents: dict[str, set[str]] = field(default_factory=dict)
+    #: Direct dependents and their topological (registration) positions.
+    _dependents: dict[str, dict[str, int]] = field(default_factory=dict)
     #: (audience_key, name) -> last value. ``audience_key`` is ``""`` for global.
     _values: dict[tuple[str, str], Any] = field(default_factory=dict, repr=False)
+    #: Last good values remain visible, but failed branches cannot feed new computations.
+    _invalid: set[tuple[str, str]] = field(default_factory=set, repr=False)
     #: Emitter-rendered payloads used by the memory stream without re-rendering.
     _rendered_values: dict[tuple[str, str], str] = field(default_factory=dict, repr=False)
     #: Longest-prefix URL map for proactive topic activation (#317).
@@ -225,7 +228,7 @@ class SignalRegistry:
             )
             self._derived[spec.name] = registered
             for dep in spec.deps:
-                self._dependents.setdefault(dep, set()).add(spec.name)
+                self._dependents.setdefault(dep, {})[spec.name] = len(self._derived) - 1
 
     # -- introspection --
 
@@ -282,6 +285,16 @@ class SignalRegistry:
         with self._lock:
             return tuple(s for s in self._specs.values() if s.source is not None)
 
+    def render_callbacks(self) -> tuple[Callable[[Any], str], ...]:
+        """Capture primary and derived renderers for static contract checks."""
+        with self._lock:
+            return tuple(
+                spec.render
+                for specs in (self._specs, self._derived)
+                for spec in specs.values()
+                if spec.render is not None
+            )
+
     def _topology_specs(self) -> tuple[tuple[SignalSpec, ...], tuple[DerivedSpec, ...]]:
         """Snapshot setup declarations under the registry lock for freeze compilation."""
         with self._lock:
@@ -310,9 +323,15 @@ class SignalRegistry:
             backplane = self._backplane
         return backplane.distributed if backplane is not None else False
 
-    async def start_backplane(self) -> None:
+    def prepare_backplane(self) -> _SignalBackplaneCoordinator | None:
+        """Restore the frozen transport selection without opening any connections."""
         with self._lock:
-            backplane = self._backplane
+            if self._backplane is not None:
+                self._backplane = self._backplane.for_lifespan()
+            return self._backplane
+
+    async def start_backplane(self) -> None:
+        backplane = self.prepare_backplane()
         if backplane is not None:
             await backplane.start()
 
@@ -409,39 +428,55 @@ class SignalRegistry:
         aud = audience_key if audience == "session" else ""
         key = _value_key(name, aud)
         with self._lock:
-            spec = self._specs.get(name)
-            if spec is not None:
-                if key not in self._values:
-                    return None
-                value = self._values[key]
-                renderer = spec
-            else:
-                dspec = self._derived.get(name)
-                if dspec is None:
-                    return None
-                if key in self._values:
-                    value = self._values[key]
-                else:
-                    dep_values = []
-                    for dep in dspec.deps:
-                        dep_spec = self._specs.get(dep)
-                        dep_derived = self._derived.get(dep)
-                        dep_audience = _dep_audience(dep_spec, dep_derived)
-                        dep_aud = aud if dep_audience == "session" else ""
-                        dep_values.append(self._values.get(_value_key(dep, dep_aud)))
-                    if any(v is None for v in dep_values):
-                        return None
-                    try:
-                        value = dspec.compute(*dep_values)
-                    except Exception:
-                        logger.exception("derived signal %r compute() failed for SSR seed", name)
-                        return None
-                renderer = dspec
+            renderer = self._specs.get(name) or self._derived[name]
+            present = key in self._values
+            value = self._values.get(key)
+        if not present:
+            if not isinstance(renderer, DerivedSpec):
+                return None
+            value = self._computed_value(renderer, aud)
+            if value is _UNSEEDED:
+                return None
         try:
             return renderer.render_value(value)
         except Exception:
             logger.exception("signal %r render failed for SSR seed", name)
             return None
+
+    def _computed_value(self, target: DerivedSpec, audience_key: str) -> Any:
+        """Compute from current inputs, including cold derived branches, without publishing."""
+        values: dict[str, Any] = {}
+        needed: set[str] = set()
+        with self._lock:
+            pending = list(target.deps)
+            while pending:
+                name = pending.pop()
+                if name in values or name in needed:
+                    continue
+                spec = self._specs.get(name) or self._derived[name]
+                key = _value_key(name, audience_key if spec.audience == "session" else "")
+                if key in self._invalid:
+                    return _UNSEEDED
+                if key in self._values:
+                    values[name] = self._values[key]
+                elif isinstance(spec, DerivedSpec):
+                    needed.add(name)
+                    pending.extend(spec.deps)
+                else:
+                    return _UNSEEDED
+            cold = (
+                [spec for name, spec in self._derived.items() if name in needed] if needed else []
+            )
+        for spec in (*cold, target):
+            inputs = [values[dep] for dep in spec.deps]
+            if any(value is None for value in inputs):
+                return _UNSEEDED
+            try:
+                values[spec.name] = spec.compute(*inputs)
+            except Exception:
+                logger.exception("derived signal %r compute() failed", spec.name)
+                return _UNSEEDED
+        return values[target.name]
 
     # -- emit / fan-out --
 
@@ -491,7 +526,8 @@ class SignalRegistry:
                     "durable append delivery. Use coalesce=True or a single-worker "
                     "memory backplane."
                 )
-            prev_present = key in self._values
+            prev_present = key in self._values and key not in self._invalid
+            self._invalid.discard(key)
             prev = self._values.get(key)
             self._values[key] = value
 
@@ -500,7 +536,7 @@ class SignalRegistry:
             return
 
         self._publish(name, value, aud, local_only=local_only)
-        self._cascade(name, aud, local_only=local_only)
+        self._propagate(name, aud, publish=True, local_only=local_only)
 
     def seed(self, name: str, value: Any, *, audience_key: str = "") -> None:
         """Set the cached value without fan-out (SSR paint only)."""
@@ -515,90 +551,47 @@ class SignalRegistry:
                 msg = f"signal {name!r} is not registered"
                 raise KeyError(msg)
             self._values[key] = value
+            self._invalid.discard(key)
         # Derived SSR seeds may depend on this — recompute derived cache quietly.
-        self._seed_derived(name, aud)
+        self._propagate(name, aud, publish=False, local_only=True)
 
-    def _cascade(self, changed: str, audience_key: str, *, local_only: bool) -> None:
-        """Recompute + re-emit every derived reachable from *changed*."""
-        visited: set[str] = set()
-        frontier = [changed]
-        while frontier:
-            source = frontier.pop(0)
-            with self._lock:
-                dependents = sorted(self._dependents.get(source, ()))
-                pending: dict[str, tuple[DerivedSpec, list[Any | None]]] = {}
-                for dname in dependents:
-                    if dname not in self._derived or dname in visited:
-                        continue
-                    dspec = self._derived[dname]
-                    dep_aud = audience_key if dspec.audience == "session" else ""
-                    dep_values = []
-                    for dep in dspec.deps:
-                        dep_spec = self._specs.get(dep)
-                        dep_derived = self._derived.get(dep)
-                        dep_audience = _dep_audience(dep_spec, dep_derived)
-                        dep_key_aud = dep_aud if dep_audience == "session" else ""
-                        dep_values.append(self._values.get(_value_key(dep, dep_key_aud)))
-                    pending[dname] = (dspec, dep_values)
-            for dname, (dspec, dep_values) in pending.items():
-                visited.add(dname)
-                if any(v is None for v in dep_values):
-                    continue
-                try:
-                    derived_value = dspec.compute(*dep_values)
-                except Exception:
-                    logger.exception(
-                        "derived signal %r compute() failed on emit of %r", dname, source
-                    )
-                    continue
-                dep_aud = audience_key if dspec.audience == "session" else ""
-                dkey = _value_key(dname, dep_aud)
-                with self._lock:
-                    prev_present = dkey in self._values
-                    prev = self._values.get(dkey)
-                    self._values[dkey] = derived_value
-                if prev_present and _values_equal(prev, derived_value):
-                    continue
-                self._publish(dname, derived_value, dep_aud, local_only=local_only)
-                frontier.append(dname)
+    def _propagate(self, name: str, audience_key: str, *, publish: bool, local_only: bool) -> None:
+        """Update the reachable nodes after all their changed inputs have settled."""
+        with self._lock:
+            if name not in self._dependents:
+                return
+            positions: dict[str, int] = {}
+            frontier = [name]
+            while frontier:
+                for child, position in self._dependents.get(frontier.pop(), {}).items():
+                    if child not in positions:
+                        positions[child] = position
+                        frontier.append(child)
+            # Registration requires all inputs to exist before their dependent.
+            ordered = tuple(self._derived[n] for n in sorted(positions, key=positions.__getitem__))
 
-    def _seed_derived(self, changed: str, audience_key: str) -> None:
-        """Recompute derived values into the cache without publishing."""
-        visited: set[str] = set()
-        frontier = [changed]
-        while frontier:
-            source = frontier.pop(0)
+        changed = {name}
+        for spec in ordered:
+            if changed.isdisjoint(spec.deps) or (spec.audience == "session" and not audience_key):
+                continue
+            audience = audience_key if spec.audience == "session" else ""
+            key = _value_key(spec.name, audience)
+            value = self._computed_value(spec, audience)
             with self._lock:
-                dependents = sorted(self._dependents.get(source, ()))
-                pending: dict[str, tuple[DerivedSpec, list[Any | None]]] = {}
-                for dname in dependents:
-                    if dname not in self._derived or dname in visited:
-                        continue
-                    dspec = self._derived[dname]
-                    dep_aud = audience_key if dspec.audience == "session" else ""
-                    dep_values = []
-                    for dep in dspec.deps:
-                        dep_spec = self._specs.get(dep)
-                        dep_derived = self._derived.get(dep)
-                        dep_audience = _dep_audience(dep_spec, dep_derived)
-                        dep_key_aud = dep_aud if dep_audience == "session" else ""
-                        dep_values.append(self._values.get(_value_key(dep, dep_key_aud)))
-                    pending[dname] = (dspec, dep_values)
-            for dname, (dspec, dep_values) in pending.items():
-                visited.add(dname)
-                if any(v is None for v in dep_values):
+                if value is _UNSEEDED:
+                    self._invalid.add(key)
+                    changed.add(spec.name)
                     continue
-                try:
-                    derived_value = dspec.compute(*dep_values)
-                except Exception:
-                    logger.exception(
-                        "derived signal %r compute() failed on seed of %r", dname, source
-                    )
+                recovered = key in self._invalid
+                self._invalid.discard(key)
+                previous = self._values.get(key, _UNSEEDED)
+                self._values[key] = value
+            if publish:
+                if previous is _UNSEEDED or not _values_equal(previous, value):
+                    self._publish(spec.name, value, audience, local_only=local_only)
+                elif not recovered:
                     continue
-                dep_aud = audience_key if dspec.audience == "session" else ""
-                with self._lock:
-                    self._values[_value_key(dname, dep_aud)] = derived_value
-                frontier.append(dname)
+            changed.add(spec.name)
 
     def _publish(self, name: str, value: Any, audience_key: str, *, local_only: bool) -> None:
         """Render once on the emitter, then publish without holding the registry lock."""
@@ -674,15 +667,6 @@ def _bus_scope(name: str, audience_key: str) -> str:
 
 def _value_key(name: str, audience_key: str) -> tuple[str, str]:
     return (audience_key, name)
-
-
-def _dep_audience(spec: SignalSpec | None, derived: DerivedSpec | None) -> SignalAudience:
-    """Return the audience of a registered dependency."""
-    if spec is not None:
-        return spec.audience
-    if derived is not None:
-        return derived.audience
-    return "global"
 
 
 def _values_equal(a: Any, b: Any) -> bool:

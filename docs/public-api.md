@@ -41,30 +41,27 @@ from chirp import App, AppConfig, Page, Fragment, Template
 | Auth and session wiring | `SessionMiddleware`, `SessionConfig`, `SessionSignalMiddleware`, `SessionSignalConfig`, `get_session`, `regenerate_session`, `AuthMiddleware`, `AuthConfig` |
 | Markdown | `MarkdownRenderer` |
 
-### Managed htmx preview
+### Managed htmx versions
 
-`AppConfig` keeps htmx 2.0.10 as its verified default. The provisional htmx 4
-preview reuses the existing <code>htmx</code> and <code>htmx_version</code>
-fields: select exactly <code>AppConfig(htmx=True,
-htmx_version="4.0.0-beta5")</code>. Chirp then owns one ordered core,
-<code>htmx-2-compat</code>, and <code>hx-sse</code> bundle. Other htmx 4 pins
-fail during freeze; rollback selects <code>"2.0.10"</code>. The compiled
-manifest and its asset records are internal, not new public exports.
-For that preview pin, managed injection also emits an internal frozen client
-policy before core: 4xx responses swap, broad 5xx responses do not, timeout is
+<code>AppConfig(htmx=True)</code> selects the managed htmx 4.0.2 bundle.
+Chirp injects matching core, <code>htmx-2-compat</code>, and <code>hx-sse</code>
+scripts in order. The earlier exact <code>4.0.0-beta5</code> pin remains
+available. Unsupported v4 pins fail during freeze. Select <code>htmx_version="2.0.10"</code> for the legacy core and SSE dialect.
+
+Both v4 pins emit a policy before core. Under this policy, 4xx responses swap, broad 5xx responses do not, timeout is
 60 seconds, history refetches, OOB is main-first, DELETE data is explicit, and
 request queueing uses `hx-sync`. No `AppConfig` field or public policy type is
 added.
 
 `Response.with_hx_trigger_after_swap()` and
 `Response.with_hx_trigger_after_settle()` remain public htmx 2/generic wire
-builders with unchanged encoding and merge behavior. The htmx 4 preview
+builders with unchanged encoding and merge behavior. Managed htmx 4
 rejects those removed headers before send; use rendered target data and the
 corresponding per-target settle lifecycle instead. `assert_hx_trigger(...,
 after=...)` likewise asserts wire shape, not htmx 4 browser execution.
 
 `EventStream` and `SSEEvent` remain stable public return types. For the exact
-htmx 4 preview SSE request, yielded `Fragment`s use unnamed HTML frames;
+managed htmx 4 SSE request, yielded `Fragment`s use unnamed HTML frames;
 explicit `Fragment.target` values become validated DOM IDs inside
 `<hx-partial>` envelopes, while named `SSEEvent`s remain literal DOM events.
 Htmx 2 and generic SSE clients retain their existing wire. `sse_scope()` and
@@ -73,7 +70,7 @@ Htmx 2 and generic SSE clients retain their existing wire. `sse_scope()` and
 its legacy named-swap set as the second return value.
 
 Signal helpers use that same frozen tier without changing their public names:
-htmx 2 keeps named `sse-swap` events, while the exact htmx 4 preview uses one
+htmx 2 keeps named `sse-swap` events, while managed htmx 4 uses one
 native `hx-sse:connect` and repeated `data-chirp-signal` sinks targeted by an
 unnamed `<hx-partial>`. Topic scoping, session audience keys, SSR seeds, and
 `signal_bind()`'s no-wrapper contract are unchanged.
@@ -160,7 +157,7 @@ Their qualified import paths are supported provisionally:
 | Module | Names | Boundary |
 |------|-------|----------|
 | `chirp.ext.milo` | `MiloContext`, `MiloContextProvider`, `MiloMCPAppAdapter`, `MiloMCPAppBinding`, `use_milo` | Verifies exact Milo command allowlists, MCP App tool/resource links, and immutable Chirp template/block bindings at freeze; `MiloMCPAppAdapter.render_resource(operation_id)` invokes the bound context provider per read and renders the named block through `Fragment` / `App.render`. |
-| `chirp.skill` | `Envelope`, `sign_envelope`, `verify_envelope`, `Skill`, `use_skill`, `Manifest`, `assemble_manifest`, `compute_content_digest`, `SkillRegistry`, `mount_skills`, `DEFAULT_DISCOVERY_PATH`, `DEFAULT_INVOCATION_LOG_PATH`, `mount_console`, `DEFAULT_CONSOLE_PATH`, `ReliabilityScore`, `ReliabilityStore`, `EnvKeystore`, `KeyStatus`, `KEY_STATUS_TOOL`, `SecretLeakError`, `assert_no_secret_leak`, `register_key_status_tool` | Signed skill-tool results with Ed25519 sign/verify; negotiate() emits the wire JSON. Tool handlers are wrapped on mount onto the app MCP registry. use_skill registers the skill as a freeze domain (milo register_domain precedent); at app.freeze() the immutable Manifest is finalized with a content_digest over tool schemas + template sources + public key. `@skill.tool(..., scopes=(...))` enforces AuthSpec(scopes=...) via enforce_auth (declare scopes with app.register_scope). SkillRegistry / mount_skills store skills by name, mount each via use_skill onto one aggregated `/mcp`, register a discovery route (default `/skills`) that lists manifests as JSON, and by default bridge `ToolEventBus` into a live invocation-log `EventStream` at `/invocations/live` (`invocation_log_path=None` disables). Console mount adds hypermedia browse + skill detail pages (Page/Fragment) showing manifest, contract summary, and smoke reliability score; the detail live-log hook sse-connects to the invocation log when mounted. EnvKeystore resolves provider keys from env by name (manifest declares names only); `key-status` reports presence without values and runs a leak guard so secrets never enter Envelope/MCP responses — wire into the console via `EnvKeystore.as_key_status_fn()`. Peer dep: optional `chirp[skill]` (`cryptography`). |
+| `chirp.skill` | `Envelope`, `sign_envelope`, `verify_envelope`, `Skill`, `SkillContractRecord`, `use_skill`, `Manifest`, `assemble_manifest`, `compute_content_digest`, `SkillRegistry`, `mount_skills`, `DEFAULT_DISCOVERY_PATH`, `DEFAULT_INVOCATION_LOG_PATH`, `mount_console`, `DEFAULT_CONSOLE_PATH`, `ReliabilityScore`, `ReliabilityStore`, `EnvKeystore`, `KeyStatus`, `KEY_STATUS_TOOL`, `SecretLeakError`, `assert_no_secret_leak`, `register_key_status_tool` | Signed skill-tool results with Ed25519 sign/verify; negotiate() emits the wire JSON. Tool handlers are wrapped on mount onto the app MCP registry. use_skill registers the skill as a freeze domain (milo register_domain precedent); at app.freeze() the immutable Manifest is finalized with a content_digest over tool schemas + template sources + public key. `@skill.tool(..., scopes=(...))` enforces AuthSpec(scopes=...) via enforce_auth (declare scopes with app.register_scope). SkillRegistry / mount_skills store skills by name, mount each via use_skill onto one aggregated `/mcp`, register a discovery route (default `/skills`) that lists manifests as JSON, and by default bridge `ToolEventBus` into a live invocation-log `EventStream` at `/invocations/live` (`invocation_log_path=None` disables). Console mount adds hypermedia browse + skill detail pages (Page/Fragment) showing manifest, contract summary, and smoke reliability score; the detail live-log hook sse-connects to the invocation log when mounted. EnvKeystore resolves provider keys from env by name (manifest declares names only); `key-status` reports presence without values and runs a leak guard so secrets never enter Envelope/MCP responses — wire into the console via `EnvKeystore.as_key_status_fn()`. Peer dep: optional `chirp[skill]` (`cryptography`). |
 | `chirp.skill.smoke` | `CorpusPrompt`, `score_answer`, `run_smoke`, `make_fixture_skill`, `FIXTURE_CORPUS` | Publish-oracle smoke harness: golden NL corpus per tool + faithful-answer scorer (Agentic-COBOL). Refusal / capability-catalog / section-skip answers fail. Not re-exported from top-level `chirp`. |
 | `chirp.skill.publish` | `run_publish_gate`, `PublishReceipt`, `StageResult`, `format_publish_receipt` | Publish gate: always runs check + freeze + smoke and emits a pass/fail receipt; any failing stage blocks publish. CLI: `chirp skill publish`. No registry upload. Not re-exported from top-level `chirp`. |
 Milo 0.4.1 is already a bounded direct Chirp dependency; this adapter does not
@@ -174,6 +171,8 @@ request/session state. Resource reads stay caller-owned: the `@cli.ui_resource`
 handler should call `adapter.render_resource(operation_id)`, which invokes the
 parameterless context provider for that read and renders the bound named block
 through Chirp's existing fail-loud `App.render` / `Fragment` surface.
+
+Read `skill.description` to get a frozen `SkillContractRecord`. Its `tools` tuple lists each tool name and its required scopes in registration order. `has_signing_key` records whether a private signing key was supplied. A skill configured with only a public key reports `False`. The public key and content digest fields are empty until the domain finalizes its manifest. Read the property again to see those fields after freeze. An earlier description keeps the values it captured.
 
 `chirp.skill` is the opposite packaging posture: Ed25519 signing needs the
 optional `skill` extra (`pip install 'chirp[skill]'`, which pulls

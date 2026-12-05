@@ -1,14 +1,7 @@
 """AI layer error hierarchy."""
 
-from chirp.errors import ChirpError
-
-
-class AIError(ChirpError):
-    """Base for all chirp.ai errors."""
-
-
-class ProviderNotInstalledError(AIError):
-    """Raised when httpx is not installed."""
+from chirp.errors import AIError as AIError
+from chirp.errors import ProviderNotInstalledError as ProviderNotInstalledError
 
 
 class ProviderError(AIError):

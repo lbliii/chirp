@@ -22,6 +22,8 @@ from pathlib import Path
 import pytest
 
 from chirp.contracts import check_hypermedia_surface
+from chirp.testing import TestClient
+from tests.helpers.example_modules import purge_example_modules
 from tests.helpers.shape_registry import isolated_shape_registry
 
 _EXAMPLES_ROOT = Path(__file__).resolve().parent.parent / "examples"
@@ -51,17 +53,7 @@ def _load_isolated(app_path: Path):
     state, then purge anything newly imported from under ``examples/`` so each
     example loads against a clean slate.
     """
-    examples_root = str(_EXAMPLES_ROOT)
-    # Drop any example-local module left cached by an earlier test/example so a
-    # different example's identically-named ``store``/``models`` can't shadow
-    # this one (Python caches modules by name, not by path).
-    for name in [
-        n
-        for n, mod in list(sys.modules.items())
-        if (f := getattr(mod, "__file__", None)) and f.startswith(examples_root)
-    ]:
-        sys.modules.pop(name, None)
-
+    purge_example_modules()
     before_modules = set(sys.modules)
     before_path = sys.path[:]
     sys.path.insert(0, str(app_path.parent))
@@ -78,11 +70,8 @@ def _load_isolated(app_path: Path):
         return getattr(module, "app", None)
     finally:
         sys.path[:] = before_path
-        for name in set(sys.modules) - before_modules:
-            mod = sys.modules.get(name)
-            mod_file = getattr(mod, "__file__", None)
-            if name == spec.name or (mod_file and mod_file.startswith(examples_root)):
-                sys.modules.pop(name, None)
+        sys.modules.pop(spec.name, None)
+        purge_example_modules(set(sys.modules) - before_modules)
 
 
 @pytest.mark.parametrize("app_path", _APP_FILES, ids=_IDS)
@@ -131,6 +120,28 @@ def test_example_has_no_sse_token_swap_warnings(app_path: Path) -> None:
         app_path.parent.relative_to(_EXAMPLES_ROOT),
         "\n".join(f"  {i.message}" for i in warnings),
     )
+
+
+@pytest.mark.parametrize(
+    ("example", "page", "owns_legacy_sse"),
+    [
+        ("standalone/pokedex", "/", False),
+        ("standalone/dashboard_live", "/", True),
+        ("chirpui/pages_shell", "/projects", True),
+    ],
+)
+async def test_example_owned_htmx_pin_is_preserved(
+    example: str, page: str, owns_legacy_sse: bool
+) -> None:
+    app = _load_isolated(_EXAMPLES_ROOT / example / "app.py")
+    assert app is not None
+    async with TestClient(app) as client:
+        response = await client.get(page)
+    assert response.status == 200
+    assert response.text.count("htmx.org@2.0.10/dist/htmx.min.js") == 1
+    assert "htmx.org@4." not in response.text
+    if owns_legacy_sse:
+        assert response.text.count("htmx-ext-sse@2.2.2/sse.js") == 1
 
 
 def test_discovered_all_examples() -> None:

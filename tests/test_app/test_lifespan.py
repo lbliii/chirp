@@ -288,67 +288,37 @@ class _FakeDatabase:
 class TestOnBootMigrationGate:
     """skip_migrations gates the on-boot migrate() run (issue #380)."""
 
-    async def test_migrate_runs_when_not_skipped(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        import importlib
-
-        migrate_mod = importlib.import_module("chirp.data.migrate")
-
-        app = App()
-        calls: list[tuple[Any, Any]] = []
-
-        async def _spy_migrate(db: Any, directory: Any):
-            calls.append((db, directory))
-
-        # Patch the submodule attribute directly: chirp.data re-exports
-        # `migrate`, so the dotted name `chirp.data.migrate` resolves to the
-        # function in that package namespace, not the submodule. The lifecycle
-        # does `from chirp.data.migrate import migrate`, which imports from this
-        # module object — patching it here intercepts that import.
-        monkeypatch.setattr(migrate_mod, "migrate", _spy_migrate)
-
-        app._mutable_state.db = cast(Any, _FakeDatabase())
-        app._mutable_state.migrations_dir = "migrations"
-
-        @app.route("/")
-        def index():
-            return "ok"
-
-        _sent, ok = await _lifespan_exchange(app)
-
-        assert ok is True
-        assert len(calls) == 1, "migrate() must run on boot when skip_migrations is False"
-        assert calls[0][1] == "migrations"
-
-    async def test_migrate_skipped_when_skip_migrations_true(
-        self, monkeypatch: pytest.MonkeyPatch
+    @pytest.mark.parametrize("skip", [False, True])
+    @pytest.mark.parametrize("client", [False, True], ids=["asgi", "test-client"])
+    async def test_migration_policy_at_startup(
+        self, monkeypatch: pytest.MonkeyPatch, skip: bool, client: bool
     ) -> None:
         import importlib
 
         from chirp import AppConfig
+        from chirp.data import get_db
 
-        migrate_mod = importlib.import_module("chirp.data.migrate")
+        db = _FakeDatabase()
+        app = App(AppConfig(skip_migrations=skip), db=cast(Any, db), migrations="migrations")
+        calls: list[tuple[Any, str]] = []
 
-        app = App(config=AppConfig(skip_migrations=True))
-        calls: list[tuple[Any, Any]] = []
+        async def migrate(database: Any, directory: str) -> None:
+            calls.append((database, directory))
 
-        async def _spy_migrate(db: Any, directory: Any):
-            calls.append((db, directory))
-
-        monkeypatch.setattr(migrate_mod, "migrate", _spy_migrate)
-
-        app._mutable_state.db = cast(Any, _FakeDatabase())
-        app._mutable_state.migrations_dir = "migrations"
+        monkeypatch.setattr(importlib.import_module("chirp.data.migrate"), "migrate", migrate)
 
         @app.route("/")
         def index():
-            return "ok"
+            return "connected" if get_db() is db else "wrong database"
 
-        _sent, ok = await _lifespan_exchange(app)
+        if client:
+            async with TestClient(app) as test_client:
+                assert (await test_client.get("/")).text == "connected"
+        else:
+            _sent, ok = await _lifespan_exchange(app)
+            assert ok
 
-        # Startup still succeeds — the migration run is intentionally bypassed,
-        # not failed (the deploy job owns migration application instead).
-        assert ok is True
-        assert calls == [], "migrate() must NOT run on boot when skip_migrations is True"
+        assert calls == ([] if skip else [(db, "migrations")])
 
 
 class TestLifespanTestClient:
@@ -411,3 +381,118 @@ class TestLifespanTestClient:
 
         # Shutdown hook cleared the state
         assert db == {}
+
+    @pytest.mark.parametrize("worker_fails", [False, True])
+    async def test_nested_client_restores_database_and_releases_worker_resources(
+        self, worker_fails: bool
+    ) -> None:
+        from unittest.mock import AsyncMock
+
+        from chirp.data import get_db
+
+        outer_db = _FakeDatabase()
+        inner_db = AsyncMock(spec=_FakeDatabase)
+        outer = App(db=cast(Any, outer_db))
+        inner = App(db=inner_db)
+        stages: list[str] = []
+
+        @inner.on_worker_startup
+        def start_worker():
+            stages.append("worker start")
+            assert get_db() is inner_db
+            if worker_fails:
+                raise ValueError("worker setup failed")
+
+        @inner.on_worker_shutdown
+        def stop_worker():
+            stages.append("worker stop")
+
+        @inner.on_shutdown
+        def stop_app():
+            stages.append("app stop")
+            assert get_db() is inner_db
+            if worker_fails:
+                raise RuntimeError("shutdown hook failed")
+
+        async with TestClient(outer):
+            assert get_db() is outer_db
+            if worker_fails:
+                with pytest.raises(ValueError, match="worker setup failed") as error:
+                    async with TestClient(inner):
+                        pytest.fail("A failed worker must not serve requests")
+                assert any("shutdown hook failed" in note for note in error.value.__notes__)
+                assert stages == ["worker start", "app stop"]
+            else:
+                async with TestClient(inner):
+                    assert get_db() is inner_db
+                assert stages == ["worker start", "worker stop", "app stop"]
+            assert get_db() is outer_db
+        inner_db.disconnect.assert_awaited_once()
+        with pytest.raises(LookupError):
+            get_db()
+
+    async def test_concurrent_clients_keep_distinct_database_bindings(self) -> None:
+        from chirp.data import get_db
+
+        ready = asyncio.Barrier(2)
+
+        async def exercise(db: _FakeDatabase):
+            async with TestClient(App(db=cast(Any, db))):
+                await ready.wait()
+                assert get_db() is db
+            with pytest.raises(LookupError):
+                get_db()
+
+        await asyncio.gather(exercise(_FakeDatabase()), exercise(_FakeDatabase()))
+
+    async def test_worker_events_pass_through_the_asgi_application(self) -> None:
+        scopes = []
+
+        class ObservedApp(App):
+            async def __call__(self, scope, receive, send):
+                scopes.append(scope["type"])
+                await super().__call__(scope, receive, send)
+
+        async with TestClient(ObservedApp()) as client:
+            await client.get("/health")
+        assert scopes == ["pounce.worker.startup", "http", "pounce.worker.shutdown"]
+
+    async def test_worker_hooks_run_while_the_application_is_ready(self) -> None:
+        app = App()
+        client = TestClient(app)
+        readiness = []
+
+        @app.on_startup
+        async def start_app():
+            readiness.append(("app start", (await client.get("/ready")).status))
+
+        @app.on_worker_startup
+        async def start_worker():
+            readiness.append(("worker start", (await client.get("/ready")).status))
+
+        @app.on_worker_shutdown
+        async def stop_worker():
+            readiness.append(("worker stop", (await client.get("/ready")).status))
+
+        @app.on_shutdown
+        async def stop_app():
+            readiness.append(("app stop", (await client.get("/ready")).status))
+
+        async with client:
+            assert (await client.get("/ready")).status == 200
+        assert readiness == [
+            ("app start", 503),
+            ("worker start", 200),
+            ("worker stop", 200),
+            ("app stop", 503),
+        ]
+
+    async def test_only_the_owning_client_and_task_can_exit_a_lifespan(self) -> None:
+        outer = TestClient(App())
+        inner = TestClient(App())
+        async with outer, inner:
+            with pytest.raises(RuntimeError, match="reverse order"):
+                await outer.__aexit__(None, None, None)
+            with pytest.raises(RuntimeError, match="entering task"):
+                await asyncio.create_task(inner.__aexit__(None, None, None))
+            assert (await inner.get("/ready")).status == 200

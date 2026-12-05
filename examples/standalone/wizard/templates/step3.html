@@ -1,7 +1,5 @@
 {% extends "base.html" %}
 
-{% block title %}Checkout — Review{% endblock %}
-
 {% block content %}
 <h1>Review Your Order</h1>
 
@@ -31,7 +29,7 @@
 
 <div class="actions">
   <a href="/step/2" class="btn btn-secondary">&larr; Back</a>
-  <form method="post" action="/confirm" hx-validate="true" style="flex: 1;">
+  <form method="post" action="/confirm" style="flex: 1;">
     <button type="submit" class="btn btn-primary" style="width: 100%;">Confirm order</button>
   </form>
 </div>

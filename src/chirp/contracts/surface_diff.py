@@ -11,7 +11,6 @@ import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from chirp.contracts import check_hypermedia_surface
 from chirp.contracts.diff import ContractDiff, diff_contract_dicts
 from chirp.contracts.serialize import result_to_dict
 
@@ -27,6 +26,8 @@ def collect_check_json(
     include_coverage: bool = False,
 ) -> tuple[Any, dict[str, Any]]:
     """Run contract validation and return ``(result, json_payload)``."""
+    from chirp.contracts import check_hypermedia_surface
+
     started = time.perf_counter()
     result = check_hypermedia_surface(app, deploy=deploy)
     result.elapsed_ms = (time.perf_counter() - started) * 1000
@@ -114,7 +115,12 @@ def check_at_git_ref(
 
             env = os.environ.copy()
             env.setdefault("CHIRP_SKIP_CONTRACT_CHECKS", "1")
-            env["PYTHONPATH"] = str(worktree) + os.pathsep + env.get("PYTHONPATH", "")
+            # Import the base revision's flat or src-layout packages before
+            # the candidate checkout's editable install and its PYTHONPATH.
+            paths = [str(worktree), str(worktree / "src")]
+            if inherited_path := env.get("PYTHONPATH"):
+                paths.append(inherited_path)
+            env["PYTHONPATH"] = os.pathsep.join(paths)
 
             proc = subprocess.run(  # noqa: S603
                 cmd,

@@ -1,5 +1,7 @@
 """Tests for the contacts example — htmx CRUD, validation, OOB, response headers."""
 
+import re
+
 from chirp.testing import (
     TestClient,
     assert_fragment_contains,
@@ -96,15 +98,16 @@ class TestEditContact:
     async def test_edit_form(self, example_app) -> None:
         """GET /contacts/1/edit returns the inline edit fragment."""
         async with TestClient(example_app) as client:
-            response = await client.get("/contacts/1/edit")
+            response = await client.get("/contacts/1/edit", headers={"HX-Request": "true"})
             assert response.status == 200
+            assert "<table" not in response.text
             assert 'name="name"' in response.text
             assert "Alice Johnson" in response.text
 
     async def test_edit_pushes_url(self, example_app) -> None:
         """The edit fragment pushes a bookmarkable URL."""
         async with TestClient(example_app) as client:
-            response = await client.get("/contacts/1/edit")
+            response = await client.get("/contacts/1/edit", headers={"HX-Request": "true"})
             assert_hx_push_url(response, "/contacts/1/edit")
 
     async def test_save_valid(self, example_app) -> None:
@@ -165,3 +168,84 @@ class TestSearchContacts:
             response = await client.get("/contacts/search?q=zzzzz")
             assert response.status == 200
             assert "No contacts found" in response.text
+
+
+def _undo_action(response, contact_id: int) -> str:
+    action = re.search(rf'hx-post="(/contacts/{contact_id}/undo/\d+)"', response.text)
+    assert action is not None, "A successful save should expose a versioned Undo action"
+    return action.group(1)
+
+
+async def test_undo_restores_only_the_current_version_once(example_app) -> None:
+    async with TestClient(example_app) as client:
+        first = await client.put(
+            "/contacts/1",
+            body=b"name=Alice+One&email=alice1%40example.com",
+            headers=_FORM_CT,
+        )
+        assert first.status == 200
+        first_undo = _undo_action(first, 1)
+
+        second = await client.put(
+            "/contacts/1",
+            body=b"name=Alice+Two&email=alice2%40example.com",
+            headers=_FORM_CT,
+        )
+        assert second.status == 200
+        second_undo = _undo_action(second, 1)
+        assert second_undo != first_undo
+
+        other = await client.put(
+            "/contacts/2",
+            body=b"name=Bob+Updated&email=bob2%40example.com",
+            headers=_FORM_CT,
+        )
+        assert other.status == 200
+
+        stale = await client.post(first_undo)
+        assert stale.status == 204
+        current = await client.get("/contacts/1/edit")
+        assert_fragment_contains(current, "Alice Two")
+        assert_fragment_contains(current, "alice2@example.com")
+
+        undo = await client.post(second_undo)
+        assert undo.status == 200
+        assert_fragment_contains(undo, "Alice One")
+        assert_fragment_contains(undo, "alice1@example.com")
+        assert (await client.post(second_undo)).status == 204
+        assert (await client.post(first_undo)).status == 204
+
+        current = await client.get("/contacts/1/edit")
+        assert_fragment_contains(current, "Alice One")
+        assert_fragment_contains(current, "alice1@example.com")
+
+        third = await client.put(
+            "/contacts/1",
+            body=b"name=Alice+Three&email=alice3%40example.com",
+            headers=_FORM_CT,
+        )
+        assert third.status == 200
+        assert (await client.post(second_undo)).status == 204
+        newest = await client.get("/contacts/1/edit")
+        assert_fragment_contains(newest, "Alice Three")
+        assert_fragment_contains(newest, "alice3@example.com")
+
+        other = await client.get("/contacts/2/edit")
+        assert_fragment_contains(other, "Bob Updated")
+        assert_fragment_contains(other, "bob2@example.com")
+
+
+async def test_undo_does_not_restore_a_missing_or_deleted_contact(example_app) -> None:
+    async with TestClient(example_app) as client:
+        save = await client.put(
+            "/contacts/1",
+            body=b"name=Alice+Updated&email=alice2%40example.com",
+            headers=_FORM_CT,
+        )
+        assert save.status == 200
+        undo_action = _undo_action(save, 1)
+        unknown_action = undo_action.replace("/contacts/1/", "/contacts/999/")
+        assert (await client.post(unknown_action)).status == 404
+        assert (await client.delete("/contacts/1")).status == 200
+        assert (await client.post(undo_action)).status == 404
+        assert (await client.get("/contacts/1/edit")).status == 404

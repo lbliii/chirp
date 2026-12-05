@@ -26,6 +26,8 @@ def test_public_dependency_imports_and_chirp_internals_pass(tmp_path: Path) -> N
         """\
 import importlib
 from kida import Environment as _Environment, __version__
+from kida.exceptions import TemplateNotFoundError
+from kida.template import Markup
 from ._internal import _local
 from chirp._internal import _local
 from unrelated import _private
@@ -85,6 +87,34 @@ def run():
         "src/chirp/mutant.py:15: private dependency import 'patitas.renderers._relative'",
     ]
     assert "Use a documented public import or request a public API" in result.stderr
+
+
+def test_deprecated_kida_exception_shim_reports_the_canonical_module(tmp_path: Path) -> None:
+    source = tmp_path / "src/chirp"
+    source.mkdir(parents=True)
+    (source / "feature.py").write_text(
+        """\
+import importlib
+import kida.environment.exceptions as errors
+from kida.environment import exceptions
+from kida.environment.exceptions import TemplateSyntaxError
+importlib.import_module(".exceptions", package="kida.environment")
+""",
+        encoding="utf-8",
+    )
+
+    result = _run(tmp_path)
+    assert result.returncode == 1
+    assert result.stderr.splitlines() == [
+        f"src/chirp/feature.py:{line}: deprecated dependency import {name!r}. "
+        "Use 'kida.exceptions' instead."
+        for line, name in [
+            (2, "kida.environment.exceptions"),
+            (3, "kida.environment.exceptions"),
+            (4, "kida.environment.exceptions.TemplateSyntaxError"),
+            (5, "kida.environment.exceptions"),
+        ]
+    ]
 
 
 def test_missing_and_empty_source_are_check_errors(tmp_path: Path) -> None:

@@ -7,18 +7,21 @@ and sends Response back through ASGI send().
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable, Mapping
 from contextvars import Token
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any, Literal
 
+from anyio.to_thread import run_sync
 from kida import Environment
 
 from chirp._internal.asgi import Receive, Scope, Send
-from chirp._internal.invoke import invoke
+from chirp._internal.invoke import _handler_runtime_context, invoke
 from chirp._internal.invoke_plan import InvokePlan
 from chirp.context import force_inline_sync_var, g, request_var
 from chirp.errors import HTTPError
+from chirp.http.handoff import _prepare_htmx4_focus_handoff
 from chirp.http.request import Request
 from chirp.http.response import FileResponse, Response, SSEResponse, StreamingResponse
 from chirp.logging import request_id_var
@@ -33,9 +36,9 @@ from chirp.server.debug_runtime import (
     render_debug_traces_json,
 )
 from chirp.server.devtools import (
-    DEVTOOLS_BOOT_JS,
     DEVTOOLS_BOOT_PATH,
     HIGHLIGHT_PATH,
+    _get_boot_script,
     handle_highlight_request,
 )
 from chirp.server.errors import handle_http_error, handle_internal_error
@@ -237,6 +240,7 @@ def create_request_handler(
     ready_path: str | None = None,
     probe_state: Any | None = None,
     hypermedia_program: HypermediaProgram | None = None,
+    htmx_manifest: HtmxProvisioningManifest | None = None,
 ) -> Callable[[Request], Any]:
     """Build the full middleware + dispatch chain once. Reuse per request.
 
@@ -254,7 +258,8 @@ def create_request_handler(
         path = str(getattr(route, "url_path", getattr(route, "path", "")))
         methods = frozenset(str(method) for method in getattr(route, "methods", ()))
         explorer_route_keys.add((path, methods))
-    for route in router.routes:
+    route_table = router.route_table
+    for route in route_table:
         if route.query_media_types is None:
             continue
         key = (route.path, route.methods)
@@ -267,7 +272,7 @@ def create_request_handler(
     # probe path, that path is dropped here so the route serves and the probe
     # silently steps aside. Computed once at build time — the per-request check
     # is a pair of string compares against a small frozenset, allocation-free.
-    _route_paths = frozenset(getattr(r, "path", None) for r in router.routes)
+    _route_paths = frozenset(route.path for route in route_table)
     _active_probe_paths: frozenset[str] = frozenset(
         p for p in (health_path, ready_path) if p is not None and p not in _route_paths
     )
@@ -329,18 +334,20 @@ def create_request_handler(
             spec.owner,
         )
 
+    managed_htmx4 = htmx_manifest is not None and htmx_manifest.tier == "4-preview"
+
     async def dispatch(req: Request) -> AnyResponse:
         if debug and req.path == DEVTOOLS_BOOT_PATH:
             return _internal_response(
                 req,
                 Response(
-                    body=DEVTOOLS_BOOT_JS,
+                    body=await run_sync(_get_boot_script),
                     content_type="application/javascript; charset=utf-8",
                     render_intent="full_page",
                 ),
             )
         if debug and req.path == HIGHLIGHT_PATH:
-            body = handle_highlight_request(req.query)
+            body = await run_sync(handle_highlight_request, req.query)
             return _internal_response(
                 req,
                 Response(
@@ -416,7 +423,7 @@ def create_request_handler(
         else:
             match = router.match(req.method, req.path)
             fragment_block = None
-        return await _invoke_handler(
+        response = await _invoke_handler(
             match,
             req,
             router=router,
@@ -434,6 +441,11 @@ def create_request_handler(
             fragment_block=fragment_block,
             hypermedia_program=hypermedia_program if debug else None,
         )
+        if managed_htmx4 and isinstance(response, Response) and response._focus_handoff is not None:
+            if req.is_htmx:
+                return _prepare_htmx4_focus_handoff(response)
+            return response.with_vary("HX-Request", "HX-Request-Type")
+        return response
 
     chain = compile_middleware_chain(middleware, dispatch)
 
@@ -520,143 +532,154 @@ async def handle_request(
         raise RuntimeError(msg)
 
     try:
-        response = await compiled_handler(request)
-        response = enforce_htmx_response_compatibility(
-            response,
-            manifest=htmx_manifest,
-            is_htmx_request=bool(request.htmx),
-        )
-        # Evaluate validators only after the complete middleware chain has
-        # finalized the representation. This includes application middleware
-        # that attaches ETag/Last-Modified and CSP middleware that makes HTML
-        # vary by a per-request nonce.
-        if isinstance(response, Response):
-            response = evaluate_conditional_response(request, response)
-    except HTTPError as exc:
-        response = await handle_http_error(
-            exc,
-            request,
-            error_handlers,
-            kida_env,
-            debug,
-            oob_registry=oob_registry,
-            fragment_target_registry=fragment_target_registry,
-        )
-    except Exception as exc:
-        response = await handle_internal_error(
-            exc,
-            request,
-            error_handlers,
-            kida_env,
-            debug,
-            oob_registry=oob_registry,
-            fragment_target_registry=fragment_target_registry,
-        )
-        if isinstance(exc, HtmxTimingHeaderError) and isinstance(response, Response):
-            response = response.with_vary("HX-Request", "HX-Request-Type")
-    finally:
-        # Release any spooled upload temp files parsed during this request so
-        # spilled-to-disk uploads do not leak fds / temp files after response.
-        cached_form = request._cache.get("_form")
-        if cached_form is not None:
-            close = getattr(cached_form, "close", None)
-            if callable(close):
-                close()
-        g._reset()
-        request_var.reset(token)
-        request_id_var.reset(rid_token)
-        force_inline_sync_var.reset(sync_token)
-        _active_kida_env.reset(env_token)
-
-    timeline_parent_sequence: int | None = None
-    if debug and debug_wiring is not None and debug_wiring.trace_store is not None:
-        return_trace = get_return_trace(request)
-        if return_trace is not None and return_trace.route_path is not None:
-            spec = debug_wiring.internal_route_for_path(request.path)
-            internal = spec is not None and spec.visibility != "user"
-            owner = spec.owner if spec is not None else "app"
-            timeline_parent_sequence = debug_wiring.trace_store.record_http(
-                trace=return_trace,
-                request_id=request.request_id,
-                internal=internal,
-                owner=owner,
+        try:
+            with _handler_runtime_context.set(None):
+                response = await compiled_handler(request)
+            response = enforce_htmx_response_compatibility(
+                response,
+                manifest=htmx_manifest,
+                is_htmx_request=bool(request.htmx),
             )
+            # Evaluate validators only after the complete middleware chain has
+            # finalized the representation. This includes application middleware
+            # that attaches ETag/Last-Modified and CSP middleware that makes HTML
+            # vary by a per-request nonce.
+            if isinstance(response, Response):
+                response = evaluate_conditional_response(request, response)
+        except HTTPError as exc:
+            response = await handle_http_error(
+                exc,
+                request,
+                error_handlers,
+                kida_env,
+                debug,
+                oob_registry=oob_registry,
+                fragment_target_registry=fragment_target_registry,
+            )
+        except Exception as exc:
+            response = await handle_internal_error(
+                exc,
+                request,
+                error_handlers,
+                kida_env,
+                debug,
+                oob_registry=oob_registry,
+                fragment_target_registry=fragment_target_registry,
+            )
+            if isinstance(exc, HtmxTimingHeaderError) and isinstance(response, Response):
+                response = response.with_vary("HX-Request", "HX-Request-Type")
+        finally:
+            g._reset()
+            request_var.reset(token)
+            request_id_var.reset(rid_token)
+            force_inline_sync_var.reset(sync_token)
+            _active_kida_env.reset(env_token)
 
-    # Dispatch based on response type — X-Request-ID injected at send time
-    # to avoid an extra Response clone + tuple allocation per request.
-    rid = request.request_id
-    match response:
-        case SSEResponse():
-            from chirp.realtime.sse import handle_sse
-            from chirp.server.streaming_context import _CapturedRequestContext
-
-            stream = response.event_stream
-            if stream.heartbeat_interval == 15.0:
-                stream = replace(stream, heartbeat_interval=sse_heartbeat_interval)
-            trace_sink = None
-            extra_headers: tuple[tuple[bytes, bytes], ...] = ()
+        timeline_parent_sequence: int | None = None
+        if debug and debug_wiring is not None and debug_wiring.trace_store is not None:
             return_trace = get_return_trace(request)
-            if debug and return_trace is not None:
-                extra_headers = (
-                    (b"x-chirp-return-trace", encode_return_trace(return_trace).encode("ascii")),
-                )
-            if debug and debug_wiring is not None and debug_wiring.trace_store is not None:
+            if return_trace is not None and return_trace.route_path is not None:
                 spec = debug_wiring.internal_route_for_path(request.path)
                 internal = spec is not None and spec.visibility != "user"
                 owner = spec.owner if spec is not None else "app"
-                route_pattern = return_trace.route_path if return_trace is not None else ""
+                timeline_parent_sequence = debug_wiring.trace_store.record_http(
+                    trace=return_trace,
+                    request_id=request.request_id,
+                    internal=internal,
+                    owner=owner,
+                )
 
-                def _trace_sink(phase: str, data: dict[str, Any]) -> None:
-                    debug_wiring.trace_store.record_sse(
-                        phase=phase,
-                        path=route_pattern or "",
-                        request_id=request.request_id,
-                        parent_sequence=timeline_parent_sequence,
-                        internal=internal,
-                        owner=owner,
-                        data=data,
+        # Dispatch based on response type — X-Request-ID injected at send time
+        # to avoid an extra Response clone + tuple allocation per request.
+        rid = request.request_id
+        match response:
+            case SSEResponse():
+                from chirp.realtime.sse import handle_sse
+                from chirp.server.streaming_context import _CapturedRequestContext
+
+                stream = response.event_stream
+                if stream.heartbeat_interval == 15.0:
+                    stream = replace(stream, heartbeat_interval=sse_heartbeat_interval)
+                trace_sink = None
+                extra_headers: tuple[tuple[bytes, bytes], ...] = ()
+                return_trace = get_return_trace(request)
+                if debug and return_trace is not None:
+                    extra_headers = (
+                        (
+                            b"x-chirp-return-trace",
+                            encode_return_trace(return_trace).encode("ascii"),
+                        ),
                     )
+                if debug and debug_wiring is not None and debug_wiring.trace_store is not None:
+                    spec = debug_wiring.internal_route_for_path(request.path)
+                    internal = spec is not None and spec.visibility != "user"
+                    owner = spec.owner if spec is not None else "app"
+                    route_pattern = return_trace.route_path if return_trace is not None else ""
 
-                trace_sink = _trace_sink
+                    def _trace_sink(phase: str, data: dict[str, Any]) -> None:
+                        debug_wiring.trace_store.record_sse(
+                            phase=phase,
+                            path=route_pattern or "",
+                            request_id=request.request_id,
+                            parent_sequence=timeline_parent_sequence,
+                            internal=internal,
+                            owner=owner,
+                            data=data,
+                        )
 
-            captured_context = _CapturedRequestContext(
-                auth_user=response.auth_user,
-                csrf_token=response.csrf_token,
-                csrf_field_name=response.csrf_field_name,
-                g_snapshot=response.g_snapshot,
-                request_context=response.request_context,
-                csp_nonce=response.csp_nonce,
-                runtime_context=response.runtime_context,
-            )
-            await handle_sse(
-                stream,
-                send,
-                receive,
-                dialect=_select_sse_dialect(request, htmx_manifest),
-                kida_env=response.kida_env,
-                debug=debug,
-                retry_ms=sse_retry_ms,
-                close_event=sse_close_event,
-                allow_origin=stream.allow_origin,
-                vary_client_dialect=(
-                    htmx_manifest is not None and htmx_manifest.tier == "4-preview"
-                ),
-                trace_sink=trace_sink,
-                extra_headers=extra_headers,
-                captured_context=captured_context,
-            )
-        case StreamingResponse():
-            await send_streaming_response(response, send, debug=debug, request_id=rid)
-        case FileResponse():
-            await send_file_response(
-                response,
-                send,
-                request=request,
-                is_head=request.method == "HEAD",
-                request_id=rid,
-            )
-        case _:
-            await send_response(response, send, request_id=rid)
+                    trace_sink = _trace_sink
+
+                captured_context = _CapturedRequestContext(
+                    auth_user=response.auth_user,
+                    csrf_token=response.csrf_token,
+                    csrf_field_name=response.csrf_field_name,
+                    g_snapshot=response.g_snapshot,
+                    request_context=response.request_context,
+                    csp_nonce=response.csp_nonce,
+                    runtime_context=response.runtime_context,
+                )
+                await handle_sse(
+                    stream,
+                    send,
+                    receive,
+                    dialect=_select_sse_dialect(request, htmx_manifest),
+                    kida_env=response.kida_env,
+                    debug=debug,
+                    retry_ms=sse_retry_ms,
+                    close_event=sse_close_event,
+                    allow_origin=stream.allow_origin,
+                    vary_client_dialect=(
+                        htmx_manifest is not None and htmx_manifest.tier == "4-preview"
+                    ),
+                    trace_sink=trace_sink,
+                    extra_headers=extra_headers,
+                    captured_context=captured_context,
+                )
+            case StreamingResponse():
+                drain = send_streaming_response(response, send, debug=debug, request_id=rid)
+                if response._runtime_context is None:
+                    await drain
+                else:
+                    await asyncio.create_task(drain, context=response._runtime_context)
+            case FileResponse():
+                await send_file_response(
+                    response,
+                    send,
+                    request=request,
+                    is_head=request.method == "HEAD",
+                    request_id=rid,
+                )
+            case _:
+                await send_response(response, send, request_id=rid)
+    finally:
+        # A streaming response can still use the parsed uploads or raw body
+        # after handler ContextVars are reset, until its final chunk is sent.
+        replay = request._cache.get("_multipart_replay")
+        if replay is not None:
+            replay.close()
+        form = request._cache.get("_form")
+        if form is not None:
+            await form._close_after_response()
 
 
 async def _invoke_handler(

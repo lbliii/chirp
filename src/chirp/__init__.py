@@ -391,10 +391,10 @@ _LAZY_IMPORTS: dict[str, tuple[str, str]] = {
     "RenderPlan": ("chirp.templating.render_plan", "RenderPlan"),
     "get_render_plan": ("chirp.server.debug.render_plan_snapshot", "get_render_plan"),
     # AI (requires ``pip install chirp[ai]`` for LLM HTTP calls)
-    "AIError": ("chirp.ai.errors", "AIError"),
+    "AIError": ("chirp.errors", "AIError"),
     "LLM": ("chirp.ai.llm", "LLM"),
     "ProviderError": ("chirp.ai.errors", "ProviderError"),
-    "ProviderNotInstalledError": ("chirp.ai.errors", "ProviderNotInstalledError"),
+    "ProviderNotInstalledError": ("chirp.errors", "ProviderNotInstalledError"),
     "StructuredOutputError": ("chirp.ai.errors", "StructuredOutputError"),
     # Tools
     "ToolCallEvent": ("chirp.tools.events", "ToolCallEvent"),

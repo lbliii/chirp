@@ -1,11 +1,10 @@
 # RFC: First-Party Component Collection
 
-**Status**: Not now - separate chirp-ui package, blocked on stable typed component metadata
-**Updated**: 2026-05-09 - keep this outside Chirp core. Revisit after Kida typed `{% def %}` or an equivalent chirp-ui manifest can support component-call validation.
+**Status**: Historical proposal for the optional UI package. Chirp already checks typed calls whose definition is in the same template. The [contract validation record](rfc-contract-extensions.md) describes the remaining cross-template limitation. Coverage for an independently distributed component signature and its importing application still needs evidence before revisiting this proposal.
 **Date**: 2026-02-10  
 **Scope**: Separate package — `chirp-ui` or ecosystem-named equivalent  
 **Related**: Gap Analysis — Kida/Chirp Strategic Plan  
-**Depends on**: Gap 1 RFC (Typed `{% def %}` parameters in Kida)
+**Original dependency**: Kida typed `{% def %}` parameters.
 
 ---
 

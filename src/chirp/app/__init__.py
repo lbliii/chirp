@@ -3,21 +3,23 @@
 import inspect
 import threading
 from collections.abc import Callable, Iterable, Mapping
+from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, Literal
 
 from kida import Environment
 
 from chirp._internal.asgi import Receive, Scope, Send
 from chirp.config import AppConfig
+from chirp.context import _app_runtime
 from chirp.contracts.types import Severity
-from chirp.errors import ConfigurationError
-from chirp.pages.types import LayoutChain, LayoutPreset, OutletSwapMode, Section
+from chirp.errors import ConfigurationError, ConsumedAppError
+from chirp.pages.types import LayoutChain, LayoutPreset, OutletSwapMode, PageRoute, Section
 from chirp.templating.fragment_target_registry import PageShellContract
 from chirp.templating.integration import render_fragment, render_template
 from chirp.templating.returns import Fragment, InlineTemplate, Template
 
 from .compiler import AppCompiler
-from .diagnostics import ContractCheckRunner
+from .diagnostics import ContractCheckRunner, _validation_probe
 from .hypermedia_program import SourceOrigin, TemplateDeclaration
 from .lifecycle import LifecycleCoordinator
 from .registry import AppRegistry
@@ -78,7 +80,9 @@ class App:
         "_db",
         "_discovered_layout_chains",
         "_error_handlers",
+        "_freeze_failure",
         "_freeze_lock",
+        "_freeze_owner",
         "_freeze_param_providers",
         "_frozen",
         "_kida_env",
@@ -124,7 +128,9 @@ class App:
         self.config = config or AppConfig()
         self._mutable_state = MutableAppState()
         self._runtime_state = RuntimeAppState()
-        self._freeze_lock = threading.Lock()
+        self._freeze_lock = threading.Condition(threading.Lock())
+        self._freeze_owner: threading.Thread | None = None
+        self._freeze_failure: tuple[type[SystemExit | RuntimeError], str | int | None] | None = None
 
         if isinstance(db, str):
             from chirp.data.database import Database as _Database
@@ -192,9 +198,6 @@ class App:
         self._kida_env = self._runtime_state.kida_env
         self._tool_registry = self._runtime_state.tool_registry
         self._lazy_pages_dir = self._mutable_state.lazy_pages_dir
-        self._runtime_state.contracts_ready = self._runtime_state.frozen and (
-            self._runtime_state.router is not None
-        )
 
     def bind_config(self, config: AppConfig) -> None:
         """Set ``config`` on the app and mirror it into internal subsystems.
@@ -316,13 +319,14 @@ class App:
         layout_chain: Any,
         context_providers: tuple[Any, ...],
     ) -> None:
-        self._registry.register_page_handler(
+        page = PageRoute(
             url_path=url_path,
             handler=handler,
-            methods=methods,
+            methods=frozenset(methods),
             layout_chain=layout_chain,
             context_providers=context_providers,
         )
+        self._mutable_state.pending_routes.append(self._registry.make_page_route(page))
         self._sync_aliases()
 
     def tool(
@@ -524,7 +528,7 @@ class App:
         """
         from chirp.templating.navigation_swap import lookup_layout_chain_for_path
 
-        self._ensure_frozen()
+        self._ensure_compiled_for_inspection()
         return lookup_layout_chain_for_path(
             path,
             router=self._router,
@@ -1019,7 +1023,7 @@ class App:
         """
         from chirp.app.url_for import resolve_url
 
-        self._ensure_frozen()
+        self._ensure_compiled_for_inspection()
         return resolve_url(self._runtime_state.routes_by_name or {}, name, **params)
 
     def on_startup(self, func: Callable[..., Any]) -> Callable[..., Any]:
@@ -1106,7 +1110,8 @@ class App:
         )
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        await self._runtime.handle(scope, receive, send)
+        with _app_runtime.set(self._runtime_state):
+            await self._runtime.handle(scope, receive, send)
 
     def handle_sync(self, raw: object) -> object | None:
         """Fused sync path — bypass ASGI for simple request-response handlers.
@@ -1116,16 +1121,17 @@ class App:
         from pounce.sync_protocol import RawRequest
 
         self._ensure_frozen()
-        if self._router is None:
+        if self._router is None or self._middleware:
             return None
         from chirp.server.sync_handler import handle_sync as _handle_sync
 
-        return _handle_sync(
-            raw=raw,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
-            router=self._router,
-            middleware=self._middleware,
-            providers=self._mutable_state.providers,
-        )
+        with _app_runtime.set(self._runtime_state):
+            return _handle_sync(
+                raw=raw,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+                router=self._router,
+                middleware=self._middleware,
+                providers=self._mutable_state.providers,
+            )
 
     async def _handle_lifespan(self, scope: Scope, receive: Receive, send: Send) -> None:
         await self._lifecycle.handle_lifespan(scope, receive, send)
@@ -1156,8 +1162,65 @@ class App:
         self._ensure_frozen()
 
     def _ensure_frozen(self) -> None:
+        runtime = self._runtime_state
+        if runtime.frozen:
+            return
+        with self._freeze_lock:
+            while self._freeze_owner is not None:
+                if (
+                    self._freeze_owner is threading.current_thread()
+                    or _validation_probe.get() is self
+                ):
+                    raise RuntimeError("Cannot re-enter App.freeze() while startup is in progress.")
+                self._freeze_lock.wait()
+            if runtime.frozen:
+                return
+            if self._freeze_failure is not None:
+                kind, reason = self._freeze_failure
+                raise kind(reason)
+            self._assert_not_consumed()
+            self._freeze_owner = threading.current_thread()
+
+        try:
+            self._compile_runtime()
+            if self.config.debug and not self.config.skip_contract_checks:
+                self._run_debug_checks()
+        except BaseException as exc:
+            with self._freeze_lock:
+                if runtime.contracts_ready:
+                    # Startup cannot rebuild sealed registries. Keep a failure receipt,
+                    # never the exception and its traceback (or application objects).
+                    if isinstance(exc, SystemExit):
+                        code = exc.code if isinstance(exc.code, (str, int, type(None))) else 1
+                        self._freeze_failure = (SystemExit, code)
+                    else:
+                        self._freeze_failure = (
+                            RuntimeError,
+                            "Debug contract validation did not complete. Create a new App to retry.",
+                        )
+                self._freeze_owner = None
+                self._freeze_lock.notify_all()
+            raise
+        with self._freeze_lock:
+            self._frozen = True
+            runtime.frozen = True
+            self._freeze_owner = None
+            self._freeze_lock.notify_all()
+
+    def _ensure_compiled_for_inspection(self) -> None:
         if self._runtime_state.frozen:
             return
+        if (
+            self._runtime_state.contracts_ready
+            and self._freeze_owner is not None
+            and (
+                self._freeze_owner is threading.current_thread() or _validation_probe.get() is self
+            )
+        ):
+            return
+        self._ensure_frozen()
+
+    def _assert_not_consumed(self) -> None:
         consumed_prefix = self._mutable_state.consumed_by_mount_app_prefix
         if consumed_prefix is not None:
             msg = (
@@ -1165,13 +1228,11 @@ class App:
                 "and cannot be frozen or run independently. Serve requests through "
                 "the parent app, or remove the mount_app call to keep this app standalone."
             )
-            raise RuntimeError(msg)
-        with self._freeze_lock:
-            if self._runtime_state.frozen:
-                return
-            self._freeze()
+            raise ConsumedAppError(msg)
 
-    def _freeze(self) -> None:
+    _freeze = freeze
+
+    def _compile_runtime(self) -> None:
         # Install the framework JSON log formatter once at this deterministic,
         # idempotent lifecycle point when configured, so Chirp's own "chirp"
         # logger lines match the server (Pounce) JSON envelope. Scoped to the
@@ -1180,11 +1241,7 @@ class App:
             from chirp.logging import configure_json_logging
 
             configure_json_logging()
-        self._compiler.freeze(
-            self,
-            lambda: self._run_debug_checks(),
-            self._sync_runtime_aliases,
-        )
+        self._compiler.freeze(self)
         self._sync_runtime_aliases()
 
     def _run_debug_checks(self) -> None:
@@ -1246,24 +1303,27 @@ class App:
             ConfigurationError: If kida_env is not configured (Fragment/Template
                 require template_dir or custom kida_env).
         """
-        self._ensure_frozen()
-        env = self._runtime_state.kida_env
-        if isinstance(value, InlineTemplate):
+        self._ensure_compiled_for_inspection()
+        with _app_runtime.set(self._runtime_state):
+            env = self._runtime_state.kida_env
+            if isinstance(value, InlineTemplate):
+                if env is None:
+                    env = Environment()
+                return env.from_string(value.source).render(value.context)
             if env is None:
-                env = Environment()
-            return env.from_string(value.source).render(value.context)
-        if env is None:
-            msg = (
-                "Fragment/Template return types require kida integration. "
-                "Ensure a template_dir is configured in AppConfig."
-            )
-            raise ConfigurationError(msg)
-        if isinstance(value, Fragment):
-            return render_fragment(env, value)
-        return render_template(env, value)
+                msg = (
+                    "Fragment/Template return types require kida integration. "
+                    "Ensure a template_dir is configured in AppConfig."
+                )
+                raise ConfigurationError(msg)
+            if isinstance(value, Fragment):
+                return render_fragment(env, value)
+            return render_template(env, value)
 
     def _check_not_frozen(self) -> None:
-        if self._runtime_state.frozen:
+        if self._runtime_state.contracts_ready or (
+            self._freeze_owner is not None and self._freeze_owner is not threading.current_thread()
+        ):
             msg = (
                 "Cannot modify the app after it has started serving requests. "
                 "Register routes, middleware, and filters before calling app.run()."
@@ -1280,15 +1340,23 @@ class App:
         raise RuntimeError(msg)
 
     def _contract_check_snapshot(self) -> ContractCheckSnapshot:
-        self._ensure_frozen()
+        self._ensure_compiled_for_inspection()
         self._assert_contracts_ready()
         assert self._runtime_state.router is not None
         kida_env = self._runtime_state.kida_env
-        ts: dict[str, str] = {}
+        inventory = None
+        signal_registry = self._mutable_state.signal_registry
+        signal_fragment_blocks: frozenset[str] = frozenset()
         if kida_env is not None and kida_env.loader is not None:
-            from chirp.contracts.template_scan import load_template_sources
+            from chirp.contracts.template_scan import load_template_inventory
 
-            ts = load_template_sources(kida_env)
+            inventory = load_template_inventory(kida_env)
+            if signal_registry is not None:
+                from chirp.contracts.rules_static_dom import collect_fragment_block_producers
+
+                signal_fragment_blocks = collect_fragment_block_producers(
+                    signal_registry.render_callbacks()
+                )
         schema = _build_contract_schema(self._mutable_state.migrations_dir)
         return ContractCheckSnapshot(
             router=self._runtime_state.router,
@@ -1312,13 +1380,20 @@ class App:
             mount_app_skips=list(self._mutable_state.mount_app_skips),
             plugin_quarantines=list(self._mutable_state.plugin_quarantines),
             debug_wiring=self._runtime_state.debug_wiring,
-            template_sources=ts,
+            template_sources=inventory.sources if inventory is not None else {},
+            _template_inventory=inventory,
             extras=dict(self._mutable_state.contract_check_data),
-            signal_names=(
-                self._mutable_state.signal_registry.names
-                if self._mutable_state.signal_registry is not None
-                else frozenset()
+            _user_middleware=tuple(self._mutable_state.middleware_list),
+            _middleware_priorities=tuple(self._mutable_state.middleware_priorities),
+            _contract_checks=tuple(self._mutable_state.contract_checks),
+            _severity_overrides=MappingProxyType(
+                dict(self._mutable_state.contract_severity_overrides)
             ),
+            live_blocks=tuple(self._mutable_state.live_blocks.values()),
+            provider_types=frozenset(self._mutable_state.providers),
+            _skill_manifests=self._runtime_state.skill_manifests,
+            signal_names=signal_registry.names if signal_registry is not None else frozenset(),
+            _signal_fragment_blocks=signal_fragment_blocks,
             settings_specs=(
                 self._mutable_state.settings_registry.specs
                 if self._mutable_state.settings_registry is not None

@@ -1,8 +1,7 @@
 name: Contract diff
 
-# Hypermedia surface diff on PRs (issue #344). Posts a comment listing added/removed
-# contract issues vs the base branch and blocks merge when the diff introduces new
-# contract ERRORs (warnings remain advisory unless --deploy posture is used).
+# Compare the hypermedia surface on every PR. Report through the job summary
+# for read-only PRs and a PR comment for branches with write access.
 
 on:
   pull_request:
@@ -38,14 +37,20 @@ jobs:
       - name: Install dependencies (ChirpUI extra)
         run: uv sync --no-sources --group dev --extra ui
 
-      - name: Post hypermedia contract diff comment
+      - name: Check and report the hypermedia contract diff
         env:
           GITHUB_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_REF: ${{ github.base_ref }}
+          CAN_COMMENT: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' }}
           PYTHON_GIL: "0"
         run: |
+          report_args=()
+          if [[ "$CAN_COMMENT" != true ]]; then
+            report_args+=(--dry-run)
+          fi
           uv run python scripts/contract_diff_pr_comment.py \
             --app examples.chirpui.forum_shell.app:app \
-            --base "origin/${{ github.base_ref }}" \
-            --fail-on-new-errors
+            --base "origin/$BASE_REF" \
+            --fail-on-new-errors "${report_args[@]}"

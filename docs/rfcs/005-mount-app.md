@@ -1,6 +1,6 @@
 # RFC 005: `mount_app` — Composing Two Chirp Apps Under a Prefix
 
-**Status:** Draft
+**Status:** Historical design. App mounting is implemented. See the [composition tests](../../tests/test_mount_app.py).
 **Author:** (proposal)
 **Created:** 2026-04-23
 

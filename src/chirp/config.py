@@ -228,16 +228,11 @@ class AppConfig:
     alpine_version: str = "3.15.8"  # Pinned for reproducibility
     alpine_csp: bool = False  # Use CSP-safe build when True
 
-    # htmx — hypermedia transport. Opt-in injection mirroring ``alpine`` above:
-    # when ``htmx=True`` Chirp compiles one exact managed bundle and injects it
-    # before ``</body>`` (with a per-request CSP nonce). The verified 2.0.10
-    # baseline is core-only; exact pin 4.0.0-beta5 selects the provisional
-    # core -> htmx-2-compat -> hx-sse bundle. ``data-chirp="htmx"`` dedups the
-    # complete bundle when a template explicitly owns it.
-    # Default off — never global default-on; templates that hardcode htmx
-    # (chirp-ui shell/boost, the v2 scaffold) keep working unchanged.
+    # Managed htmx loads core, htmx-2-compat and native SSE before </body>.
+    # Explicit 2.0.10 selects the legacy core and SSE wire dialect. A marked
+    # template-owned core suppresses the whole managed bundle.
     htmx: bool = False
-    htmx_version: str = "2.0.10"  # Exact pin; 4.0.0-beta5 is the preview allowlist
+    htmx_version: str = "4.0.2"
 
     # Islands runtime — framework-agnostic high-state mount lifecycle
     islands: bool = False

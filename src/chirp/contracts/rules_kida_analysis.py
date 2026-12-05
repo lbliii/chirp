@@ -14,6 +14,7 @@ from kida.analysis import (
     lint_privacy,
 )
 
+from ._kida_ast import compiled_template_tree
 from .types import ContractIssue, Severity
 
 if TYPE_CHECKING:
@@ -198,7 +199,7 @@ def check_component_calls(
     issues: list[ContractIssue] = []
 
     for template_name, template in _user_templates(kida_env, template_sources):
-        ast = getattr(template, "_optimized_ast", None)
+        ast = compiled_template_tree(template)
         if ast is None:
             continue
         for issue in analyzer.validate_calls(ast):

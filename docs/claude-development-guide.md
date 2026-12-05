@@ -230,10 +230,12 @@ app.register_contract_check(my_check)
 ```
 
 - Checks receive a frozen `ContractCheckSnapshot` and a mutable `CheckResult`
+- `snapshot.live_blocks` contains the live-block declarations in registration order. Each includes its route, block name and original handler.
+- `snapshot.provider_types` is a `frozenset` of service types registered with `app.provide()`. Use it to check whether a typed parameter has a provider.
 - Both function and callable class forms are accepted (`ContractCheck` Protocol)
 - Register during setup (before freeze); raises `RuntimeError` after freeze
 - Exceptions in checks are isolated — they become ERROR issues, other checks still run
-- Checks run in registration order, after all built-in rules
+- After the built-in rules, Chirp runs the custom checks captured for this run in registration order.
 
 ### Passing data to checks
 
@@ -251,7 +253,7 @@ app.override_contract_severity("dead", Severity.ERROR)    # Promote dead-templat
 app.override_contract_severity("orphan", Severity.WARNING) # Promote orphan-route INFO → WARNING
 ```
 
-Overrides apply as post-processing after all checks run. Any category (built-in or custom) can be overridden.
+Each run captures its category overrides together with its registered checks. Checks see findings at their original severities. After the last check returns or raises, Chirp applies the captured overrides to built-in findings, custom findings and `plugin_check_error` alike.
 
 ### Plugin convention
 

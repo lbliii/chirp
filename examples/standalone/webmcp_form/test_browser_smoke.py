@@ -14,6 +14,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.helpers.htmx_browser import HTMX_GA, htmx_browser_assets, route_browser_assets
+
 pytest.importorskip("playwright")
 pytestmark = pytest.mark.issue(576)
 
@@ -171,16 +173,20 @@ def test_chrome_149_htmx_submission_uses_same_handler(
     context = browser.new_context()
     page = context.new_page()
     page.set_default_timeout(_TIMEOUT_MS)
+    assets = htmx_browser_assets(HTMX_GA)
+    loaded, unexpected = route_browser_assets(page, base_url, assets)
     try:
         page.goto(base_url, wait_until="load")
-        page.wait_for_function("() => !!window.htmx")
+        assert page.evaluate("window.htmx.version") == HTMX_GA
         page.locator('input[name="title"]').fill("Htmx path")
         page.locator('input[name="priority"]').fill("3")
         with page.expect_response(lambda response: response.url.endswith("/tasks")) as captured:
             page.locator('button[type="submit"]').click()
         response = captured.value
         assert response.status == 200
-        assert response.request.header_value("hx-request") == "true"
+        assert response.request.header_value("hx-request-type") == "partial"
+        assert sorted(loaded) == sorted(assets)
+        assert not unexpected
         page.wait_for_url(f"{base_url}/")
     finally:
         context.close()

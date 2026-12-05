@@ -299,6 +299,23 @@ def test_workability_internal_block_requires_native_dependency():
     assert "blocked-without-dependency" in findings[0]["codes"]
 
 
+def test_workability_rechecks_blocked_leaf_when_last_native_blocker_closes():
+    parent = _issue(1, labels=("epic",), children=[_child(2, labels=("blocked",))])
+    leaf = _issue(2, labels=("blocked",), parent=1)
+    # A limited inventory can return only the child's label summary.
+    assert reconcile_backlog.derive_workability_findings([parent]) == []
+    leaf["blockedBy"] = [_child(3, state="closed"), _child(4, state="open")]
+    assert reconcile_backlog.derive_workability_findings([parent, leaf]) == []
+
+    leaf["blockedBy"][1]["state"] = "closed"
+    findings = reconcile_backlog.derive_workability_findings([parent, leaf])
+    assert {item["number"]: item["codes"] for item in findings} == {
+        1: ["parent-no-workable-leaf"],
+        2: ["blocked-without-dependency"],
+    }
+    assert all(item["add_labels"] == ["needs-grooming"] for item in findings)
+
+
 def test_workability_ready_leaf_with_open_formal_blocker_conflicts():
     issue = _issue(2, labels=("P2", "ready"))
     issue["blockedBy"] = [{"number": 1, "state": "open", "title": "blocker"}]

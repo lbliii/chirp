@@ -32,12 +32,8 @@ _HTMX_TEST_EXEMPT = frozenset(
         "chirpui/llm_playground",
         "chirpui/rag_demo",
         "chirpui/sortable_reorder",
-        "standalone/contacts",
-        "standalone/htmx_managed",
-        "standalone/mutation_result",
         "standalone/ollama",
         "standalone/optimistic_apply",
-        "standalone/reactive_tasks",
         "standalone/tools",
         "standalone/tools_hitl",
     }

@@ -276,20 +276,20 @@ wire the secure-by-default stack, see
 | `alpine_version` | `str` | `"3.15.8"` | Pinned Alpine.js CDN version |
 | `alpine_csp` | `bool` | `False` | Use the CSP-safe Alpine build |
 | `htmx` | `bool` | `False` | Enable opt-in managed htmx bundle injection |
-| `htmx_version` | `str` | `"2.0.10"` | Exact htmx pin; `"4.0.0-beta5"` selects the provisional preview bundle |
+| `htmx_version` | `str` | `"4.0.2"` | Exact managed htmx pin. Set `"2.0.10"` for the legacy bundle. |
 ::::{/dropdown}
 
-The preview opt-in is intentionally exact and reversible:
+Enable managed htmx to load the stable v4 bundle.
 
 ```python
-config = AppConfig(htmx=True, htmx_version="4.0.0-beta5")
+config = AppConfig(htmx=True)
 ```
 
 It injects htmx core, `htmx-2-compat`, and `hx-sse` in that order with the
 same live CSP nonce. Unknown htmx 4 pins fail during app freeze. Roll back with
-`htmx_version="2.0.10"`; the default and generated scaffolds remain on that
-verified htmx 2 baseline. See [[docs/build-apps/ui-extensions/htmx4-preview|the
-htmx 4 preview and rollback guide]].
+`htmx_version="2.0.10"` and the matching template attributes. Apps serving their own
+2.x scripts alongside `htmx=True` must set this pin before upgrading.
+See [[docs/build-apps/ui-extensions/htmx4-preview|managed htmx and rollback]].
 
 ::::{dropdown} Cache & environment
 :icon: database
@@ -338,6 +338,12 @@ coverage.
 | `i18n_cookie_name` | `str` | `"chirp_locale"` | Provisional i18n option |
 | `i18n_url_prefix` | `bool` | `False` | Provisional i18n option |
 ::::{/dropdown}
+
+When `i18n_enabled=True`, the App loads translations from `i18n_directory`.
+Handler calls to `chirp.i18n.t()`, template translations, and streamed content
+use the serving App’s catalog and request locale. `app.render()` uses that App’s
+catalog and the calling context’s locale. Standalone scripts can configure
+their own catalog with `chirp.i18n.init_catalog()`.
 
 ## Construction-time validation
 

@@ -15,7 +15,7 @@ Two jobs, both incremental and non-destructive by design:
    logic (:func:`chirp.contracts.rules_shapecheck._check_registry_drift`), never a
    second copy. Exit non-zero when drift is found (CI-friendly), 0 otherwise.
 
-The SELECT parsing reuses :func:`chirp.contracts.rules_data_shapes._parse_select_columns`
+The SELECT parsing reuses :func:`chirp._internal.sql_projection.parse_select_columns`
 (the single conservative SELECT parser); ingest only pairs a class to a SELECT
 the parser can read (``SELECT *`` / expressions / CTE / UNION are skipped), so the
 emit step never suggests a decorator it cannot verify.
@@ -191,14 +191,14 @@ def _suggest_shapes(source: str) -> list[_Suggestion]:
     """
     import ast
 
-    from chirp.contracts.rules_data_shapes import _parse_select_columns
+    from chirp._internal.sql_projection import parse_select_columns
 
     try:
         tree = ast.parse(source)
     except SyntaxError:
         return []
 
-    selects = _collect_select_literals(tree, _parse_select_columns)
+    selects = _collect_select_literals(tree, parse_select_columns)
     if not selects:
         return []
 

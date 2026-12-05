@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 import pytest
 
-from chirp import App
+from chirp import App, AppConfig
 from chirp.middleware.audit import AuditConfig, AuditMiddleware
 from chirp.middleware.auth import AuthConfig, AuthMiddleware, login, logout
 from chirp.middleware.csrf import CSRFMiddleware
@@ -35,12 +35,71 @@ async def test_emit_without_sink_is_noop() -> None:
     emit_security_event("auth.test")
 
 
+@pytest.mark.parametrize("implicit_debug", [False, True])
+@pytest.mark.parametrize("probe_sink", ["none", "log"])
+async def test_cold_contract_probe_keeps_the_serving_audit_sink(
+    monkeypatch, caplog, implicit_debug, probe_sink
+):
+    import asyncio
+    import logging
+    import sys
+    from threading import Event
+    from types import SimpleNamespace
+
+    ready, finish = Event(), Event()
+    caplog.set_level(logging.INFO, logger="chirp")
+    events: list[SecurityEvent] = []
+    serving = App(AppConfig(template_dir=None, audit_sink="custom"))
+    inspected = App(AppConfig(template_dir=None, debug=implicit_debug, audit_sink=probe_sink))
+    inspected.set_contract_check_data("chirpui_components", ("menu",))
+    monkeypatch.setitem(
+        sys.modules,
+        "chirp_ui",
+        SimpleNamespace(
+            check_alpine_runtime=lambda _: SimpleNamespace(
+                factories_used=("menu",), ok=True, problems=()
+            )
+        ),
+    )
+
+    @serving.route("/audit/{stage}")
+    def observe(stage: str):
+        emit_security_event(stage)
+        return "ok"
+
+    @inspected.route("/")
+    def inspect_page():
+        emit_security_event("probe")
+        ready.set()
+        assert finish.wait(5)
+        return "ok"
+
+    set_security_event_sink(events.append)
+    try:
+        async with TestClient(serving) as client:
+            assert (await client.get("/audit/before")).status == 200
+            check = asyncio.create_task(
+                asyncio.to_thread(inspected.freeze if implicit_debug else inspected.check)
+            )
+            try:
+                assert await asyncio.to_thread(ready.wait, 5)
+                assert (await client.get("/audit/during")).status == 200
+            finally:
+                finish.set()
+                await check
+            assert (await client.get("/audit/after")).status == 200
+    finally:
+        set_security_event_sink(None)
+    assert [event.name for event in events] == ["before", "during", "after"]
+    assert ("security:probe" in caplog.text) == (probe_sink == "log")
+
+
 @pytest.mark.anyio
 async def test_login_logout_emit_security_events() -> None:
     events: list[SecurityEvent] = []
     set_security_event_sink(events.append)
     try:
-        app = App()
+        app = App(AppConfig(audit_sink="custom"))
         app.add_middleware(SessionMiddleware(SessionConfig(secret_key="test-secret")))
         app.add_middleware(AuthMiddleware(AuthConfig(load_user=_load_user)))
 
@@ -76,7 +135,7 @@ async def test_csrf_missing_emits_event() -> None:
     events: list[SecurityEvent] = []
     set_security_event_sink(events.append)
     try:
-        app = App()
+        app = App(AppConfig(audit_sink="custom"))
         app.add_middleware(SessionMiddleware(SessionConfig(secret_key="test-secret")))
         app.add_middleware(CSRFMiddleware())
 
@@ -125,7 +184,7 @@ async def test_audit_mutating_post_emits_http_request_event() -> None:
     events: list[SecurityEvent] = []
     set_security_event_sink(events.append)
     try:
-        app = App()
+        app = App(AppConfig(audit_sink="custom"))
         app.add_middleware(AuditMiddleware(AuditConfig(level="metadata")))
 
         @app.route("/submit", methods=["POST"])
@@ -167,7 +226,7 @@ async def test_audit_disabled_by_default_emits_nothing() -> None:
     events: list[SecurityEvent] = []
     set_security_event_sink(events.append)
     try:
-        app = App()
+        app = App(AppConfig(audit_sink="custom"))
         app.add_middleware(AuditMiddleware())  # default = level="none"
 
         @app.route("/submit", methods=["POST"])
@@ -188,7 +247,7 @@ async def test_audit_non_audited_method_emits_nothing() -> None:
     events: list[SecurityEvent] = []
     set_security_event_sink(events.append)
     try:
-        app = App()
+        app = App(AppConfig(audit_sink="custom"))
         app.add_middleware(AuditMiddleware(AuditConfig(level="metadata")))
 
         @app.route("/show")
@@ -209,7 +268,7 @@ async def test_audit_redacts_sensitive_form_keys() -> None:
     events: list[SecurityEvent] = []
     set_security_event_sink(events.append)
     try:
-        app = App()
+        app = App(AppConfig(audit_sink="custom"))
         app.add_middleware(AuditMiddleware(AuditConfig(level="request")))
 
         @app.route("/login", methods=["POST"])
@@ -243,7 +302,7 @@ async def test_audit_redact_patterns_mask_matches() -> None:
     events: list[SecurityEvent] = []
     set_security_event_sink(events.append)
     try:
-        app = App()
+        app = App(AppConfig(audit_sink="custom"))
         app.add_middleware(
             AuditMiddleware(AuditConfig(level="request", redact_patterns=(r"\d{16}",)))
         )
@@ -284,7 +343,7 @@ async def test_audit_streaming_response_is_metadata_only_body_never_drained() ->
     try:
         # level="request" would normally capture the body; the streaming
         # downgrade must override that and skip body capture entirely.
-        app = App()
+        app = App(AppConfig(audit_sink="custom"))
         app.add_middleware(AuditMiddleware(AuditConfig(level="request")))
 
         @app.route("/stream", methods=["POST"])
@@ -331,7 +390,7 @@ async def test_audit_resolves_authenticated_user_id() -> None:
     events: list[SecurityEvent] = []
     set_security_event_sink(events.append)
     try:
-        app = App()
+        app = App(AppConfig(audit_sink="custom"))
         app.add_middleware(SessionMiddleware(SessionConfig(secret_key="test-secret")))
         app.add_middleware(AuthMiddleware(AuthConfig(load_user=_load_user)))
         app.add_middleware(AuditMiddleware(AuditConfig(level="metadata")))
@@ -390,3 +449,40 @@ def test_secure_stack_appends_audit_as_outermost_leg() -> None:
     # Without audit, no AuditMiddleware leg is added.
     plain = [type(mw).__name__ for mw in secure_stack(config)]
     assert "AuditMiddleware" not in plain
+
+
+@pytest.mark.parametrize(
+    ("content", "consume", "expected"),
+    [(b"note", True, "--b\r\nREDACTED"), (b"note", False, None), (b"\xff", True, "binary")],
+)
+async def test_audit_multipart_uses_cached_prefix_without_materializing(content, consume, expected):
+    raw = b'--b\r\nContent-Disposition: form-data; name="x"\r\n\r\n' + content + b"\r\n--b--\r\n"
+    cap = len(raw) if expected == "binary" else len(b"--b\r\nContent")
+    events = []
+    seen = []
+    set_security_event_sink(events.append)
+    try:
+        app = App(AppConfig(audit_sink="custom", upload_spool_threshold=1))
+        app.add_middleware(
+            AuditMiddleware(
+                AuditConfig(level="request", max_body_bytes=cap, redact_patterns=("Content",))
+            )
+        )
+
+        @app.route("/", methods=["POST"])
+        async def receive_form(request):
+            if consume:
+                await request.form()
+            seen.append(request)
+            return "ok"
+
+        async with TestClient(app) as client:
+            response = await client.post(
+                "/", body=raw, headers={"Content-Type": "multipart/form-data; boundary=b"}
+            )
+        assert response.status == 200
+    finally:
+        set_security_event_sink(None)
+    body = _http_events(events)[0].details["body"]
+    assert body == (f"<{len(raw)} bytes, non-utf8>" if expected == "binary" else expected)
+    assert "_body" not in seen[0]._cache

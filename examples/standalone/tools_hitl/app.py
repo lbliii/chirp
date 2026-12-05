@@ -103,12 +103,10 @@ def _approval_store_for_agent() -> InMemoryToolApprovalStore:
 
 
 def _get_agent(*, approval_store: Any) -> AgentRun:
-    app._ensure_frozen()
-    registry = app._tool_registry
-    assert registry is not None
+    app.freeze()
     return AgentRun(
         _demo_llm,
-        registry,
+        app.tools,
         store=_store,
         approval_store=approval_store,
         thread_id=_THREAD_ID,

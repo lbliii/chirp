@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, Literal
 
 from kida import Environment
@@ -26,9 +27,12 @@ if TYPE_CHECKING:
     from chirp.app._signal_graph import _SignalGraph
     from chirp.app._suspense_dag import _SuspenseDeferDAG
     from chirp.app.htmx_manifest import HtmxProvisioningManifest
+    from chirp.app.skill_manifests import SkillManifestEntry
+    from chirp.contracts.template_scan import TemplateSourceInventory
     from chirp.data.database import Database
     from chirp.data.schema.types import SchemaSnapshot
     from chirp.health import HealthCheck
+    from chirp.i18n import MessageCatalog
     from chirp.live_blocks import LiveBlockSpec
     from chirp.pages.reactive.bus import ReactiveBus
     from chirp.realtime.signal_backplane import _SignalBackplaneDescriptor
@@ -280,6 +284,9 @@ class RuntimeAppState:
 
     frozen: bool = False
     contracts_ready: bool = False
+    skill_manifests: tuple[SkillManifestEntry, ...] = ()
+    signal_emitter: Callable[..., None] | None = None
+    i18n_catalog: MessageCatalog | None = None
     router: Router | None = None
     middleware: tuple[Callable[..., Any], ...] = ()
     kida_env: Environment | None = None
@@ -348,6 +355,26 @@ class ContractCheckSnapshot:
     debug_wiring: RuntimeDebugWiring = field(default_factory=RuntimeDebugWiring)
     template_sources: dict[str, str] = field(default_factory=dict)
     extras: dict[str, Any] = field(default_factory=dict)
+    #: Inputs owned by the check runner, captured together for this invocation.
+    _user_middleware: tuple[Middleware, ...] = field(
+        default=(), kw_only=True, repr=False, compare=False
+    )
+    _middleware_priorities: tuple[int, ...] = field(
+        default=(), kw_only=True, repr=False, compare=False
+    )
+    _contract_checks: tuple[Callable[..., Any], ...] = field(
+        default=(), kw_only=True, repr=False, compare=False
+    )
+    _severity_overrides: MappingProxyType[str, Severity] = field(
+        default_factory=lambda: MappingProxyType({}), kw_only=True, repr=False, compare=False
+    )
+    #: Live-block declarations in registration order, including their original handlers.
+    live_blocks: tuple[LiveBlockSpec, ...] = field(default=(), kw_only=True)
+    #: Service types registered with App.provide() and available to context providers.
+    provider_types: frozenset[type] = field(default_factory=frozenset, kw_only=True)
+    _skill_manifests: tuple[SkillManifestEntry, ...] = field(
+        default=(), kw_only=True, repr=False, compare=False
+    )
     #: Names of every registered ``@app.signal`` / ``@app.derived`` producer.
     #: The signal dead-binding check validates ``sse-swap`` listeners against
     #: this explicit producer set (AST inference is insufficient — signal names
@@ -363,9 +390,15 @@ class ContractCheckSnapshot:
     _hypermedia_program: HypermediaProgram | None = None
     #: Internal immutable signal topology. Not exposed to custom check behavior yet.
     _signal_graph: _SignalGraph | None = None
+    #: Literal fragment block names found in signal render callbacks during a contract check.
+    _signal_fragment_blocks: frozenset[str] = field(default_factory=frozenset, kw_only=True)
     #: Internal Suspense defer execution DAG for #949 independence checks.
     _suspense_defer_dag: _SuspenseDeferDAG | None = None
     #: Internal frozen htmx provisioning decision. Not a public inspection API.
     _htmx_manifest: HtmxProvisioningManifest | None = None
     #: Internal frozen signal transport selection; not exposed to custom checks.
     _signal_backplane_descriptor: _SignalBackplaneDescriptor | None = None
+    #: Alias provenance from the same loader listing as the plugin-facing source map.
+    _template_inventory: TemplateSourceInventory | None = field(
+        default=None, kw_only=True, repr=False, compare=False
+    )

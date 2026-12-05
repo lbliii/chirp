@@ -59,6 +59,34 @@ Use `examples/chirpui` when you want to learn or validate:
 - `delegation=True` and shell-aware swaps
 - richer component-driven examples built on the newer UI layer
 
+## htmx versions in the examples
+
+- [Managed counter](standalone/htmx_managed/), [No-JS Notes](standalone/nojs_floor/),
+  [Contacts](standalone/contacts/), [QUERY Search](standalone/query_search/),
+  [Reactive Tasks](standalone/reactive_tasks/), [Live Feed](standalone/sse/),
+  [SSE Reconnect](standalone/sse_reconnect/),
+  [Islands Swap](standalone/islands_swap/),
+  [MutationResult](standalone/mutation_result/),
+  [Book Search](standalone/search/),
+  [Checkout Wizard](standalone/wizard/),
+  [Kanban](standalone/kanban/),
+  [Chat Room](standalone/chat/),
+  [Todo](standalone/todo/),
+  [Suspense Dashboard](standalone/suspense_dashboard/),
+  and [Ollama](standalone/ollama/) inherit htmx 4.0.2 through `AppConfig(htmx=True)`.
+- [DevTools](standalone/devtools_htmx4/) exercises the managed default alongside
+  explicitly pinned 2.x and beta browser fixtures. The managed counter also
+  ships a separate, runnable 2.0.10 rollback app.
+- Some examples own their browser assets. [Pokédex](standalone/pokedex/) pins htmx 2.0.10 in its template.
+  [LLM Minimal](standalone/llm_minimal/),
+  and other legacy SSE examples use that core with the standalone SSE extension.
+  Their `sse-connect`, named `sse-swap` listeners, and `sse-close` use the legacy
+  protocol. See the native wiring in [Live Feed](standalone/sse/) for managed apps.
+- The existing [ChirpUI shell examples](chirpui/) use their layout-owned pins.
+  [Lucky Cat](chirpui/lucky_cat/) exercises the legacy shell and signal wiring,
+  and [Shell OOB](chirpui/shell_oob/) and [Islands Shell](chirpui/islands_shell/)
+  pin their own core.
+
 ## Running Examples
 
 Run examples from the repo root so local `src/chirp` is always used:
@@ -155,9 +183,11 @@ common case.
 **OOB + View Transitions**: If `#main` (or similar) is a parent of elements
 that receive OOB swaps (e.g. `hx-swap-oob`), three things can go wrong:
 
-1. **`hx-target` inheritance** — `sse-connect` inside `#main` inherits
-   `hx-target="#main"`. Fragments then swap into `#main`, wiping the whole
-   list. Add `hx-disinherit="hx-target hx-swap"` on `sse-connect`.
+1. **`hx-target` inheritance.** With the htmx 2 SSE extension, isolate the
+   connection from a shell’s target via `hx-disinherit="hx-target hx-swap"`.
+   With the managed htmx 4 client, set the connection’s target explicitly and
+   place the sink beside the source so appended markup cannot inherit the
+   connection.
 
 2. **`view-transition-name` on the parent** — triggers full-page transition
    when OOB updates arrive. Scope it to elements that change only on full

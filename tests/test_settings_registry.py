@@ -16,6 +16,7 @@ from chirp.settings import (
     SettingsRegistry,
 )
 from chirp.settings.registry import _env_key_for
+from chirp.testing import TestClient
 
 
 @pytest.mark.issue(370)
@@ -117,8 +118,8 @@ class TestAppSettings:
         app.register_setting(
             SettingSpec(name="channels", dotted_key="ui.enable_channels", default=False)
         )
-        await app._lifecycle._on_startup()
-        assert app.setting("channels") is True
+        async with TestClient(app):
+            assert app.setting("channels") is True
 
     async def test_set_setting_bumps_version_and_registers_signal(self, tmp_path) -> None:
         path = tmp_path / "settings.json"
@@ -126,15 +127,14 @@ class TestAppSettings:
         app.register_setting(
             SettingSpec(name="channels", dotted_key="ui.enable_channels", default=False)
         )
-        app._ensure_frozen()
-        await app._lifecycle._on_startup()
-        registry = app._mutable_state.signal_registry
-        assert registry is not None
-        assert registry.has("chirp.settings.changed")
-        await app.set_setting("channels", True)
-        assert app._mutable_state.settings_registry is not None
-        assert app._mutable_state.settings_registry.version == 1
-        assert app.setting("channels") is True
+        async with TestClient(app):
+            registry = app._mutable_state.signal_registry
+            assert registry is not None
+            assert registry.has("chirp.settings.changed")
+            await app.set_setting("channels", True)
+            assert app._mutable_state.settings_registry is not None
+            assert app._mutable_state.settings_registry.version == 1
+            assert app.setting("channels") is True
 
     async def test_database_store_roundtrip(self, tmp_path) -> None:
         db_path = tmp_path / "app.db"

@@ -1,6 +1,6 @@
 # Epic: Hypermedia Application Compiler
 
-**Status:** Draft north-star execution plan
+**Status:** Historical execution plan for the completed [compiler saga](https://github.com/lbliii/chirp/issues/503). Use [current issues](https://github.com/lbliii/chirp/issues) for follow-up work.
 **Updated:** 2026-07-01
 **Strategy:** `docs/hypermedia-application-compiler.md`
 **GitHub saga:** [#503](https://github.com/lbliii/chirp/issues/503)

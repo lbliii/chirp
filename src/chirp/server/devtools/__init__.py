@@ -24,14 +24,25 @@ Features (v3):
 - **Compiled transition evidence**: Correlates bounded return traces with
   public-safe compiler edge descriptions and reports explicitly expected mode gaps.
 
-The JavaScript is split into modules under ``devtools/js/`` and concatenated at
-import time into a single IIFE. No build step required.
+The JavaScript modules under ``devtools/js/`` are assembled when the boot
+script is requested.
 """
 
 import html
 import json
 from collections.abc import Mapping
-from importlib.resources import files
+
+__all__ = [
+    "DEVTOOLS_BOOT_JS",
+    "DEVTOOLS_BOOT_PATH",
+    "DEVTOOLS_BOOT_SNIPPET",
+    "HIGHLIGHT_PATH",
+    "HTMX_DEBUG_BOOT_JS",
+    "HTMX_DEBUG_BOOT_PATH",
+    "HTMX_DEBUG_BOOT_SNIPPET",
+    "handle_highlight_request",
+    "highlight_code",
+]
 
 DEVTOOLS_BOOT_PATH = "/__chirp/debug/htmx.js"
 HIGHLIGHT_PATH = "/__chirp/debug/highlight"
@@ -44,20 +55,16 @@ DEVTOOLS_BOOT_SNIPPET = (
 HTMX_DEBUG_BOOT_PATH = DEVTOOLS_BOOT_PATH
 HTMX_DEBUG_BOOT_SNIPPET = DEVTOOLS_BOOT_SNIPPET
 
-_HAS_ROSETTES = False
-try:
-    from rosettes import highlight as _rosettes_highlight
-    from rosettes import supports_language as _rosettes_supports
-
-    _HAS_ROSETTES = True
-except ImportError:
-    pass
-
 
 def highlight_code(code: str, language: str) -> str:
     """Highlight code via Rosettes if available, else return HTML-escaped ``<pre>``."""
-    if _HAS_ROSETTES and _rosettes_supports(language):
-        return _rosettes_highlight(code, language)
+    try:
+        from rosettes import highlight, supports_language
+    except ImportError:  # silent: The escaped preview supports installations without Rosettes.
+        pass
+    else:
+        if supports_language(language):
+            return highlight(code, language)
     escaped = html.escape(code)
     return f'<pre class="chirp-hl-fallback"><code>{escaped}</code></pre>'
 
@@ -76,34 +83,20 @@ def handle_highlight_request(query_params: Mapping[str, str]) -> str:
     return json.dumps({"html": highlighted})
 
 
-_JS_LOAD_ORDER = (
-    "state",
-    "helpers",
-    "highlight",
-    "collectors",
-    "ui",
-    "inspector",
-    "errors",
-)
+def _get_boot_script() -> str:
+    """Load the immutable script once, under Python's module import lock."""
+    from chirp.server.devtools._bundle import BOOT_SCRIPT
+
+    return BOOT_SCRIPT
 
 
-def _load_devtools_js() -> str:
-    """Concatenate JS modules into a single IIFE."""
-    js_dir = files("chirp.server.devtools") / "js"
-    parts = [
-        "(function() {",
-        "if (window.__chirpHtmxDebugBooted) return;",
-        "window.__chirpHtmxDebugBooted = true;",
-        "",
-    ]
-    for name in _JS_LOAD_ORDER:
-        content = (js_dir / f"{name}.js").read_text(encoding="utf-8")
-        parts.append(content)
-    parts.append("})();")
-    return "\n".join(parts)
+def __getattr__(name: str) -> str:
+    if name in {"DEVTOOLS_BOOT_JS", "HTMX_DEBUG_BOOT_JS"}:
+        return _get_boot_script()
+    raise AttributeError(
+        f"Module {__name__!r} has no attribute {name!r}. Use dir() to list its exports."
+    )
 
 
-DEVTOOLS_BOOT_JS = _load_devtools_js()
-
-# Backwards-compatible alias
-HTMX_DEBUG_BOOT_JS = DEVTOOLS_BOOT_JS
+def __dir__() -> list[str]:
+    return sorted(set(globals()).union(__all__))

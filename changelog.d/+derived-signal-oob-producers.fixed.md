@@ -1,0 +1,1 @@
+Fixed a false `oob_fragment_orphan` warning when a derived signal's render callback produces an out-of-band fragment. `chirp check` now recognizes blocks from both primary and derived signal renderers, including direct calls to same-module helpers.

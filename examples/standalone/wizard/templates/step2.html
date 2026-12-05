@@ -1,14 +1,11 @@
 {% extends "base.html" %}
 
-{% block title %}Checkout — Shipping Address{% endblock %}
-
 {% block content %}
 <h1>Shipping Address</h1>
 
-{% block step_form %}
 {% from "_fields.html" import field with context %}
 
-<form method="post" action="/step/2" hx-validate="true">
+<form method="post" action="/step/2" novalidate>
 
   {{ field("address", "Street address", placeholder="123 Main St, Apt 4") }}
   {{ field("city", "City", placeholder="San Francisco") }}
@@ -26,5 +23,4 @@
     <button type="submit" class="btn btn-primary">Review order &rarr;</button>
   </div>
 </form>
-{% endblock %}
 {% endblock %}

@@ -13,8 +13,18 @@ from collections import Counter
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-HTMX_VERSION = "4.0.0-beta5"
-COMMAND = ("npx", "--yes", f"htmx.org@{HTMX_VERSION}", "upgrade-check", "--")
+HTMX_VERSION = "4.0.2"
+SUPPORTED_VERSIONS = (HTMX_VERSION, "4.0.0-beta5")
+EXCLUDED_PATHS = frozenset(
+    {
+        "build",
+        "dist",
+        "site/public",
+        "site/.bengal",
+        "examples/standalone/devtools_htmx4/browser_assets",
+        "tests/cli/browser_assets",
+    }
+)
 SUPPORTED_EXTENSIONS = frozenset(
     {".html", ".php", ".js", ".ts", ".jinja", ".jinja2", ".j2", ".erb", ".hbs"}
 )
@@ -76,8 +86,13 @@ def collect_repository_files(root: Path) -> list[str]:
     """Collect supported repository files without local environments or caches."""
     paths: list[str] = []
     for directory, names, filenames in os.walk(root):
-        names[:] = sorted(name for name in names if name not in EXCLUDED_DIRECTORIES)
         base = Path(directory)
+        names[:] = sorted(
+            name
+            for name in names
+            if name not in EXCLUDED_DIRECTORIES
+            and (base / name).relative_to(root).as_posix() not in EXCLUDED_PATHS
+        )
         for filename in sorted(filenames):
             path = base / filename
             if path.suffix.lower() in SUPPORTED_EXTENSIONS:
@@ -85,11 +100,16 @@ def collect_repository_files(root: Path) -> list[str]:
     return paths
 
 
+def checker_command(version: str) -> list[str]:
+    return ["npx", "--yes", "--package", f"htmx.org@{version}", "--", "upgrade-check", "--"]
+
+
 def build_report(
     findings: list[UpgradeFinding],
     stderr: str,
     *,
     root: Path,
+    version: str = HTMX_VERSION,
 ) -> dict[str, object]:
     """Build deterministic JSON evidence from checker output."""
     summary = _SUMMARY.search(stderr)
@@ -101,11 +121,12 @@ def build_report(
     )
     return {
         "schema": 1,
-        "htmx_version": HTMX_VERSION,
-        "command": [*COMMAND, "<repository-owned supported files>"],
+        "htmx_version": version,
+        "command": [*checker_command(version), "<repository-owned supported files>"],
         "scan_policy": {
             "extensions": sorted(SUPPORTED_EXTENSIONS),
             "excluded_directories": sorted(EXCLUDED_DIRECTORIES),
+            "excluded_paths": sorted(EXCLUDED_PATHS),
         },
         "root": str(root),
         "scanned_files": scanned_files,
@@ -117,13 +138,13 @@ def build_report(
     }
 
 
-def run_checker(root: Path) -> dict[str, object]:
+def run_checker(root: Path, version: str = HTMX_VERSION) -> dict[str, object]:
     """Run the optional upstream command; never import it into Chirp core."""
     files = collect_repository_files(root)
     if not files:
         msg = f"No supported htmx migration files found under {root}"
         raise RuntimeError(msg)
-    command = [*COMMAND, *files]
+    command = [*checker_command(version), *files]
     try:
         completed = subprocess.run(
             command,
@@ -147,7 +168,7 @@ def run_checker(root: Path) -> dict[str, object]:
         msg = f"Pinned htmx upgrade checker returned no scan summary: {detail}"
         raise RuntimeError(msg)
     findings = parse_findings(completed.stdout)
-    return build_report(findings, completed.stderr, root=root)
+    return build_report(findings, completed.stderr, root=root, version=version)
 
 
 def _comparable(report: dict[str, object]) -> dict[str, object]:
@@ -170,10 +191,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("root", nargs="?", type=Path, default=Path("."))
     parser.add_argument("--output", type=Path, help="write the normalized JSON report")
     parser.add_argument("--check", type=Path, help="fail when a retained JSON report has drifted")
+    parser.add_argument("--version", choices=SUPPORTED_VERSIONS, default=HTMX_VERSION)
     args = parser.parse_args(argv)
 
     try:
-        report = run_checker(args.root)
+        report = run_checker(args.root, args.version)
     except RuntimeError as exc:
         print(str(exc), file=sys.stderr)
         return 2

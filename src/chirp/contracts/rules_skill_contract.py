@@ -12,9 +12,8 @@ Flags at ``app.check()``:
   → always **ERROR**
 
 Registered from :func:`chirp.skill.mount.use_skill` via
-``app.register_contract_check`` (chirp_ui pattern). Middleware / env are read
-from the live app because :class:`~chirp.app.state.ContractCheckSnapshot`
-does not expose them to plugin checks.
+``app.register_contract_check`` (chirp_ui pattern). The auth rule uses the
+middleware registrations captured for the current check.
 """
 
 from __future__ import annotations
@@ -23,26 +22,15 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
+from chirp._internal.skill_contract import SkillContractRecord
 from chirp.contracts.types import CheckResult, ContractIssue, Severity
 
 if TYPE_CHECKING:
     from chirp.app.state import ContractCheckSnapshot
+    from chirp.skill import Skill
 
 _AUTH_MIDDLEWARE = "AuthMiddleware"
 _SKILLS_EXTRA_KEY = "skills"
-
-
-@dataclass(frozen=True, slots=True)
-class SkillContractRecord:
-    """Serializable skill descriptor stored in ``extras['skills']``."""
-
-    name: str
-    version: str
-    has_signing_key: bool
-    tools: tuple[tuple[str, tuple[str, ...]], ...]
-    public_key: str = ""
-    content_digest: str = ""
-    manifest_complete: bool | None = None
 
 
 def _env_severity(env: str) -> Severity | None:
@@ -189,50 +177,9 @@ def _records_from_extras(extras: dict[str, Any]) -> tuple[SkillContractRecord, .
     return tuple(records)
 
 
-def _enrich_from_live_skills(
-    records: tuple[SkillContractRecord, ...],
-    domains: Sequence[Any],
-) -> tuple[SkillContractRecord, ...]:
-    """Overlay freeze-time manifest fields from live ``Skill`` domains when present."""
-    by_name: dict[str, Any] = {}
-    for domain in domains:
-        name = getattr(domain, "name", None)
-        if isinstance(name, str) and hasattr(domain, "assemble_manifest"):
-            by_name[name] = domain
-    if not by_name:
-        return records
-
-    enriched: list[SkillContractRecord] = []
-    for record in records:
-        skill = by_name.get(record.name)
-        if skill is None:
-            enriched.append(record)
-            continue
-        try:
-            manifest = skill.manifest
-        except RuntimeError:
-            enriched.append(record)
-            continue
-        complete = bool(
-            manifest.tools and manifest.public_key and manifest.content_digest.startswith("sha256:")
-        )
-        enriched.append(
-            SkillContractRecord(
-                name=record.name,
-                version=record.version,
-                has_signing_key=record.has_signing_key,
-                tools=record.tools,
-                public_key=manifest.public_key,
-                content_digest=manifest.content_digest,
-                manifest_complete=complete,
-            )
-        )
-    return tuple(enriched)
-
-
 @dataclass(slots=True)
 class SkillContractCheck:
-    """Plugin check registered by ``use_skill`` — holds the app for env/middleware."""
+    """Plugin check registered by ``use_skill`` with access to the application environment."""
 
     _app: Any
 
@@ -240,44 +187,32 @@ class SkillContractCheck:
         records = _records_from_extras(snapshot.extras)
         if not records:
             return
-        domains = getattr(getattr(self._app, "_mutable_state", None), "pending_domains", ())
-        records = _enrich_from_live_skills(records, domains)
-        middleware = getattr(getattr(self._app, "_mutable_state", None), "middleware", [])
+        entries = {entry.name: entry for entry in snapshot._skill_manifests}
+        enriched = []
+        for record in records:
+            entry = entries.get(record.name)
+            if entry is not None and entry.validation_issue is not None:
+                result.issues.append(entry.validation_issue)
+                return
+            if entry is not None:
+                record = record.with_manifest(entry.manifest)
+            enriched.append(record)
+
+        middleware_names = _middleware_class_names(snapshot._user_middleware)
         env = getattr(getattr(self._app, "config", None), "env", "development")
         result.issues.extend(
             check_skill_contract(
-                records,
+                enriched,
                 scope_registry=snapshot.scope_registry,
                 env=env,
-                has_auth_middleware=_AUTH_MIDDLEWARE in _middleware_class_names(middleware),
+                has_auth_middleware=_AUTH_MIDDLEWARE in middleware_names,
             )
         )
 
 
-def skill_record_from_skill(skill: Any) -> SkillContractRecord:
-    """Build a :class:`SkillContractRecord` from a live :class:`~chirp.skill.Skill`."""
-    pending = getattr(skill, "_pending", ())
-    tools = tuple((t.name, tuple(t.scopes)) for t in pending)
-    private_key = getattr(skill, "_private_key", None)
-    public_key = ""
-    content_digest = ""
-    manifest_complete: bool | None = None
-    manifest = getattr(skill, "_manifest", None)
-    if manifest is not None:
-        public_key = getattr(manifest, "public_key", "") or ""
-        content_digest = getattr(manifest, "content_digest", "") or ""
-        manifest_complete = bool(
-            getattr(manifest, "tools", ()) and public_key and content_digest.startswith("sha256:")
-        )
-    return SkillContractRecord(
-        name=skill.name,
-        version=skill.version,
-        has_signing_key=private_key is not None,
-        tools=tools,
-        public_key=public_key,
-        content_digest=content_digest,
-        manifest_complete=manifest_complete,
-    )
+def skill_record_from_skill(skill: Skill) -> SkillContractRecord:
+    """Return the skill's read-only description."""
+    return skill.description
 
 
 __all__ = [

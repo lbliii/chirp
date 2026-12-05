@@ -6,6 +6,7 @@ Mocks Ollama HTTP at the transport layer — no real Ollama needed to run tests.
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Callable
 from typing import Any
 
@@ -14,6 +15,7 @@ import pytest
 pytest.importorskip("httpx")
 
 from chirp.testing import TestClient
+from chirp.testing.sse import parse_sse_frames
 
 
 def _mcp(method: str, *, params: dict | None = None, rpc_id: int = 1) -> dict:
@@ -31,7 +33,7 @@ def _install_mock_transport(
     real_init = httpx.AsyncClient.__init__
 
     def _patched_init(self: Any, *args: Any, **kwargs: Any) -> None:
-        kwargs["transport"] = transport
+        kwargs.setdefault("transport", transport)
         real_init(self, *args, **kwargs)
 
     monkeypatch.setattr(httpx.AsyncClient, "__init__", _patched_init)
@@ -112,10 +114,13 @@ class TestRoutes:
             assert "Ollama Chat" in response.text
             assert "Say something" in response.text
 
-    async def test_index_shows_model_badge(self, example_app) -> None:
+    async def test_index_shows_model_badge(self, example_app, monkeypatch) -> None:
+        import httpx
+
+        _install_mock_transport(monkeypatch, lambda _: httpx.Response(200, json={"models": []}))
         async with TestClient(example_app) as client:
             response = await client.get("/")
-            assert "llama3.2" in response.text
+            assert '<span class="model-badge">llama3.2:3b</span>' in response.text
 
     async def test_index_has_stream_toggle(self, example_app) -> None:
         async with TestClient(example_app) as client:
@@ -123,10 +128,25 @@ class TestRoutes:
             assert 'name="stream"' in response.text
             assert "checked" in response.text
             assert 'hx-post="/chat"' in response.text
+            assert 'hx-sse:connect="/feed"' in response.text
+            assert 'hx-sse:close="done"' in response.text
+            assert re.findall(r'/htmx\.org@4\.0\.2/([^" ]+)', response.text) == [
+                "dist/htmx.min.js",
+                "dist/ext/htmx-2-compat.min.js",
+                "dist/ext/hx-sse.min.js",
+            ]
+            assert "htmx.org@2." not in response.text
+            assert "htmx-ext-sse" not in response.text
 
-    async def test_index_model_selector_avoids_js_hx_vals(self, example_app) -> None:
+    async def test_index_model_selector_avoids_js_hx_vals(self, example_app, monkeypatch) -> None:
+        import httpx
+
+        models = {"models": [{"name": "example-model"}]}
+        _install_mock_transport(monkeypatch, lambda _: httpx.Response(200, json=models))
         async with TestClient(example_app) as client:
             response = await client.get("/")
+            assert 'id="model-selector"' in response.text
+            assert '<option value="example-model"' in response.text
             assert "hx-vals=" not in response.text
 
     async def test_clear_resets_conversation(self, example_app) -> None:
@@ -435,65 +455,58 @@ class TestChatNonStreaming:
 # -------------------------------------------------------------------------
 
 
+async def _submit_stream(app: Any, message: str):
+    import httpx
+
+    async with (
+        TestClient(app),
+        httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client,
+    ):
+        return await client.post(
+            "/chat",
+            data={"message": message, "stream": "1"},
+            headers={
+                "HX-Request": "true",
+                "HX-Request-Type": "partial",
+                "HX-Target": "div#messages",
+                "Accept": "text/html, text/event-stream",
+            },
+        )
+
+
 class TestChatStreaming:
-    """Test the streaming chat path (stream toggle ON)."""
+    """Test the single-request chat stream through the htmx 4 wire contract."""
 
-    async def test_stream_toggle_returns_sse_scaffolding(self, example_app) -> None:
-        """POST with stream=1 returns the user bubble + SSE-connected div."""
-        async with TestClient(example_app) as client:
-            response = await client.fragment(
-                "/chat",
-                method="POST",
-                body=b"message=Hello&stream=1",
-                headers={"content-type": "application/x-www-form-urlencoded"},
-            )
-            assert response.status == 200
-            assert "msg-user" in response.text
-            assert "Hello" in response.text
-            assert "sse-connect" in response.text
-            assert "/chat/stream" in response.text
-            assert 'sse-close="done"' in response.text
-
-    async def test_stream_no_toggle_returns_pending(self, example_app) -> None:
-        """POST without stream field returns pending spinner, not SSE."""
-        async with TestClient(example_app) as client:
-            response = await client.fragment(
-                "/chat",
-                method="POST",
-                body=b"message=Hello",
-                headers={"content-type": "application/x-www-form-urlencoded"},
-            )
-            assert response.status == 200
-            assert "msg-user" in response.text
-            assert "/chat/complete" in response.text
-            assert "sse-connect" not in response.text
-
-    async def test_chat_stream_endpoint_simple(
+    async def test_chat_post_streams_user_then_tokens(
         self, example_app, example_module, monkeypatch
-    ) -> None:
-        """GET /chat/stream streams tokens from the agent loop."""
+    ):
         _install_llm_mock(
             monkeypatch,
             completes=[_openai_complete(content="")],
-            stream_tokens=["Hello ", "world!"],
+            stream_tokens=["Hello ", "<world>!"],
         )
-        await _seed_user(example_module, "Hello")
+        response = await _submit_stream(example_app, "  Hi <Ollama>  ")
+        assert response.status_code == 200
+        assert response.headers["content-type"] == "text/event-stream"
+        events, _ = parse_sse_frames(response.text)
+        user, first_token, second_token, done = events
+        assert [event.event for event in events] == [None, None, None, "done"]
+        assert '<div class="msg msg-user">Hi &lt;Ollama&gt;</div>' in user.data
+        reply = re.search(r'<span id="(reply-[a-f0-9]+)"></span>', user.data)
+        assert reply is not None
+        reply_id = reply[1]
+        for token, html in [(first_token, "Hello "), (second_token, "&lt;world&gt;!")]:
+            assert token.data == (
+                f'<hx-partial hx-target="#{reply_id}" hx-swap="beforeend">'
+                f"<span>{html}</span></hx-partial>"
+            )
+        assert done.data == f"{reply_id}-cursor"
+        assert await example_module._visible_history() == [
+            {"role": "user", "content": "Hi <Ollama>"},
+            {"role": "assistant", "content": "Hello <world>!"},
+        ]
 
-        async with TestClient(example_app) as client:
-            result = await client.sse("/chat/stream", max_events=5)
-
-        assert result.status == 200
-        fragments = [e for e in result.events if (e.event or "message") == "message"]
-        text = "".join(e.data for e in fragments)
-        assert "Hello" in text
-        assert "world!" in text
-        done_events = [e for e in result.events if e.event == "done"]
-        assert len(done_events) == 1
-
-    async def test_chat_stream_endpoint_with_tools(
-        self, example_app, example_module, monkeypatch
-    ) -> None:
-        """GET /chat/stream handles tool rounds then streams the answer."""
+    async def test_chat_post_streams_tools_and_answer(self, example_app, monkeypatch) -> None:
         state = _install_llm_mock(
             monkeypatch,
             completes=[
@@ -502,32 +515,31 @@ class TestChatStreaming:
             ],
             stream_tokens=["It is ", "noon ", "UTC."],
         )
-        await _seed_user(example_module, "What time is it?")
-
-        async with TestClient(example_app) as client:
-            result = await client.sse("/chat/stream", max_events=10)
-
-        assert result.status == 200
+        response = await _submit_stream(example_app, "What time is it?")
+        assert response.status_code == 200
         assert state["n"] == 2
-        fragments = [e for e in result.events if (e.event or "message") == "message"]
-        text = "".join(e.data for e in fragments)
-        assert "noon" in text
-        assert "UTC" in text
+        events, _ = parse_sse_frames(response.text)
+        user, tools, *tokens, done = events
+        assert "What time is it?" in user.data
+        assert 'hx-swap="outerHTML"' in tools.data
+        assert "used: get_current_time" in tools.data
+        assert "noon " in tokens[1].data
+        assert "UTC." in tokens[2].data
+        assert done.event == "done"
 
-    async def test_chat_stream_endpoint_closes_with_done(
-        self, example_app, example_module, monkeypatch
-    ) -> None:
-        """Stream always closes with a 'done' SSE event for sse-close."""
-        _install_llm_mock(
-            monkeypatch,
-            completes=[_openai_complete(content="")],
-            stream_tokens=["Why did the chicken ", "cross the road?"],
-        )
-        await _seed_user(example_module, "Tell me a joke")
+    async def test_chat_post_streams_error_and_done(self, example_app, monkeypatch) -> None:
+        import httpx
 
-        async with TestClient(example_app) as client:
-            result = await client.sse("/chat/stream", max_events=5)
+        _install_mock_transport(monkeypatch, lambda _: httpx.Response(503, json={}))
+        response = await _submit_stream(example_app, "Tell me a joke")
+        events, _ = parse_sse_frames(response.text)
+        user, error, done = events
+        assert "Tell me a joke" in user.data
+        assert "Ollama returned an error: 503" in error.data
+        assert done.event == "done"
 
-        assert result.status == 200
-        done_events = [e for e in result.events if e.event == "done"]
-        assert len(done_events) == 1
+    async def test_chat_post_with_blank_message_never_starts_stream(self, example_app) -> None:
+        response = await _submit_stream(example_app, "  ")
+        assert response.status_code == 200
+        assert response.headers["content-type"].startswith("text/html")
+        assert response.text == ""

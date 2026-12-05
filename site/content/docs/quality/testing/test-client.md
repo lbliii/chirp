@@ -32,7 +32,11 @@ async def test_homepage():
         assert "Hello" in response.text
 ```
 
-The `TestClient` is an async context manager. It handles app startup/shutdown lifecycle automatically.
+Entering the client runs application startup, including the configured migration policy, then starts one worker. Exiting shuts down the worker before application shutdown. Startup hooks and requests share the caller’s task context. A nested client with its own database restores the outer client’s database binding on exit.
+
+Application startup also applies `AppConfig.audit_sink` to the process-wide security audit sink. If your test installs its own sink, configure each participating app with `AppConfig(audit_sink="custom")` so startup preserves it.
+
+A cold chirp-ui contract probe applies its audit configuration only while checking the page. An application already serving requests in the same process continues to use its configured sink.
 
 ## HTTP Methods
 

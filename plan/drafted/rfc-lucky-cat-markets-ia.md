@@ -1,8 +1,8 @@
 # RFC: Lucky Cat — Markets section IA build-out
 
-**Status**: Drafted (not started)
+**Status**: Historical example design. The [markets page](../../examples/chirpui/lucky_cat/pages/markets/page.py), [research tests](../../examples/chirpui/lucky_cat/test_research.py), and [trending tests](../../examples/chirpui/lucky_cat/test_trending.py) cover the implemented navigation. The [original epic](https://github.com/lbliii/chirp/issues/220) is closed.
 **Created**: 2026-06-15
-**Owner decision needed**: see "Open decisions" — all have recommendations
+**Decisions at drafting**: see “Open decisions” for the options considered.
 **Epic**: #220 (Lucky Cat)
 **Source**: live-demo review — the per-market inner rail is dead anchors that don't
 scale to 500 coins; the free-threading panel shows GIL enabled; rail hover labels

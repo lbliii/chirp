@@ -143,11 +143,17 @@ Two declarations fail the freeze if you get them wrong:
 :::
 
 :::{note}
-Live blocks are matched against the rendered HTML by **string equality**. If a
-block renders to an empty string, freeze records an error and skips rewriting
-that block. The leaf template's rendered context is reused to render the block
-in isolation during freeze, so side-effectful context (e.g. a generator that
-can only be iterated once) is not supported.
+Freeze replaces the declared block by name, even when a static sibling renders
+identical HTML. Each declared block must render nonempty content exactly once
+on that page. Search and cross-reference indexes use the original GET response.
+
+The exporter verifies block positions by rendering the template again with its
+original context. Each enclosing layout must include its content slot exactly once.
+Use repeatable values in those templates. If a block is
+skipped, repeated, nested inside another declared live block, or changed by
+middleware in a way that makes its position uncertain (for example, a wrapper
+that duplicates the page), freeze records a
+`LIVE_BLOCK` error for the URL and writes the page with all its original blocks.
 :::
 
 :::{note} See also

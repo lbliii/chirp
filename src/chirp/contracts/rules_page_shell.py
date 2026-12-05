@@ -1,12 +1,14 @@
 """Page shell contract validation."""
 
-from chirp.app.hypermedia_program import HypermediaProgram
+from chirp.app.hypermedia_program import HypermediaProgram, TargetBlockIndex
 
 from .types import ContractIssue, Severity
 
 
 def check_page_shell_contracts(
     program: HypermediaProgram | None,
+    *,
+    index: TargetBlockIndex | None = None,
 ) -> list[ContractIssue]:
     """Validate required fragment blocks across page templates.
 
@@ -21,6 +23,9 @@ def check_page_shell_contracts(
     if not page_templates or not required_targets:
         return issues
 
+    query = (
+        index.target_block_transitions if index is not None else program.target_block_transitions
+    )
     for template in page_templates:
         if template.load_error is not None:
             issues.append(
@@ -37,7 +42,7 @@ def check_page_shell_contracts(
             )
             continue
 
-        transitions = program.target_block_transitions(template_name=template.name)
+        transitions = query(template_name=template.name)
         resolved_by_target = {edge.source_id: edge.resolved for edge in transitions}
         missing_blocks = sorted(
             {

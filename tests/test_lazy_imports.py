@@ -170,6 +170,130 @@ def _modules_after(import_stmt: str) -> set[str]:
     return set(out.stdout.split())
 
 
+@pytest.mark.parametrize(
+    ("statement", "unrelated_package"),
+    [
+        ("from chirp.data import Database", "chirp.contracts"),
+        ("from chirp.contracts import check_hypermedia_surface", "chirp.data"),
+    ],
+)
+def test_data_and_contracts_import_independently(statement: str, unrelated_package: str) -> None:
+    assert unrelated_package not in _modules_after(statement)
+
+
+def test_contract_types_do_not_load_checks_or_rendering() -> None:
+    modules = _modules_after("from chirp import Severity")
+    assert modules.isdisjoint(
+        {
+            "chirp.app",
+            "chirp.contracts.checker",
+            "chirp.contracts.surface_diff",
+            "chirp.server",
+            "chirp.webmcp",
+            "kida",
+        }
+    )
+    assert not any(name.startswith("chirp.contracts.rules_") for name in modules)
+
+
+def test_finding_git_root_does_not_load_the_contract_checker() -> None:
+    modules = _modules_after(
+        "from chirp.contracts import find_git_root; assert find_git_root().is_dir()"
+    )
+    assert "chirp.contracts.checker" not in modules
+
+
+def test_contract_exports_are_discoverable_and_keep_their_identity() -> None:
+    code = """
+from importlib import import_module
+import sys
+import chirp.contracts as contracts
+
+assert set(contracts.__all__) <= set(dir(contracts))
+assert "chirp.contracts.checker" not in sys.modules
+from chirp.contracts import *
+for name in contracts.__all__:
+    obj = globals()[name]
+    assert obj is getattr(contracts, name), name
+    assert obj.__module__ != "chirp.contracts", name
+    assert obj is getattr(import_module(obj.__module__), name), name
+"""
+    subprocess.run([sys.executable, "-c", code], check=True)
+
+
+def test_html_inject_does_not_import_the_asgi_response_sender() -> None:
+    assert "chirp.server.sender" not in _modules_after("from chirp.middleware import HTMLInject")
+
+
+@pytest.mark.parametrize("available", [False, True])
+def test_devtools_loads_optional_highlighter_only_on_use(available: bool) -> None:
+    code = """
+import sys
+from types import ModuleType
+from chirp import App
+from chirp.server.htmx_debug import highlight_code
+assert "rosettes" not in sys.modules
+if sys.argv[1] == "True":
+    module = ModuleType("rosettes")
+    module.supports_language = lambda language: language == "python"
+    module.highlight = lambda code, language: f"<code>{language} {code}</code>"
+    sys.modules["rosettes"] = module
+    assert highlight_code("x", "python") == "<code>python x</code>"
+else:
+    sys.modules["rosettes"] = None
+assert highlight_code("<tag>&", "unknown") == (
+    '<pre class="chirp-hl-fallback"><code>&lt;tag&gt;&amp;</code></pre>'
+)
+"""
+    subprocess.run([sys.executable, "-c", code, str(available)], check=True)
+
+
+def test_app_import_defers_devtools_assets_until_the_debug_script_is_served() -> None:
+    # Observe a fresh interpreter: importing this suite resolves the public registry.
+    code = """
+import asyncio
+from pathlib import Path
+import sys
+from threading import get_ident
+
+asset_reads = []
+
+def observe(event, args):
+    if event == "open" and isinstance(args[0], str):
+        path = Path(args[0])
+        if path.suffix == ".js" and path.parent.parts[-2:] == ("devtools", "js"):
+            asset_reads.append((path.name, get_ident()))
+
+sys.addaudithook(observe)
+from chirp import App, AppConfig
+assert not asset_reads, f"App imported DevTools assets: {asset_reads}"
+
+from chirp.testing import TestClient
+
+async def main():
+    app = App(AppConfig(debug=True))
+    async with TestClient(app) as client:
+        assert not asset_reads, f"DevTools assets opened before the first request: {asset_reads}"
+        first = await client.get("/__chirp/debug/htmx.js")
+        reads = asset_reads.copy()
+        second = await client.get("/__chirp/debug/htmx.js")
+    assert first.status == second.status == 200
+    assert first.content_type.startswith("application/javascript")
+    assert "__chirpHtmxDebugBooted" in first.text
+    assert first.text == second.text
+    assert {name for name, _ in reads} == {
+        "state.js", "helpers.js", "highlight.js", "collectors.js", "ui.js", "inspector.js", "errors.js"
+    }, reads
+    assert reads == asset_reads, asset_reads
+    assert all(thread != get_ident() for _, thread in reads), reads
+    from chirp.server.htmx_debug import HTMX_DEBUG_BOOT_JS
+    assert HTMX_DEBUG_BOOT_JS == first.text
+
+asyncio.run(main())
+"""
+    subprocess.run([sys.executable, "-c", code], check=True)
+
+
 @pytest.mark.issue(973)
 def test_import_chirp_does_not_import_skill() -> None:
     """``import chirp`` must not eagerly load the provisional skill submodule."""
@@ -186,6 +310,16 @@ def test_import_skill_does_not_import_cryptography() -> None:
     assert not any(name.startswith("cryptography.") for name in mods)
 
 
+def test_reading_skill_description_keeps_checker_and_crypto_lazy() -> None:
+    mods = _modules_after(
+        "from chirp.skill import Skill, SkillContractRecord\n"
+        "assert isinstance(Skill('demo', version='1', key_id='key').description, SkillContractRecord)"
+    )
+    assert "chirp.contracts.rules_skill_contract" not in mods
+    assert "chirp.contracts.checker" not in mods
+    assert "cryptography" not in mods
+
+
 @pytest.mark.issue(973)
 def test_skill_names_are_not_top_level_exports() -> None:
     """Envelope / use_skill stay submodule-only (milo provisional posture)."""
@@ -194,6 +328,7 @@ def test_skill_names_are_not_top_level_exports() -> None:
         "sign_envelope",
         "verify_envelope",
         "Skill",
+        "SkillContractRecord",
         "use_skill",
         "Manifest",
         "assemble_manifest",

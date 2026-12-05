@@ -28,7 +28,7 @@ from chirp.validation import max_length, min_length, required, validate
 
 TEMPLATES_DIR = Path(__file__).parent / "templates"
 
-config = AppConfig(template_dir=TEMPLATES_DIR, worker_mode="async")
+config = AppConfig(template_dir=TEMPLATES_DIR, worker_mode="async", htmx=True)
 app = App(config=config)
 
 # ---------------------------------------------------------------------------
@@ -140,6 +140,7 @@ async def add_note(request: Request):
         return ValidationError(
             "page.html",
             "create_form",
+            retarget="#create-form",
             errors=result.errors,
             form={"title": form.get("title", ""), "body": form.get("body", "")},
         )
@@ -149,7 +150,12 @@ async def add_note(request: Request):
     return MutationResult(
         "/",
         Fragment("page.html", "note_list", notes=notes, count=len(notes), errors={}, form={}),
-        Fragment("page.html", "note_count", target="note-count", count=len(notes)),
+        Fragment(
+            "page.html", "note_count_text", target="note-count", swap="innerHTML", count=len(notes)
+        ),
+        Fragment(
+            "page.html", "create_fields", target="create-form", swap="innerHTML", errors={}, form={}
+        ),
         trigger="noteAdded",
     )
 
@@ -167,6 +173,7 @@ async def edit_note(request: Request, note_id: int):
         return ValidationError(
             "page.html",
             "edit_form",
+            retarget=f"#edit-note-{note_id}",
             errors=result.errors,
             note=Note(
                 id=note_id,
@@ -195,7 +202,9 @@ def delete_note(note_id: int):
     return MutationResult(
         "/",
         Fragment("page.html", "note_list", notes=notes, count=len(notes), errors={}, form={}),
-        Fragment("page.html", "note_count", target="note-count", count=len(notes)),
+        Fragment(
+            "page.html", "note_count_text", target="note-count", swap="innerHTML", count=len(notes)
+        ),
         trigger="noteDeleted",
     )
 

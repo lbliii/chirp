@@ -78,6 +78,13 @@ The workflow summary separates the likely ownership boundary:
 - Compatibility-test failure: Chirp and Furatena owners compare the pinned suite with the last
   released Chirp wheel before assigning the regression.
 
+The pinned consumer serves a marked htmx 2 core and uses legacy SSE. Before upgrading
+to the fork’s managed 4.0.2 default, its app constructor needs
+`AppConfig(htmx=True, htmx_version="2.0.10")`. The raw advisory run measures
+the pinned consumer as shipped. The rollback job repeats the same tests
+against the same wheel with the explicit pin applied only to that constructor.
+[Managed htmx migration](htmx4-rollout.md)
+
 `FURATENA_CANARY_TOKEN` must be a fine-grained token with read-only Contents access to the private
 Furatena repository. Rotate it under the normal repository-secret policy. Review the pin and test
 slice before every Chirp minor release, whenever Furatena changes its lockfile or framework-facing

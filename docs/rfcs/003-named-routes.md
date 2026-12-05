@@ -1,6 +1,6 @@
 # RFC 003: Named Routes — Default Names for Page-Based Routes
 
-**Status:** Draft
+**Status:** Historical design. Page discovery supplies route names. See the [naming cases](../../tests/test_page_discovery_names.py).
 **Author:** (proposal)
 **Created:** 2026-04-23
 **Companions:** RFC 004 (`url_for`)

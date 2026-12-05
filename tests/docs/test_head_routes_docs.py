@@ -1,9 +1,11 @@
 """Documentation and dependency contract for first-class HEAD (#554)."""
 
 import tomllib
+from importlib.metadata import version
 from pathlib import Path
 
 import pytest
+from packaging.version import Version
 
 ROOT = Path(__file__).resolve().parents[2]
 ROUTES_DOC = ROOT / "site" / "content" / "docs" / "build-apps" / "pages-navigation" / "routes.md"
@@ -26,4 +28,5 @@ def test_routes_document_head_fallback_and_wire_semantics() -> None:
 def test_pounce_dependency_requires_head_fix_release() -> None:
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
     pounce = next(dep for dep in project["dependencies"] if dep.startswith("bengal-pounce"))
-    assert pounce == "bengal-pounce>=0.9.0"
+    assert pounce == "bengal-pounce>=0.9.3"
+    assert Version(version("bengal-pounce")) >= Version("0.9.3")

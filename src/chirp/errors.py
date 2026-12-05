@@ -11,11 +11,23 @@ class ChirpError(Exception):
     """Base for all chirp-specific errors."""
 
 
+class AIError(ChirpError):
+    """Base for errors from Chirp's AI providers."""
+
+
+class ProviderNotInstalledError(AIError):
+    """An optional provider or client transport dependency is missing."""
+
+
 class ConfigurationError(ChirpError):
     """Raised when app configuration is invalid.
 
     Typically caught during ``App._freeze()`` at startup.
     """
+
+
+class ConsumedAppError(RuntimeError):
+    """A mounted child app was asked to run independently of its parent."""
 
 
 class BlockNotFoundError(ChirpError, KeyError):

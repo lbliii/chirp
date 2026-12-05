@@ -80,5 +80,6 @@ The **live GitHub backlog is authoritative** for open work:
 - **New issues:** use a template under `.github/ISSUE_TEMPLATE/` (Saga, Epic,
   Task, RFC / research, Bug). See [`docs/backlog-automation.md`](docs/backlog-automation.md).
 
-Planning indexes (`plan/roadmap.md`, `.context/todos.md`) link issues only —
-they do not duplicate task specs.
+The [maintainer roadmap](plan/roadmap.md) explains priorities. The
+[plan inventory](plan/inventory.md) identifies earlier decisions and proof.
+Keep task specifications and dependencies on their GitHub issues.

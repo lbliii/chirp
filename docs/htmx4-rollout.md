@@ -1,0 +1,77 @@
+# Shipping htmx 4 in Chirp
+
+`AppConfig(htmx=True)` selects the exact htmx 4.0.2 bundle. Managed injection stays opt-in. Generated applications that use managed htmx inherit the same default.
+
+## Provision one browser runtime
+
+At freeze time the exact pin selects core, the htmx 2 compatibility extension, and the native SSE extension from one package release. On 4.0.2 the end-of-body core script executes during parsing. Both extensions run before DOMContentLoaded, when core first processes the page. The existing `4-preview` marker identifies the integration on both 4.0.2 and beta5. The version marker distinguishes the two. Keep the beta5 opt-in for applications that still use its SSE lifecycle names. Applications serving a marked, self-hosted 2.x core must explicitly select `htmx_version="2.0.10"` before upgrading.
+
+A self-hosted layout has one authority for the version, its marked core script. Check its policy and both companion scripts against that core. Select the version in AppConfig as well when using typed v4 SSE. In a managed application, a manual core marker suppresses all injected scripts, so a manual bundle must also agree with the configured version. For both paths, exercise a complete stable bundle and then change just one extension or the policy to beta5. A mismatch must surface in diagnostics.
+
+## Prove what the browser sees
+
+| Journey | Observable result | Control |
+| --- | --- | --- |
+| Load a managed page and click a fragment action | The browser loads exactly one matching bundle. The action replaces its target and the surrounding shell keeps its identity. | Unsupported v4 pins fail during freeze. An application selecting 2.0.10 gets its existing core. |
+| Receive a live update | A rendered block reaches its target. The app can observe the SSE connection opening and closing through Chirp's lifecycle bridge. | A beta5 application still uses beta5 lifecycle events. A named SSE message remains an event. |
+| Submit the Ollama example's streaming form | The POST streams the submitted message and assistant output into the transcript. No second GET starts that completion. | A second draft typed while tokens arrive retains its value, focus, and selection. Non-streaming mode still completes and a blank submission starts no model work. |
+| Edit two Contacts rows | Validation and save replace the first row. Undo restores its previous server value. The second input keeps its draft and selection. | A stale or previously used Undo leaves the newer value intact. |
+| Edit the shared Reactive Tasks board in two tabs | The author’s response updates its list once. The other tab receives the updated blocks over one SSE connection and keeps its draft and selection. | Closing a tab updates the remaining viewer count. |
+| Resume the deploy feed after event 2 | The browser sends `Last-Event-ID: 2` and appends events 3–5 once, in order. | The last event closes the stream without another retry. |
+| Reload the counter widget | The outgoing island releases its click handler. The replacement mounts once and increments once per click. | A second reload repeats the same lifecycle. |
+| Add, toggle, and delete a task | The list and count update in place while the surrounding page stays mounted. | With JavaScript disabled, adding a task submits a native form and follows its redirect. |
+| Filter and sort the book catalog, then go Back | The URL, text input, genre, sort order, and results agree after Back and Forward. | A copied URL opens the same search in a fresh tab. |
+| Submit invalid checkout details, correct them, and navigate through Shipping and Review | Validation keeps entered values visible, and the progress indicator follows the displayed step. | Revisiting an old Review entry shows Personal Info or Shipping at its own URL when the current session is incomplete. Native submissions also display validation errors. |
+| Move a card while an adjacent card has an unsaved edit | The source and destination counts update while the editor keeps its draft and selection. Adding a task updates the board total immediately. | Cancel restores only its card. The active filter also applies to incoming live updates. |
+| Send messages between two signed-in browsers | Each message appears once in order, and the empty-room prompt disappears on the first message. | If a sender types while the response is in flight, that new draft survives. The receiving user keeps their draft and selection. |
+| Add, toggle, and delete a persisted todo | Each mutation carries its CSRF token under the example’s content security policy. Whitespace-only text shows an inline error and preserves the existing list. | With JavaScript disabled, a successful Add follows a 303 redirect and survives a reload. |
+| Load the dashboard with its three data sources held independently | On Pounce, the shell paints with placeholders, then each independent card fills when its own data arrives. | A panel that needs multiple values waits for all of them. Templates with opaque dependencies and non-asyncio backends keep the batched behavior. |
+| Generate an SSE app with the default configuration | Its layout, SSE attributes, and emitted stream agree with the configured pin. | Set its managed pin to 2.0.10 and exercise its legacy SSE dialect. |
+
+Use HTTP assertions for negotiation and browser assertions for mutations, focus, and request count. Offline browser tests should load hash-verified bytes for the selected release. Mock the model service to make chat tests deterministic.
+
+## Pounce dependency
+
+Chirp requires `bengal-pounce>=0.9.3` from PyPI. Version 0.9.3 fixes the HTTP/1.1 stall when a browser reuses a stylesheet connection for a finite SSE stream. The generated SSE browser test checks the greeting and terminal event on one subscription with both htmx 4.0.2 and the 2.0.10 rollback. [Pounce 0.9.3](https://pypi.org/project/bengal-pounce/0.9.3/) · [Keep-alive fix](https://github.com/lbliii/pounce/pull/328)
+
+Generated hypermedia projects track upstream Chirp in `tool.uv.sources`. In a new project, lock the dependencies and confirm the installed server version.
+
+```sh
+uv lock
+uv sync --locked
+uv run --locked python -c "from importlib.metadata import version; print(version('bengal-pounce'))"
+```
+
+## Review the migration inventory
+
+The pinned 4.0.2 upgrade checker reports 160 matches across 38 of 232 scanned files. It consumes static HTML and JavaScript. Rendered-page tests also exercise Python-generated layouts, tool logs and conditional branches. Reproduce the inventory from the repository root:
+
+```sh
+python scripts/htmx4_upgrade_check.py . --check docs/audits/htmx4-default-inventory.json
+```
+
+| Matches | Scope and disposition |
+| ---: | --- |
+| 96 | Standalone examples with their own htmx core and ChirpUI examples using unmanaged layouts. These keep the legacy client, its extensions, and the matching server dialect. They are examples of template-owned provisioning. |
+| 1 | Contacts uses the native 4.0.2 `hx-disable` attribute to disable its Add button during submission. |
+| 7 | Kanban uses native 4.0.2 `hx-disable` to disable Add and move controls during requests. |
+| 2 | Kanban’s edit form and its Cancel button each declare their own target and swap. Saving and canceling both replace the selected card. |
+| 1 | Chat Room uses the native 4.0.2 `hx-disable` attribute to disable controls during a request. |
+| 4 | Todo uses native `hx-disable` on Add. Each of its three mutation controls sets its own `hx-headers` and request URL. Chromium verifies the CSRF token on all three requests. |
+| 5 | The explicit 2.0.10 managed rollback example uses the legacy SSE extension. Its browser test verifies the matching client, stream, and terminal event. |
+| 3 | The DevTools inheritance fixture intentionally demonstrates implicit inheritance. The Ollama composer has two inheritance matches on its nested form controls. The bundled compatibility extension supplies inheritance, and Chromium exercises submission during streaming. |
+| 22 | DevTools collectors and error diagnostics recognize both generations of lifecycle events and identify removed response headers. These occurrences enable inspection of legacy apps. |
+| 14 | Shared SSE and invocation-log templates, skill console, shell actions, and focus handoff support both dialects. The checker reads both branches together and flags the native v4 `hx-disable` selector too. Runtime tests exercise actual default and rollback output. |
+| 5 | Boundary fixtures intentionally describe legacy SSE markup. |
+
+The [per-file inventory](audits/htmx4-default-inventory.json) records each location and checker message. Shipped default-path fixes include the shell action’s request-time disabled state, focus handoff after a swap, and newest-first tool log streaming. Use the browser tests to detect regressions in behavior that the static checker cannot distinguish.
+
+## Compatibility window and release evidence
+
+Chirp supports the explicit 2.0.10 rollback through the first minor release series that ships the new default, including patch releases. Chirp's runtime and scaffold maintainers own the legacy markup, wire framing, and browser checks during that window. Retiring the pin requires a subsequent release decision, a migration notice, and a passing migration of every first-party consumer that still depends on the legacy dialect.
+
+A marked core suppresses the whole injected bundle. An existing app that sets `htmx=True` and serves its own htmx 2 core must specify `htmx_version="2.0.10"` before taking this upgrade, even if the URL of its core does not include a version. To migrate, remove the manual core and old SSE extension or supply the matched 4.0.2 bundle. Convert `sse-connect` and `sse-swap` together with their server event framing, run `app.check()`, and exercise a real swap. For rollback, restore the old pin and the corresponding templates together.
+
+The pinned downstream release canary exercises eleven cases against an installed Chirp wheel. Its unmodified constructor requests managed htmx and its layout supplies a legacy core. Four cases encounter startup contract errors with the new default. All eleven pass when the consumer explicitly selects 2.0.10. Keep the raw result visible until the consumer adopts the pin or migrates. [Canary workflow and ownership](release-policy.md#furatena-compatibility-canary)
+
+htmx published alpha and beta packages followed by 4.0.0, 4.0.1, and 4.0.2. Its package history and Git tags contain no 4.0.0 release candidate. Chirp uses browser evidence for its supported beta and the released 4.0.2 bundle. The original release-candidate soak criterion is inapplicable to this release sequence. [Published package history](https://registry.npmjs.org/htmx.org) · [Upstream release checklist](https://github.com/lbliii/chirp/issues/551)

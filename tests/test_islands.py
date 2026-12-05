@@ -153,7 +153,7 @@ class TestOptimisticApplyGuardrail:
             "htmx:afterSwap",
             "htmx:after:swap",
             "htmx:afterRequest",
-            "htmx:after:request",
+            "htmx:finally:request",
         ):
             assert token in src, f"runtime missing {token!r}"
         assert "onHtmxLifecycle" in src

@@ -101,6 +101,22 @@ THEME_CSS_STUB = """/* Optional app-owned ChirpUI token overrides.
    Loaded after /static/themes/app-theme-starter.css. See chirp-ui docs/APP-THEME.md. */
 """
 
+CHIRP_REPO_URL = "https://github.com/lbliii/chirp.git"
+
+MANAGED_HTMX_INSTALL = f"""\
+The first `uv lock` records the exact revision of upstream Chirp's `main`
+branch configured in `tool.uv.sources`.
+
+If using pip, which ignores `tool.uv.sources`, install the project with Chirp
+from upstream or with a wheel built from the same revision.
+
+```sh
+python -m pip install . 'bengal-chirp @ git+{CHIRP_REPO_URL}@main'
+python -m pip install . /path/to/bengal_chirp-0.10.0-py3-none-any.whl
+```
+
+"""
+
 PROJECT_README = """\
 # {name}
 
@@ -115,14 +131,26 @@ itself is offline and does not resolve or generate a dependency lock.
 The Chirp dependency is bounded to the current minor release; review framework
 release notes and regenerate the lock when changing that range.
 
-## Develop and verify
+{managed_htmx_install}## Develop and verify
+
+The session middleware needs a signing key for local servers and tests. If your
+development shell already supplies `CHIRP_SECRET_KEY`, keep that value. Otherwise,
+generate one in the project directory and reuse it for the session.
 
 ```sh
 uv sync --locked
-uv run chirp dev app:app
+if [ -z "${{CHIRP_SECRET_KEY:-}}" ]; then
+    export CHIRP_SECRET_KEY="$(uv run --locked python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+fi
+```
+
+Run the checks and build before starting the development server in the same shell.
+
+```sh
 uv run chirp check app:app
 uv run python -m pytest
 uv build
+uv run chirp dev app:app
 ```
 
 Run these commands from this project directory. Installed wheels resolve their
@@ -136,8 +164,9 @@ Set `CHIRP_ENV=production` and a strong random `CHIRP_SECRET_KEY`, configure
 pins browsers to HTTPS, so enable it deliberately. Then run `uv run chirp check app:app --deploy` before
 `uv run python app.py`. The default scaffold's admin/password account exists
 only in development: connect an application-owned user store before deployment.
-The AI profile also requires provider credentials; the skill profile needs a
-persistent `CHIRP_SKILL_PRIVATE_KEY` for stable signatures across restarts.
+The AI profile uses a streaming POST with htmx 4 and a full-page form response
+when JavaScript is unavailable or htmx 2.0.10 is selected. It also requires
+provider credentials. The skill profile needs a persistent `CHIRP_SKILL_PRIVATE_KEY` for stable signatures across restarts.
 
 Dependency and security follow-up: [#856](https://github.com/lbliii/chirp/issues/856),
 [#899](https://github.com/lbliii/chirp/issues/899), and

@@ -6,12 +6,14 @@ runtime dependency.
 
 ## Reproduce
 
-From the repository root:
+The report records the beta5 baseline. To run that checker at the revision
+that produced the inventory, use the following commands. On current source
+the counts can differ.
 
 ```console
-python scripts/htmx4_upgrade_check.py . \
+python scripts/htmx4_upgrade_check.py . --version 4.0.0-beta5 \
   --output docs/audits/htmx4-beta5-inventory.json
-python scripts/htmx4_upgrade_check.py . \
+python scripts/htmx4_upgrade_check.py . --version 4.0.0-beta5 \
   --check docs/audits/htmx4-beta5-inventory.json
 ```
 

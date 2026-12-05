@@ -39,13 +39,13 @@ import sys
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
-from types import ModuleType
 from typing import Any
 
 import pytest
 
 from chirp.testing.client import TestClient
 from chirp.testing.sse import assert_sse_wired
+from tests.helpers.example_modules import purge_example_modules
 from tests.helpers.shape_registry import isolated_shape_registry
 
 
@@ -190,21 +190,6 @@ def _load_manifest(app_path: Path) -> _Manifest:
 # ---------------------------------------------------------------------------
 
 
-def _purge_example_modules() -> None:
-    """Drop any cached module loaded from under ``examples/``.
-
-    Examples ship local helper modules imported as top-level names (``store``,
-    ``models``, ...). Python caches modules by name, so one example's ``store``
-    would otherwise shadow every other example's. Purge before and after each
-    load so each example resolves its own helpers against a clean slate.
-    """
-    examples_root = str(_EXAMPLES_ROOT)
-    for name, mod in list(sys.modules.items()):
-        mod_file = getattr(mod, "__file__", None)
-        if mod_file and mod_file.startswith(examples_root):
-            sys.modules.pop(name, None)
-
-
 @dataclass(slots=True)
 class _LoadedExample:
     app: Any
@@ -215,7 +200,7 @@ class _LoadedExample:
 
 def _load_isolated(app_path: Path) -> _LoadedExample:
     """Load an example's ``app`` with sys.modules/sys.path isolation."""
-    _purge_example_modules()
+    purge_example_modules()
     before_modules = set(sys.modules)
     before_path = sys.path[:]
     sys.path.insert(0, str(app_path.parent))
@@ -246,12 +231,8 @@ def _load_isolated(app_path: Path) -> _LoadedExample:
 def _unwind(module_name: str, before_modules: set[str], before_path: list[str]) -> None:
     """Restore sys.path and purge anything the example load introduced."""
     sys.path[:] = before_path
-    examples_root = str(_EXAMPLES_ROOT)
-    for name in set(sys.modules) - before_modules:
-        mod: ModuleType | None = sys.modules.get(name)
-        mod_file = getattr(mod, "__file__", None)
-        if name == module_name or (mod_file and mod_file.startswith(examples_root)):
-            sys.modules.pop(name, None)
+    sys.modules.pop(module_name, None)
+    purge_example_modules(set(sys.modules) - before_modules)
 
 
 # ---------------------------------------------------------------------------
@@ -482,7 +463,7 @@ async def test_example_boots_migrates_and_serves(
                     )
     finally:
         _unwind(loaded.module_name, loaded.before_modules, loaded.before_path)
-        _purge_example_modules()
+        purge_example_modules()
 
 
 def _encode_form(form: dict[str, str]) -> bytes:
@@ -494,6 +475,17 @@ def _encode_form(form: dict[str, str]) -> bytes:
 # ---------------------------------------------------------------------------
 # Meta-tests -- guard the harness itself so it can't pass vacuously
 # ---------------------------------------------------------------------------
+
+
+def test_example_cleanup_allows_nested_package_reimport() -> None:
+    # examples is a regular package; chirpui and forum_shell are namespace packages.
+    package = "examples.chirpui.forum_shell"
+    try:
+        importlib.import_module(package)
+        purge_example_modules()
+        importlib.import_module(f"{package}.forum_store")
+    finally:
+        purge_example_modules()
 
 
 def test_discovered_all_examples() -> None:

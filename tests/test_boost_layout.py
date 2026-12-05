@@ -4,9 +4,15 @@ Verifies the boost layout loads and renders with correct structure
 for htmx-boost, SSE, and view transitions.
 """
 
+import re
+from pathlib import Path
+
+import pytest
 from kida import Environment, PackageLoader
 
+from chirp import App, AppConfig, Template
 from chirp.templating.filters import BUILTIN_FILTERS
+from chirp.testing import TestClient
 
 
 def _make_env() -> Environment:
@@ -106,3 +112,50 @@ class TestShellLayout:
         assert 'id="forum-content"' in html
         assert 'hx-target="#forum-content"' in html
         assert "Inner content" in html
+
+
+@pytest.mark.parametrize("layout", ["boost", "shell"])
+@pytest.mark.parametrize("version", ["4.0.2", "4.0.0-beta5", "2.0.10"])
+async def test_framework_layout_loads_the_selected_runtime(
+    tmp_path: Path, layout: str, version: str
+) -> None:
+    (tmp_path / "index.html").write_text(
+        '{% extends "chirp/layouts/' + layout + '.html" %}'
+        "{% block content %}<p>Page content</p>{% end %}",
+        encoding="utf-8",
+    )
+    app = App(
+        AppConfig(template_dir=tmp_path, htmx=True, htmx_version=version, csp_nonce_enabled=True)
+    )
+
+    @app.route("/")
+    def index():
+        return Template("index.html")
+
+    async with TestClient(app) as client:
+        response = await client.get("/")
+
+    assert response.status == 200
+    assert "<p>Page content</p>" in response.text
+    assert response.text.count(f"htmx.org@{version}/dist/htmx.min.js") == 1
+    if version.startswith("4."):
+        config = response.text.index('<meta name="htmx-config"')
+        core = response.text.index("htmx.min.js")
+        compat = response.text.index("htmx-2-compat.min.js")
+        sse = response.text.index("hx-sse.min.js")
+        assert config < core < compat < sse
+        csp = response.header("content-security-policy") or ""
+        nonce = re.search(r"'nonce-([^']+)'", csp)
+        assert nonce is not None
+        managed_scripts = re.findall(
+            r'<script[^>]+data-chirp-htmx-tier="4-preview"[^>]*>', response.text
+        )
+        assert len(managed_scripts) == 3
+        assert all(f'nonce="{nonce.group(1)}"' in tag for tag in managed_scripts)
+        assert response.text.count("htmx-2-compat.min.js") == 1
+        assert response.text.count("hx-sse.min.js") == 1
+        assert "htmx.org@2." not in response.text
+        assert "htmx-ext-sse@" not in response.text
+    else:
+        assert "htmx-ext-sse@" in response.text
+        assert "htmx.org@4." not in response.text

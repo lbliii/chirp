@@ -601,13 +601,11 @@ class TestAuthRegistries:
             app.register_policy("bad", "not-callable")  # type: ignore[arg-type]
 
     def test_registries_thread_into_snapshot(self) -> None:
-        from chirp.contracts.checker import _build_snapshot
-
         app = App(AppConfig(secret_key="x" * 32))
         app.register_permission("admin")
         app.register_policy("owner", lambda user, request: True)
         app.freeze()
-        snap = _build_snapshot(app)
+        snap = app._contract_check_snapshot()
         assert "admin" in snap.permission_registry
         assert "owner" in snap.policy_registry
 
@@ -812,7 +810,7 @@ def _revoc_claims(token: str) -> dict[str, object]:
 
 
 def _revoc_app(store: TokenRevocationStore, with_claims: bool = True) -> App:
-    app = App()
+    app = App(AppConfig(audit_sink="custom"))
     app.add_middleware(
         AuthMiddleware(
             AuthConfig(

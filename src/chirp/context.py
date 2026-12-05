@@ -14,9 +14,15 @@ Thread safety:
 """
 
 from contextvars import ContextVar, Token
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from chirp.http.request import Request
+
+if TYPE_CHECKING:
+    from chirp.app.state import RuntimeAppState
+
+
+_app_runtime: ContextVar[RuntimeAppState | None] = ContextVar("chirp_app_runtime", default=None)
 
 # -- Request context --
 

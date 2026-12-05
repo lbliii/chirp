@@ -34,3 +34,23 @@ class TestIslandsSwap:
             html = response.text
             assert 'data-island="counter"' in html
             assert 'data-island-src="/static/counter.js"' in html
+
+    async def test_index_loads_managed_htmx4_and_islands_runtime(self, example_app) -> None:
+        async with TestClient(example_app) as client:
+            html = (await client.get("/")).text
+
+        assert html.count('data-chirp="htmx"') == 1
+        assert html.count('data-chirp="islands"') == 1
+        assert html.count("htmx.org@4.0.2/dist/htmx.min.js") == 1
+        assert "htmx.org@2." not in html
+
+    async def test_widget_accepts_htmx4_partial_request(self, example_app) -> None:
+        async with TestClient(example_app) as client:
+            response = await client.get(
+                "/widget", headers={"HX-Request": "true", "HX-Request-Type": "partial"}
+            )
+
+        assert response.status == 200
+        assert 'id="counter-value">0</span>' in response.text
+        assert 'hx-get="/widget"' in response.text
+        assert 'data-chirp="htmx"' not in response.text

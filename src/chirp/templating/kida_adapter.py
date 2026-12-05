@@ -40,10 +40,7 @@ class KidaAdapter:
 
     def template_metadata(self, template: str) -> object | None:
         """Return TemplateMetadata for block validation and composition planning."""
-        from kida.environment.exceptions import (
-            TemplateNotFoundError,
-            TemplateSyntaxError,
-        )
+        from kida.exceptions import TemplateNotFoundError, TemplateSyntaxError
 
         try:
             tmpl = self._env.get_template(template)

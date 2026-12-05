@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import gzip
 import json
+from dataclasses import replace
 from pathlib import Path
 
+import httpx
 import pytest
-from kida.environment.exceptions import TemplateNotFoundError
+from kida.exceptions import TemplateNotFoundError
 
 from chirp import (
     AnnouncementHandoff,
@@ -129,6 +132,55 @@ class TestNeutralShellActionsRender:
         assert "chirpui-" not in html
         assert "chirpui/" not in html
 
+    @pytest.mark.parametrize("htmx_tier", ["2-managed", "4-preview"])
+    def test_shell_forms_select_disabling_attribute_and_keep_explicit_overrides(
+        self, neutral_env, htmx_tier: str
+    ) -> None:
+        env, _ = neutral_env
+        env.add_global("__chirp_htmx_tier__", htmx_tier)
+        actions = _actions()
+        default_attr, other_attr = (
+            ("hx-disable", "hx-disabled-elt")
+            if htmx_tier == "4-preview"
+            else ("hx-disabled-elt", "hx-disable")
+        )
+        default_html = render_fragment(
+            env, Fragment(SHELL_ACTIONS_TEMPLATE, "content", shell_actions=actions)
+        )
+        assert f'{default_attr}="find ' in default_html
+        assert f'{other_attr}="' not in default_html
+        assert 'hx-sync="this:drop"' in default_html
+        assert 'hx-target="#toast"' in default_html
+        overrides = ShellActions(
+            primary=ShellActionZone(
+                items=(
+                    ShellAction(
+                        id="reload",
+                        label="Reload",
+                        kind="form",
+                        form_action="/reload",
+                        hx_post="/reload",
+                        hx_disinherit="hx-select hx-target hx-swap",
+                        attrs=f'{default_attr}="this" hx-sync="this:queue" hx-target="#custom" '
+                        'hx-swap="outerHTML" hx-select="#custom-fragment"',
+                    ),
+                ),
+            ),
+        )
+        html = render_fragment(
+            env, Fragment(SHELL_ACTIONS_TEMPLATE, "content", shell_actions=overrides)
+        )
+        assert html.count(f' {default_attr}="') == 1
+        assert f'{default_attr}="this"' in html
+        assert html.count(' hx-sync="') == 1
+        assert 'hx-sync="this:queue"' in html
+        assert html.count(' hx-target="') == 1
+        assert 'hx-target="#custom"' in html
+        assert html.count(' hx-swap="') == 1
+        assert 'hx-swap="outerHTML"' in html
+        assert html.count(' hx-select="') == 1
+        assert 'hx-select="#custom-fragment"' in html
+
     def test_boosted_navigation_appends_neutral_shell_actions_oob(self, neutral_env) -> None:
         env, tmp_path = neutral_env
         (tmp_path / "page.html").write_text(
@@ -235,6 +287,176 @@ class TestHypermediaHandoff:
         html = title_oob_html("<script>alert(1)</script>")
         assert "<script>" not in html
         assert "&lt;script&gt;" in html
+
+    @pytest.mark.parametrize("managed_version", [None, "2.0.10"])
+    async def test_managed_focus_handoff_preserves_dialect_and_public_headers(
+        self, managed_version: str | None
+    ) -> None:
+        config = AppConfig(htmx=True, debug=True, skip_contract_checks=True)
+        if managed_version is not None:
+            config = AppConfig(
+                htmx=True, htmx_version=managed_version, debug=True, skip_contract_checks=True
+            )
+        app = App(config)
+        focus = HypermediaHandoff(focus=FocusHandoff(target='[data-profile="new"]'))
+        prepared = apply_handoff(Response(b"<p>Profile</p>"), focus)
+
+        @app.route("/")
+        def focus_page():
+            return prepared
+
+        @app.route("/no-content")
+        def no_content():
+            return apply_handoff(Response(status=204), focus)
+
+        @app.route("/custom-timing")
+        def custom_timing():
+            response = Response("<p>Profile</p>").with_hx_trigger_after_settle("otherEvent")
+            return apply_handoff(response, focus)
+
+        async with TestClient(app) as client:
+            plain = await client.get("/")
+            fragment = await client.fragment("/", request_type="partial")
+            no_content_result = await client.fragment("/no-content", request_type="partial")
+            custom = await client.fragment("/custom-timing", request_type="partial")
+
+        assert plain.status == fragment.status == 200
+        assert plain.text.startswith("<p>Profile</p>")
+        assert "data-chirp-focus-target" not in plain.text
+        assert plain.header("HX-Trigger-After-Settle")
+        assert no_content_result.status == 204
+        assert no_content_result.text == ""
+        if managed_version is None:
+            assert fragment.header("HX-Trigger-After-Settle") is None
+            assert fragment.header("Vary") == "HX-Request, HX-Request-Type"
+            assert 'data-chirp-focus-target="[data-profile=&quot;new&quot;]"' in fragment.text
+            assert 'data-chirp-focus-fallback="#main"' in fragment.text
+            assert no_content_result.header("HX-Trigger-After-Settle") is None
+            assert custom.status == 500
+            assert "HX-Trigger-After-Settle is unsupported" in custom.text
+        else:
+            assert fragment.header("HX-Trigger-After-Settle") == plain.header(
+                "HX-Trigger-After-Settle"
+            )
+            assert fragment.text == "<p>Profile</p>"
+            assert no_content_result.header("HX-Trigger-After-Settle")
+            assert custom.status == 200
+            payload = json.loads(custom.header("HX-Trigger-After-Settle") or "")
+            assert "otherEvent" in payload
+            assert CHIRP_FOCUS_EVENT in payload
+
+    @pytest.mark.parametrize("cache_enabled", [False, True], ids=["uncached", "cached"])
+    async def test_focus_handoff_conditional_requests_use_selected_bytes(
+        self, cache_enabled: bool
+    ) -> None:
+        app = App(AppConfig(htmx=True, cache_middleware_enabled=cache_enabled))
+        page = b"<p>Profile</p>"
+        source_etag = '"profile-v1"'
+        last_modified = "Wed, 02 Dec 2026 12:00:00 GMT"
+        focus = HypermediaHandoff(focus=FocusHandoff(target="#profile"))
+        calls = 0
+
+        @app.route("/focus")
+        def representation():
+            nonlocal calls
+            calls += 1
+            response = Response(page).with_headers(
+                {
+                    "ETag": source_etag,
+                    "Last-Modified": last_modified,
+                    "Content-Length": str(len(page)),
+                    "Vary": "Origin",
+                }
+            )
+            return apply_handoff(response, focus)
+
+        hx = {"HX-Request": "true", "HX-Request-Type": "partial"}
+        async with (
+            TestClient(app),
+            httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=app), base_url="http://testserver"
+            ) as client,
+        ):
+            plain = await client.get("/focus")
+            selected = await client.get("/focus", headers={**hx, "If-None-Match": source_etag})
+            etag = selected.headers["etag"]
+            plain_304 = await client.get("/focus", headers={"If-None-Match": source_etag})
+            selected_304 = await client.get("/focus", headers={**hx, "If-None-Match": etag})
+            plain_with_selected_tag = await client.get("/focus", headers={"If-None-Match": etag})
+            selected_with_plain_date = await client.get(
+                "/focus", headers={**hx, "If-Modified-Since": last_modified}
+            )
+
+        assert plain.status_code == 200
+        assert plain.content == page
+        assert plain.headers.get_list("content-length") == [str(len(page))]
+        assert plain.headers["etag"] == source_etag
+        assert plain.headers["last-modified"] == last_modified
+        assert plain_304.status_code == 304
+        assert plain_with_selected_tag.status_code == 200
+        assert selected.status_code == 200
+        assert b'data-chirp-focus-target="#profile"' in selected.content
+        assert selected.headers.get_list("content-length") == [str(len(selected.content))]
+        assert selected.headers["vary"] == "HX-Request, HX-Request-Type, Origin"
+        assert "last-modified" not in selected.headers
+        assert etag != source_etag
+        assert etag.startswith('"')
+        assert selected_304.status_code == 304
+        assert selected_304.content == b""
+        assert selected_304.headers["etag"] == etag
+        assert selected_304.headers["vary"] == selected.headers["vary"]
+        assert selected_with_plain_date.status_code == 200
+        assert selected_with_plain_date.headers["etag"] == etag
+        assert calls == (2 if cache_enabled else 6)
+
+    async def test_focus_handoff_before_content_encoding_middleware(self) -> None:
+        app = App(AppConfig(htmx=True))
+        focus = HypermediaHandoff(focus=FocusHandoff(target="#profile"))
+        page = b"<p>Profile</p>"
+        preencoded = gzip.compress(page, mtime=0)
+        encoded_etag = '"encoded-original"'
+
+        async def encode(request, next_handler):
+            response = await next_handler(request)
+            if request.path == "/already-encoded":
+                return response
+            return (
+                replace(response, body=gzip.compress(response.body_bytes, mtime=0))
+                .with_header("Content-Encoding", "gzip")
+                .with_header("Content-Length", str(len(response.body_bytes)))
+                .with_header("ETag", encoded_etag)
+                .with_vary("Accept-Encoding")
+            )
+
+        app.add_middleware(encode)
+
+        @app.route("/encoded-in-middleware")
+        def encoded_in_middleware():
+            return apply_handoff(Response(page), focus)
+
+        @app.route("/already-encoded")
+        def already_encoded():
+            response = Response(preencoded).with_headers(
+                {"Content-Encoding": "gzip", "ETag": encoded_etag}
+            )
+            return apply_handoff(response, focus)
+
+        async with TestClient(app) as client:
+            plain = await client.get("/encoded-in-middleware")
+            encoded = await client.fragment("/encoded-in-middleware", request_type="partial")
+            handler_encoded = await client.fragment("/already-encoded", request_type="partial")
+
+        assert gzip.decompress(plain.body_bytes) == page
+        assert plain.header("ETag") == encoded_etag
+        assert encoded.status == 200
+        assert encoded.header("Content-Encoding") == "gzip"
+        assert b'data-chirp-focus-target="#profile"' in gzip.decompress(encoded.body_bytes)
+        assert encoded.header("Vary") == "Accept-Encoding, HX-Request, HX-Request-Type"
+        assert encoded.header("ETag") != encoded_etag
+        assert handler_encoded.status == 200
+        assert handler_encoded.body_bytes == preencoded
+        assert handler_encoded.header("ETag") == encoded_etag
+        assert handler_encoded.header("HX-Trigger-After-Settle") is None
 
 
 class TestHandoffFullPlainAndHtmxPaths:

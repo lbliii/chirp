@@ -46,7 +46,8 @@ class TestTodoFullPage:
         async with TestClient(example_app) as client:
             response = await client.get("/")
             assert response.status == 200
-            assert "<html>" in response.text
+            assert '<html lang="en">' in response.text
+            assert 'data-chirp-htmx-version="4.0.2"' in response.text
             assert "<h1>Todos</h1>" in response.text
             assert '<ul id="todo-list"' in response.text
 

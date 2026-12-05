@@ -1,18 +1,16 @@
-<html>
+<!doctype html>
+<html lang="en">
 <head>
-  <title>{% block title %}Chirp App{% endblock %}</title>
-  <script src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.10/dist/htmx.min.js"></script>
-  <style>
-    body { font-family: system-ui, sans-serif; max-width: 600px; margin: 2rem auto; }
-    .done { text-decoration: line-through; opacity: 0.6; }
-    ul { list-style: none; padding: 0; }
-    li { padding: 0.5rem 0; display: flex; align-items: center; gap: 0.5rem; }
-    input[type="text"] { flex: 1; padding: 0.5rem; }
-    button { padding: 0.25rem 0.5rem; cursor: pointer; }
-    form { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
-  </style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Todo App</title>
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <meta name="htmx-config" content='{"includeIndicatorCSS": false}'>
+  <link rel="stylesheet" href="/static/todo.css">
 </head>
 <body>
+<main>
 {% block content %}{% endblock %}
+</main>
 </body>
 </html>

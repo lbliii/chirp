@@ -1,9 +1,9 @@
 {#- Reusable form field — {% def %} with default parameters -#}
 
-{% def field(name, label, type="text", value="", placeholder="", required=true) %}
+{% def field(name, label, type="text", value="", placeholder="", required=true, task_id=none) %}
 <div class="form-field">
-  <label for="field-{{ name }}">{{ label }}</label>
-  <input type="{{ type }}" id="field-{{ name }}" name="{{ name }}"
+  <label for="field-{{ name }}{% if task_id is not none %}-task-{{ task_id }}{% end %}">{{ label }}</label>
+  <input type="{{ type }}" id="field-{{ name }}{% if task_id is not none %}-task-{{ task_id }}{% end %}" name="{{ name }}"
          value="{{ value }}"
          placeholder="{{ placeholder }}"
          {{ "required" if required else "" }}>

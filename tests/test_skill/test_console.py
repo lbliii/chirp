@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from dataclasses import replace
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -10,12 +11,15 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from chirp import App
 from chirp.skill import (
     DEFAULT_CONSOLE_PATH,
+    Manifest,
     Skill,
+    SkillContractRecord,
     SkillRegistry,
     mount_console,
     mount_skills,
+    use_skill,
 )
-from chirp.skill.console import ReliabilityScore, ReliabilityStore
+from chirp.skill.console import ReliabilityScore, ReliabilityStore, contract_summary_for_skill
 from chirp.skill.smoke import (
     FIXTURE_CORPUS,
     make_fixture_skill,
@@ -27,6 +31,45 @@ from chirp.testing import TestClient
 def _keypair() -> tuple[Ed25519PrivateKey, bytes]:
     private = Ed25519PrivateKey.generate()
     return private, private.public_key().public_bytes_raw()
+
+
+def test_contract_summary_uses_description_without_another_manifest_read() -> None:
+    class DescribedSkill(Skill):
+        inspecting_summary = False
+
+        @property
+        def description(self) -> SkillContractRecord:
+            record = super().description
+            return replace(record, tools=(*record.tools, ("extra", ())))
+
+        @property
+        def manifest(self) -> Manifest:
+            if self.inspecting_summary:
+                raise AssertionError("summary must use the description's manifest fields")
+            return super().manifest
+
+    private, _ = _keypair()
+    skill = DescribedSkill("demo", version="1.0", private_key=private, key_id="key")
+
+    @skill.tool("actual")
+    def actual() -> str:
+        return "ok"
+
+    def assert_summary(*, finalized: bool) -> None:
+        skill.inspecting_summary = True
+        summary = contract_summary_for_skill(skill)
+        skill.inspecting_summary = False
+        assert summary.has_signing_key
+        assert summary.public_key_present is finalized
+        assert summary.content_digest_present is finalized
+        assert summary.tool_count == 2
+        assert summary.ok is finalized
+
+    assert_summary(finalized=False)
+    app = App()
+    use_skill(app, skill)
+    app.freeze()
+    assert_summary(finalized=True)
 
 
 def _make_skill(

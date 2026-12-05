@@ -140,7 +140,7 @@ original origin.
 | `hx-indicator` | WARNING | Fix static `hx-indicator="#id"` selectors that do not match any known template ID. |
 | `hx-boost` | WARNING | Use only `hx-boost="true"` or `hx-boost="false"` for static boost values. |
 | `selector_syntax` | ERROR | Fix invalid selector syntax in static htmx selector-bearing attributes. |
-| `select_inheritance` | WARNING | Override inherited broad `hx-select` with an explicit selector or `hx-select="unset"` on the mutating element. `hx-disinherit` only affects descendants, not the element itself. |
+| `select_inheritance` | WARNING | Scope `hx-select` to navigation or use an explicit selector that matches the returned fragment. Htmx 4.0.2 interprets `unset` as a selector. `hx-disinherit` only affects descendants, not the element itself. |
 | `swap_safety` | INFO / WARNING | Add explicit local targets or isolate SSE swaps from broad inherited `hx-target`/`hx-swap`. |
 | `template_stream_client_shape` | WARNING | Use plain form POST for `TemplateStream` routes, or return `Fragment`/`EventStream` when htmx swaps into `#target`. |
 | `sse_token_swap_mode` | WARNING | Append per-token SSE Fragments with `hx-swap="beforeend"` instead of replace swaps. |
@@ -150,7 +150,7 @@ original origin.
 | `oob_registry` | ERROR / WARNING | Add the registered OOB block/target, fix a typo, or make the region optional only when absence is legitimate. See [[docs/quality/contracts-debugging/oob-registry|the OOB registry]]. |
 | `oob_target` | WARNING | Fix `hx-swap-oob` IDs that do not appear in any known template. |
 | `duplicate_id` | WARNING | Remove or rename repeated static `id="..."` values in the same template — duplicate ids break targeting and accessibility. |
-| `oob_fragment_orphan` | WARNING | Wire a route, EventStream, or signal render callback that yields the OOB fragment block, or remove the dead swap target. |
+| `oob_fragment_orphan` | WARNING | Render the OOB block from a route, EventStream, or the render callback of a primary or derived signal. Use a literal block name in `Fragment(...)` so the check can identify it, or remove the unused target. |
 | `htmx_provisioned` | WARNING | Provision htmx with `AppConfig(htmx=True)` or an htmx `<script>` in the layout chain when a template emits `hx-*`/`sse-*` attributes. |
 | `htmx_compatibility` | ERROR / WARNING | Align the selected htmx tier, exact version/policy metadata, core/compat/SSE roles, script order, version-specific attributes/events/config, explicit inheritance, DELETE field inclusion, history boundaries, `hx-sync`, and local 5xx targets. Errors are inert, ambiguous, or shell-corrupting browser behavior; warnings are migration debt or omitted non-security form/history data. |
 

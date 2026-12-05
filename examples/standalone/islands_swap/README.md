@@ -1,9 +1,8 @@
 # Islands + htmx Fragment Swap
 
-Island inside dynamically swapped content. Demonstrates:
-- Island in htmx-swapped fragment
-- Unmount before swap, mount after
-- Reload triggers full unmount/remount cycle
+Chirp loads htmx with `AppConfig(htmx=True)`. The widget fragment contains a
+counter island with a JavaScript adapter that attaches a click handler when
+the island mounts and removes it when the island unmounts.
 
 ## Run
 
@@ -11,5 +10,8 @@ Island inside dynamically swapped content. Demonstrates:
 PYTHONPATH=src python examples/standalone/islands_swap/app.py
 ```
 
-Click "Load widget" to fetch and swap the fragment. Click "Reload" to swap again.
-Open the console to see `chirp:island:mount`, `chirp:island:unmount`, and `chirp:island:remount`.
+Click **Load widget**, then **Click to increment**. **Reload (unmount + remount)**
+replaces the counter with a fresh instance starting at zero. The runtime
+dispatches `chirp:island:unmount` for the old element before the swap and
+`chirp:island:mount` for the new element after the swap. The events are
+available on `document` for inspection.

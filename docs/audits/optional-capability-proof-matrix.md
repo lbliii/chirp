@@ -4,11 +4,12 @@ Decision evidence for [#901](https://github.com/lbliii/chirp/issues/901)
 (parent epic [#898](https://github.com/lbliii/chirp/issues/898), saga
 [#896](https://github.com/lbliii/chirp/issues/896)), recorded 2026-08-05.
 
-This ledger creates **no runtime, dependency, or CI behavior**. It is the
-reviewable source of truth that later children (#906, #909, #915, #917, #926)
-implement against.
+As of December 5, 2026, the matrix decision and implementation issues
+#906, #909, #915 and #917 have closed as completed. The table below names
+the CI lanes. Publishing contributor guidance from that evidence remains open.
+[Decision #901](https://github.com/lbliii/chirp/issues/901) · [Publication #926](https://github.com/lbliii/chirp/issues/926)
 
-## Decision — 2026-08-05
+## Original decision proposal, August 5, 2026
 
 ```text
 Decision — 2026-08-05

@@ -1,8 +1,8 @@
-<html>
+{% from "chirp/sse.html" import sse_scope %}
+<!doctype html>
+<html lang="en">
 <head>
   <title>Deploy Feed — SSE reconnect</title>
-  <script src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.10/dist/htmx.min.js"></script>
-  <script src="https://unpkg.com/htmx-ext-sse@2.2.2/sse.js"></script>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
@@ -20,9 +20,11 @@
     .deploy-event strong { display: block; margin-bottom: 0.25rem; color: #f8fafc; }
     .deploy-event p { font-size: 0.9rem; color: #94a3b8; }
     #placeholder { color: #64748b; font-style: italic; }
+    #deploy-feed:has(.deploy-event) #placeholder { display: none; }
   </style>
 </head>
 <body>
+<main>
 <h1>Deploy Feed</h1>
 <p class="lede">
   Each event carries a monotonic <code>id</code>. Reconnect (kill the network
@@ -30,26 +32,18 @@
   the app replays only the gap.
 </p>
 <div id="feed">
-  <div hx-ext="sse" sse-connect="/events" sse-close="close" hx-disinherit="hx-target hx-swap" style="display: contents">
+  {% call sse_scope("/events", swap="deploy-feed", close="close", swap_style="beforeend") %}
     <p id="placeholder">Waiting for events...</p>
-    <div sse-swap="deploy" hx-target="this" hx-swap="beforeend"></div>
-  </div>
+  {% end %}
 </div>
-<script>
-  const feed = document.getElementById("feed");
-  new MutationObserver(() => {
-    if (feed.querySelector(".deploy-event")) {
-      document.getElementById("placeholder")?.remove();
-    }
-  }).observe(feed, { childList: true, subtree: true });
-</script>
 {% block deploy_event %}
 {% if (title ?? '') %}
-<div class="deploy-event">
+<div class="deploy-event" data-event-id="{{ event_id }}">
   <strong>{{ title }}</strong>
   <p>{{ message }}</p>
 </div>
 {% end %}
 {% endblock %}
+</main>
 </body>
 </html>

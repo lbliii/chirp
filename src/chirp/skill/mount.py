@@ -14,6 +14,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
+from chirp._internal.skill_contract import SkillContractRecord
 from chirp.skill.envelope import Envelope, sign_envelope
 from chirp.skill.manifest import Manifest, assemble_manifest
 from chirp.tools.schema import function_to_schema
@@ -62,6 +63,7 @@ class Skill:
     """
 
     __slots__ = (
+        "_has_signing_key",
         "_key_id",
         "_manifest",
         "_mounted",
@@ -97,6 +99,7 @@ class Skill:
         self._name = name.strip()
         self._version = version.strip()
         self._private_key = private_key
+        self._has_signing_key = private_key is not None
         self._key_id = key_id.strip()
         if public_key is not None:
             self._public_key = public_key
@@ -135,6 +138,17 @@ class Skill:
     @property
     def tools(self) -> tuple[str, ...]:
         return tuple(t.name for t in self._pending)
+
+    @property
+    def description(self) -> SkillContractRecord:
+        """Snapshot of tool scopes, signing-key presence and any finalized manifest evidence."""
+        record = SkillContractRecord(
+            name=self.name,
+            version=self.version,
+            tools=tuple((tool.name, tool.scopes) for tool in self._pending),
+            has_signing_key=self._has_signing_key,
+        )
+        return record.with_manifest(self._manifest)
 
     @property
     def manifest(self) -> Manifest:
@@ -300,7 +314,8 @@ def use_skill(app: App, skill: Skill) -> Skill:
         msg = f"Skill {skill.name!r} has no tools; decorate handlers with @skill.tool before use_skill()"
         raise ValueError(msg)
 
-    if skill._private_key is not None:
+    description = skill.description
+    if description.has_signing_key:
         _require_cryptography()
 
     for pending in skill._pending:
@@ -312,7 +327,7 @@ def use_skill(app: App, skill: Skill) -> Skill:
 
     skill._mounted = True
     app.register_domain(skill)
-    _register_skill_contract(app, skill)
+    _register_skill_contract(app, description)
     return skill
 
 
@@ -334,16 +349,13 @@ def _incomplete_manifest(
     )
 
 
-def _register_skill_contract(app: App, skill: Skill) -> None:
+def _register_skill_contract(app: App, description: SkillContractRecord) -> None:
     """Append skill descriptors and register ``skill_contract`` once per app."""
-    from chirp.contracts.rules_skill_contract import (
-        SkillContractCheck,
-        skill_record_from_skill,
-    )
+    from chirp.contracts.rules_skill_contract import SkillContractCheck
 
     extras = getattr(app._mutable_state, "contract_check_data", {})
     existing = list(extras.get("skills", ()))
-    existing.append(skill_record_from_skill(skill))
+    existing.append(description)
     app.set_contract_check_data("skills", tuple(existing))
     if extras.get("_skill_contract_registered"):
         return

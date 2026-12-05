@@ -18,6 +18,7 @@ Covers:
 import asyncio
 import inspect
 import time
+from contextlib import aclosing
 
 import anyio
 import pytest
@@ -1855,3 +1856,152 @@ class TestSuspenseOffLoopContextPropagation:
         body = "".join(chunks)
         assert f'<script nonce="{live_nonce}">' in body
         assert "<script>" not in body  # no un-nonced inline script slipped through
+
+
+@pytest.mark.parametrize("is_htmx", [False, True])
+async def test_suspense_streams_failure_before_slow_sibling(is_htmx):
+    release_stats = asyncio.Event()
+
+    async def stats():
+        await release_stats.wait()
+        return ["loaded stats"]
+
+    async def feed():
+        raise ValueError("feed unavailable")
+
+    suspense = Suspense(
+        "dashboard.html",
+        title="Dashboard",
+        stats=stats(),
+        feed=feed(),
+        defer_map={"feed": "feed-panel"},
+    )
+    async with aclosing(render_suspense(_env(), suspense, is_htmx=is_htmx)) as stream:
+        shell = await anext(stream)
+        assert "Loading stats..." in shell
+        assert "Loading feed..." in shell
+
+        failed = await asyncio.wait_for(anext(stream), timeout=2)
+        assert "chirp-suspense-error" in failed
+        assert 'data-block="feed"' in failed
+        target = "feed-panel" if is_htmx else "_chirp_d_feed-panel"
+        assert f'id="{target}"' in failed
+        assert "loaded stats" not in failed
+
+        release_stats.set()
+        loaded = await asyncio.wait_for(anext(stream), timeout=2)
+        assert "<li>loaded stats</li>" in loaded
+        assert "chirp-suspense-error" not in loaded
+        with pytest.raises(StopAsyncIteration):
+            await anext(stream)
+
+
+async def test_suspense_streams_independent_block_before_coupled_block():
+    template = """\
+{% block fast %}<div id="fast">{{ fast is deferred or fast }}</div>{% endblock %}
+{% block combined %}
+<div id="combined">
+{% if fast is deferred or slow is deferred %}Waiting{% else %}{{ fast }} + {{ slow }}{% endif %}
+</div>
+{% endblock %}
+"""
+    env = Environment(loader=DictLoader({"combined.html": template}))
+    _register_deferred_test(env)
+    release_slow = asyncio.Event()
+
+    async def slow():
+        await release_slow.wait()
+        return "second"
+
+    suspense = Suspense("combined.html", fast=_delayed_value("first"), slow=slow())
+    async with aclosing(render_suspense(env, suspense)) as stream:
+        assert "Waiting" in await anext(stream)
+        first = await asyncio.wait_for(anext(stream), timeout=2)
+        assert 'id="_chirp_d_fast"' in first
+        assert 'id="_chirp_d_combined"' not in first
+
+        release_slow.set()
+        combined = await asyncio.wait_for(anext(stream), timeout=2)
+        assert 'id="_chirp_d_combined"' in combined
+        assert "first + second" in combined
+        with pytest.raises(StopAsyncIteration):
+            await anext(stream)
+
+
+async def test_suspense_closing_from_another_task_cancels_pending_loader():
+    started = asyncio.Event()
+    stopped = asyncio.Event()
+
+    async def slow():
+        started.set()
+        try:
+            await asyncio.Event().wait()
+        finally:
+            stopped.set()
+
+    suspense = Suspense(
+        "dashboard.html",
+        title="Dashboard",
+        feed=_delayed_value(["first"]),
+        stats=slow(),
+    )
+    async with aclosing(render_suspense(_env(), suspense)) as stream:
+        await anext(stream)
+        assert "<li>first</li>" in await asyncio.wait_for(anext(stream), timeout=2)
+        assert started.is_set()
+        assert not stopped.is_set()
+        await asyncio.create_task(stream.aclose())
+        assert stopped.is_set()
+
+
+async def test_suspense_closing_after_shell_closes_unstarted_coroutines():
+    source = _delayed_value(["never needed"])
+    suspense = Suspense("simple.html", data=source)
+    async with aclosing(render_suspense(_env(), suspense)) as stream:
+        assert "Loading..." in await anext(stream)
+    assert inspect.getcoroutinestate(source) == inspect.CORO_CLOSED
+
+
+@pytest.mark.parametrize("include_path", ['"partial.html"', "partial_name"])
+async def test_suspense_waits_for_ambient_dependencies_in_include(include_path):
+    template = f"""\
+{{% block panel %}}<div id="panel">
+{{% if fast is deferred %}}Loading{{% else %}}{{{{ fast }}}}{{% endif %}}
+{{% include {include_path} %}}
+</div>{{% endblock %}}
+"""
+    partial = "{% if slow is deferred %}Loading{% else %}{{ slow }}{% endif %}"
+    env = Environment(loader=DictLoader({"page.html": template, "partial.html": partial}))
+    _register_deferred_test(env)
+    fast_complete = asyncio.Event()
+    release_slow = asyncio.Event()
+
+    async def fast():
+        fast_complete.set()
+        return "first"
+
+    async def slow():
+        await release_slow.wait()
+        return "second"
+
+    suspense = Suspense("page.html", fast=fast(), slow=slow(), partial_name="partial.html")
+    async with aclosing(render_suspense(env, suspense)) as stream:
+        assert "Loading" in await anext(stream)
+        next_chunk = asyncio.create_task(anext(stream))
+        try:
+            await asyncio.wait_for(fast_complete.wait(), timeout=2)
+            ready, _ = await asyncio.wait({next_chunk}, timeout=0.05)
+            assert not ready
+            release_slow.set()
+            panel = await asyncio.wait_for(next_chunk, timeout=2)
+        finally:
+            if not next_chunk.done():
+                next_chunk.cancel()
+                await asyncio.gather(next_chunk, return_exceptions=True)
+
+        assert 'id="_chirp_d_panel"' in panel
+        assert "first" in panel
+        assert "second" in panel
+        assert "chirp-suspense-error" not in panel
+        with pytest.raises(StopAsyncIteration):
+            await anext(stream)

@@ -1,74 +1,58 @@
-"""Tests for the Chirp-managed htmx example — Mode A provisioning.
-
-Proves the bright line of ``AppConfig(htmx=True)``: the page declares ``hx-*``
-attributes and no htmx ``<script>``, and Chirp injects the runtime. Contract
-cleanliness (no ERROR-severity issues) is covered uniformly by
-``tests/test_examples_contract_clean.py``; these tests assert the injection,
-the swap behavior, and that the ``htmx_provisioned`` WARNING stays silent.
-"""
+"""HTTP proof for Chirp-managed htmx and the isolated rollback app."""
 
 from pathlib import Path
 
 from chirp.contracts import check_hypermedia_surface
 from chirp.testing import TestClient
 
+from .app import rollback_app
+
 _TEMPLATE = Path(__file__).parent / "templates" / "counter.html"
 
 
-class TestInjection:
-    """The page ships no htmx <script>; Chirp injects it via htmx=True."""
-
-    async def test_template_declares_no_htmx_script(self, example_app) -> None:
-        # The author's template never declares its own htmx runtime.
-        assert "<script" not in _TEMPLATE.read_text()
-
-    async def test_full_page_gets_chirp_injected_htmx(self, example_app) -> None:
-        async with TestClient(example_app) as client:
-            response = await client.get("/")
-            assert response.status == 200
-            # Chirp injected the htmx runtime (jsDelivr build) with the dedup marker.
-            assert "https://cdn.jsdelivr.net/npm/htmx.org@2.0.10/dist/htmx.min.js" in response.text
-            assert 'data-chirp="htmx"' in response.text
-            # The page uses hx-* attributes (Mode A provisioning).
-            assert 'hx-post="/increment"' in response.text
+async def test_default_serves_the_managed_bundle(example_app) -> None:
+    assert "<script" not in _TEMPLATE.read_text()
+    async with TestClient(example_app) as client:
+        response = await client.get("/")
+        assert response.status == 200
+        assert "https://cdn.jsdelivr.net/npm/htmx.org@4.0.2/dist/htmx.min.js" in response.text
+        assert response.text.count('data-chirp="htmx"') == 1
+        assert 'hx-post="/increment"' in response.text
+        assert (await client.get("/baseline")).status == 404
 
 
-class TestSwap:
-    """The increment endpoint returns just the counter fragment."""
+async def test_increment_returns_a_fragment_for_hx_request(example_app) -> None:
+    async with TestClient(example_app) as client:
+        headers = {"HX-Request": "true", "HX-Request-Type": "partial"}
+        first = await client.post("/increment", headers=headers)
+        assert first.status == 200
+        assert '<div id="counter">' in first.text
+        assert "<html>" not in first.text
+        assert 'data-chirp="htmx"' not in first.text
 
-    async def test_increment_swaps_counter(self, example_app) -> None:
-        async with TestClient(example_app) as client:
-            first = await client.post("/increment")
-            assert first.status == 200
-            assert '<div id="counter">' in first.text
-            # Fragment response, not a full page.
-            assert "<html>" not in first.text
-
-            second = await client.post("/increment")
-            # State advanced across requests.
-            assert ">2<" in second.text.replace(" ", "").replace("\n", "")
+        second = await client.post("/increment", headers=headers)
+        assert '<div class="count">2</div>' in second.text
 
 
-class TestBrowserBaseline:
-    async def test_baseline_page_renders(self, example_app) -> None:
-        async with TestClient(example_app) as client:
-            response = await client.get("/baseline")
-        assert response.status == 200, response.text
-        assert "htmx.org@2.0.10/dist/htmx.min.js" in response.text
-        assert 'hx-ext="sse"' in response.text
-
-    async def test_baseline_sse_event_matches_listener(self, example_app) -> None:
-        async with TestClient(example_app) as client:
-            result = await client.sse("/baseline/events", max_events=1)
-        assert result.status == 200
-        assert result.events[0].event == "message"
-        assert 'id="sse-connected"' in result.events[0].data
+async def test_rollback_page_uses_the_pinned_legacy_client_and_sse_extension() -> None:
+    async with TestClient(rollback_app) as client:
+        response = await client.get("/baseline")
+    assert response.status == 200, response.text
+    assert response.text.count("htmx.org@2.0.10/dist/htmx.min.js") == 1
+    assert "htmx.org@4." not in response.text
+    assert "htmx-ext-sse@2.2.2/sse.js" in response.text
+    assert 'hx-ext="sse"' in response.text
+    assert 'sse-close="close"' in response.text
 
 
-class TestContract:
-    """Mode A provisioning keeps the htmx_provisioned contract silent."""
+async def test_rollback_sse_event_names_match_legacy_listeners() -> None:
+    async with TestClient(rollback_app) as client:
+        result = await client.sse("/baseline/events", max_events=3)
+    assert result.status == 200
+    assert [event.event for event in result.events] == ["message", "close"]
+    assert 'id="sse-connected"' in result.events[0].data
 
-    async def test_no_htmx_provisioned_warning(self, example_app) -> None:
-        result = check_hypermedia_surface(example_app)
-        provisioned = [i for i in result.issues if i.category == "htmx_provisioned"]
-        assert provisioned == []
+
+def test_managed_contract_recognizes_provisioning(example_app) -> None:
+    issues = check_hypermedia_surface(example_app).issues
+    assert all(issue.category != "htmx_provisioned" for issue in issues)

@@ -8,6 +8,7 @@ from kida.nodes import Block, Node, Region
 from kida.nodes.functions import CallBlock, Def
 from kida.nodes.structure import Template as AstTemplate
 
+from ._kida_ast import compiled_template_tree
 from .types import ContractIssue, Severity
 
 _DEFAULT_COMPOSITION_ROOTS: frozenset[str] = frozenset({"content", "page_root", "page_content"})
@@ -128,7 +129,7 @@ def check_unreachable_blocks(
         if meta is not None and meta.extends is not None:
             continue
 
-        ast = getattr(template, "_optimized_ast", None)
+        ast = compiled_template_tree(template)
         if ast is None:
             continue
 

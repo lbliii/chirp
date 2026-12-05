@@ -3,7 +3,6 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Tasks</title>
-  <script src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.10/dist/htmx.min.js"></script>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
@@ -46,12 +45,11 @@
 </head>
 <body>
   <h1>Tasks</h1>
-  {% block task_count %}
-  <p id="task-count" class="subtitle">{{ count }} task{{ 's' if count != 1 else '' }}</p>
-  {% endblock %}
+  <p id="task-count" class="subtitle">{% block task_count %}{{ count }} task{{ 's' if count != 1 else '' }}{% endblock %}</p>
 
-  <form hx-post="{{ url_for('tasks.add') }}" hx-target="#task-list" hx-swap="outerHTML">
-    <input type="text" name="text" placeholder="Add a task..." required autocomplete="off">
+  <form method="post" action="{{ url_for('tasks.add') }}"
+        hx-post="{{ url_for('tasks.add') }}" hx-target="#task-list" hx-swap="outerHTML">
+    <input type="text" name="text" placeholder="Add a task..." aria-label="Task" required autocomplete="off">
     <button type="submit" class="btn-add">Add</button>
   </form>
 
@@ -85,8 +83,7 @@
   {% endblock %}
 
   <footer>
-    MutationResult &mdash; POST, DELETE, PATCH all use progressive enhancement.
-    Works with htmx (fragments) and without (303 redirects).
+    MutationResult returns fragments for htmx and 303 redirects for plain HTTP requests.
   </footer>
 </body>
 </html>
