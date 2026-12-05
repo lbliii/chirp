@@ -1320,6 +1320,7 @@ class App:
             _template_inventory=inventory,
             extras=dict(self._mutable_state.contract_check_data),
             live_blocks=tuple(self._mutable_state.live_blocks.values()),
+            provider_types=frozenset(self._mutable_state.providers),
             signal_names=(
                 self._mutable_state.signal_registry.names
                 if self._mutable_state.signal_registry is not None

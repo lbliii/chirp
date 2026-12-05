@@ -262,11 +262,10 @@ def check_section_coverage(
 
 def check_context_provider_signatures(
     discovered_routes: list[Any],
-    providers: dict[type, Any] | None,
+    provider_types: frozenset[type],
 ) -> list[ContractIssue]:
     """Warn if _context.py param matches neither path param nor provider type."""
     issues: list[ContractIssue] = []
-    provider_types = set(providers.keys()) if providers else set()
     known_names = {"request", "context", "cascade_ctx"}
     for route in discovered_routes:
         path_params: set[str] = set()

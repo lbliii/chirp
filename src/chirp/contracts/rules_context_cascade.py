@@ -25,11 +25,10 @@ _KEYWORD_ARG = re.compile(r"(\w+)\s*=")
 
 def check_context_cascade(
     discovered_routes: list[Any],
-    providers: dict[type, Any] | None,
+    provider_types: frozenset[type],
 ) -> list[ContractIssue]:
     """Validate context provider chains for cascade correctness."""
     issues: list[ContractIssue] = []
-    provider_types = set(providers.keys()) if providers else set()
     # Names that the cascade system injects automatically
     builtin_names = {"request", "context", "cascade_ctx"}
 

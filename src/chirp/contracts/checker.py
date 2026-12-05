@@ -773,19 +773,8 @@ def check_with_fragment_targets(
         )
         result.issues.extend(check_duplicate_routes(discovered))
         result.issues.extend(check_section_tab_hrefs(snapshot.sections, snapshot.page_route_paths))
-        providers = getattr(app._mutable_state, "providers", None)
-        result.issues.extend(
-            check_context_provider_signatures(
-                discovered,
-                providers,
-            )
-        )
-        result.issues.extend(
-            check_context_cascade(
-                discovered,
-                providers,
-            )
-        )
+        result.issues.extend(check_context_provider_signatures(discovered, snapshot.provider_types))
+        result.issues.extend(check_context_cascade(discovered, snapshot.provider_types))
         result.issues.extend(
             check_island_mounts(template_sources, strict=snapshot.islands_contract_strict)
         )

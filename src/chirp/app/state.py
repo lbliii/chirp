@@ -351,6 +351,8 @@ class ContractCheckSnapshot:
     extras: dict[str, Any] = field(default_factory=dict)
     #: Live-block declarations in registration order, including their original handlers.
     live_blocks: tuple[LiveBlockSpec, ...] = field(default=(), kw_only=True)
+    #: Service types registered with App.provide() and available to context providers.
+    provider_types: frozenset[type] = field(default_factory=frozenset, kw_only=True)
     #: Names of every registered ``@app.signal`` / ``@app.derived`` producer.
     #: The signal dead-binding check validates ``sse-swap`` listeners against
     #: this explicit producer set (AST inference is insufficient — signal names
