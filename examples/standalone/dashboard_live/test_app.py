@@ -50,7 +50,9 @@ class TestDashboardPage:
     async def test_index_contains_sse_connection(self, example_app) -> None:
         async with TestClient(example_app) as client:
             response = await client.get("/")
-            assert 'sse-connect="/events"' in response.text
+            assert 'hx-sse:connect="/events"' in response.text
+            assert response.text.count('data-chirp="htmx"') == 1
+            assert "htmx.org@4.0.2" in response.text
 
     async def test_index_no_raw_template_tags(self, example_app) -> None:
         """Template is fully rendered — no Kida syntax leaks."""
@@ -70,7 +72,9 @@ class TestDashboardSSE:
     async def test_receives_events(self, example_app) -> None:
         """Events arrive within the timeout window."""
         async with TestClient(example_app) as client:
-            result = await client.sse("/events", max_events=2, timeout=8.0)
+            result = await client.sse(
+                "/events", max_events=2, timeout=8.0, headers={"HX-Request-Type": "partial"}
+            )
         assert result.status == 200
         assert result.headers.get("content-type") == "text/event-stream"
         assert len(result.events) >= 1
@@ -78,8 +82,14 @@ class TestDashboardSSE:
     async def test_events_are_fragments(self, example_app) -> None:
         """SSE events are rendered HTML fragments, not raw templates."""
         async with TestClient(example_app) as client:
-            result = await client.sse("/events", max_events=2, timeout=8.0)
+            result = await client.sse(
+                "/events", max_events=2, timeout=8.0, headers={"HX-Request-Type": "partial"}
+            )
         fragment_events = [e for e in result.events if (e.event or "message") == "message"]
-        assert len(fragment_events) >= 1
+        assert len(fragment_events) == 2
+        order_data, stats_data = (event.data for event in fragment_events)
+        assert '<hx-partial hx-target="#orders_table" hx-swap="outerHTML">' in order_data
+        assert '<tbody id="orders">' in order_data
+        assert '<hx-partial hx-target="#stats_bar" hx-swap="outerHTML">' in stats_data
         for evt in fragment_events:
             assert "{{" not in evt.data

@@ -5,8 +5,6 @@
 <head>
   <title>Live Sales Dashboard</title>
   <meta name="view-transition" content="same-origin">
-  <script src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.10/dist/htmx.min.js"></script>
-  <script src="https://unpkg.com/htmx-ext-sse@2.2.2/sse.js"></script>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
@@ -83,7 +81,7 @@
   </header>
 
   {% block stats_bar %}
-  <div id="stats_bar" class="stats" hx-swap-oob="outerHTML">
+  <div id="stats_bar" class="stats">
     {% if stats is deferred %}
     <div class="stat-card"><div class="label">Total Orders</div><div class="value">—</div></div>
     <div class="stat-card"><div class="label">Revenue</div><div class="value revenue">—</div></div>
@@ -111,7 +109,7 @@
   {% end %}
 
   {% block orders_table %}
-  <div id="orders_table" class="orders-section" hx-swap-oob="outerHTML">
+  <div id="orders_table" class="orders-section">
     <h2>Recent Orders</h2>
     <table>
       <thead>
@@ -129,7 +127,7 @@
         <tr><td colspan="6" style="text-align:center;color:#64748b;padding:2rem">Loading orders&hellip;</td></tr>
         {% else %}
         {% for order in orders %}
-        <tr id="order-{{ order.id }}">
+        <tr id="order-{{ order.id }}"{% if order.id == (newest_order_id ?? none) %} class="new-order"{% end %}>
           <td>{{ order.id }}</td>
           <td>{{ order.customer }}</td>
           <td>{{ order.product }}</td>
@@ -144,20 +142,8 @@
   </div>
   {% end %}
 
-  {{ sse_scope("/events") }}
-
-  {% block order_row %}
-  {% if (order ?? none) %}
-  <tr id="order-{{ order.id }}" class="new-order" hx-swap-oob="afterbegin:#orders">
-    <td>{{ order.id }}</td>
-    <td>{{ order.customer }}</td>
-    <td>{{ order.product }}</td>
-    <td class="amount">${{ order.amount | format_number(2) }}</td>
-    <td><span class="badge {{ order.status }}">{{ order.status }}</span></td>
-    <td>{{ order.created_at }}</td>
-  </tr>
-  {% end %}
-  {% end %}
+  {# sse-eager-connect: intentional — the dashboard starts updating when opened. #}
+  {{ sse_scope("/events", swap="sales-updates") }}
 
   <footer>
     chirp.data &middot; SQL in, frozen dataclasses out &middot; Transactions &middot; Migrations &middot; SSE

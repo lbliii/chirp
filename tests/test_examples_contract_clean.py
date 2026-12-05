@@ -126,7 +126,6 @@ def test_example_has_no_sse_token_swap_warnings(app_path: Path) -> None:
     ("example", "page", "owns_legacy_sse"),
     [
         ("chirpui/shell_oob", "/", False),
-        ("standalone/dashboard_live", "/", True),
         ("chirpui/pages_shell", "/projects", True),
     ],
 )

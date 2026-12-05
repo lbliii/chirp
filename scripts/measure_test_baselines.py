@@ -69,6 +69,7 @@ COLLECT_GROUPS: dict[str, list[str]] = {
         "examples/standalone/chat/test_browser_smoke.py",
         "examples/standalone/pokedex/test_browser_smoke.py",
         "examples/standalone/kanban/test_browser_smoke.py",
+        "examples/standalone/dashboard_live/test_browser_smoke.py",
         "examples/standalone/wizard/test_browser_smoke.py",
         "examples/standalone/search/test_browser_smoke.py",
         "examples/standalone/returns_gallery/test_browser_smoke.py",
