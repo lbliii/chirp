@@ -133,12 +133,24 @@ release notes and regenerate the lock when changing that range.
 
 {managed_htmx_install}## Develop and verify
 
+The session middleware needs a signing key for local servers and tests. If your
+development shell already supplies `CHIRP_SECRET_KEY`, keep that value. Otherwise,
+generate one in the project directory and reuse it for the session.
+
 ```sh
 uv sync --locked
-uv run chirp dev app:app
+if [ -z "${{CHIRP_SECRET_KEY:-}}" ]; then
+    export CHIRP_SECRET_KEY="$(uv run --locked python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+fi
+```
+
+Run the checks and build before starting the development server in the same shell.
+
+```sh
 uv run chirp check app:app
 uv run python -m pytest
 uv build
+uv run chirp dev app:app
 ```
 
 Run these commands from this project directory. Installed wheels resolve their
