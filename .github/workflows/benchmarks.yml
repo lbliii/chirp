@@ -152,7 +152,10 @@ jobs:
         run: cat benchmark-artifacts/comparison.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Update benchmark PR comment
-        if: github.event_name == 'pull_request' && always()
+        if: >-
+          always() && github.event_name == 'pull_request' &&
+          github.event.pull_request.head.repo.full_name == github.repository &&
+          github.actor != 'dependabot[bot]'
         continue-on-error: true
         uses: actions/github-script@v9
         with:

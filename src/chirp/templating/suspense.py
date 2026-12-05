@@ -700,31 +700,6 @@ async def render_suspense(
         **dict.fromkeys(pending, DEFERRED),
         CHIRP_DEFER_PENDING_KEY: frozenset(pending),
     }
-    block_metadata = template.block_metadata()
-    block_keys: dict[str, frozenset[str]] = {}
-    dependencies: dict[str, frozenset[str]] = {}
-    all_keys = frozenset(pending)
-    try:
-        progressive = asyncio.current_task() is not None
-    except RuntimeError:
-        progressive = False
-    opaque = progressive and _has_opaque_dependencies(template, all_keys)
-    for block in blocks_to_render:
-        meta = block_metadata.get(block)
-        roots = {path.split(".", 1)[0] for path in meta.depends_on} if meta else set()
-        block_keys[block] = all_keys.intersection(roots)
-        if (
-            not progressive
-            or opaque
-            or suspense.defer_blocks is not None
-            or meta is None
-            or meta.is_pure != "pure"
-            or CHIRP_DEFER_PENDING_KEY in roots
-        ):
-            dependencies[block] = all_keys
-        else:
-            dependencies[block] = block_keys[block] or all_keys
-
     resolved: dict[str, Any] = {}
     errors: dict[str, BaseException] = {}
 
@@ -798,6 +773,37 @@ async def render_suspense(
             lambda: template.render(shell_ctx),
             {**layout_ctx, **shell_ctx},
         )
+        # The shell has been delivered. Plan when to emit each deferred block.
+        block_metadata = template.block_metadata()
+        block_keys: dict[str, frozenset[str]] = {}
+        dependencies: dict[str, frozenset[str]] = {}
+        all_keys = frozenset(pending)
+        try:
+            progressive = asyncio.current_task() is not None
+        except RuntimeError:
+            progressive = False
+        opaque = (
+            progressive
+            and suspense.defer_blocks is None
+            and len(all_keys) > 1
+            and _has_opaque_dependencies(template, all_keys)
+        )
+        for block in blocks_to_render:
+            meta = block_metadata.get(block)
+            roots = {path.split(".", 1)[0] for path in meta.depends_on} if meta else set()
+            block_keys[block] = all_keys.intersection(roots)
+            if (
+                not progressive
+                or opaque
+                or suspense.defer_blocks is not None
+                or meta is None
+                or meta.is_pure != "pure"
+                or CHIRP_DEFER_PENDING_KEY in roots
+            ):
+                dependencies[block] = all_keys
+            else:
+                dependencies[block] = block_keys[block] or all_keys
+
         schedule = tuple(pending)
         if defer_plan is not None:
             independent = defer_plan.independent_keys()
