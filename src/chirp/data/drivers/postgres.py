@@ -1,6 +1,18 @@
 """PostgreSQL driver helpers for chirp.data."""
 
+from typing import TYPE_CHECKING
+
 from chirp.data.types import DatabaseConfig
+
+if TYPE_CHECKING:
+    from chirp.data.drivers._pelt import Connection
+
+
+async def connect_listener(dsn: str) -> Connection:
+    """Open the dedicated connection used by Database.listen()."""
+    from chirp.data.drivers import _pelt
+
+    return await _pelt.connect(dsn)
 
 
 async def create_pool(config: DatabaseConfig) -> object:

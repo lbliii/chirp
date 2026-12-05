@@ -25,7 +25,7 @@ import asyncio
 import contextlib
 import logging
 import time
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncIterator, Iterator, Sequence
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
 from functools import lru_cache
@@ -176,6 +176,13 @@ def _postgresql_sql(sql: str, param_count: int) -> str:
         )
         raise ValueError(msg)
     return "".join(parts)
+
+
+@contextlib.contextmanager
+def bind_database(db: Database) -> Iterator[None]:
+    """Bind the application database for this lifespan and restore the caller's binding."""
+    with _db_var.set(db):
+        yield
 
 
 def get_db() -> Database:
@@ -712,9 +719,7 @@ class Database:
             msg = "listen() requires at least one channel name"
             raise DataError(msg)
 
-        from chirp.data.drivers._pelt.pool import connect as pelt_connect
-
-        conn = await pelt_connect(self._config.url)
+        conn = await _pg_driver.connect_listener(self._config.url)
         queue: asyncio.Queue[Notification] = asyncio.Queue()
         loop = asyncio.get_running_loop()
 

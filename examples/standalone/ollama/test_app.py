@@ -112,10 +112,13 @@ class TestRoutes:
             assert "Ollama Chat" in response.text
             assert "Say something" in response.text
 
-    async def test_index_shows_model_badge(self, example_app) -> None:
+    async def test_index_shows_model_badge(self, example_app, monkeypatch) -> None:
+        import httpx
+
+        _install_mock_transport(monkeypatch, lambda _: httpx.Response(200, json={"models": []}))
         async with TestClient(example_app) as client:
             response = await client.get("/")
-            assert "llama3.2" in response.text
+            assert '<span class="model-badge">llama3.2:3b</span>' in response.text
 
     async def test_index_has_stream_toggle(self, example_app) -> None:
         async with TestClient(example_app) as client:
@@ -124,9 +127,15 @@ class TestRoutes:
             assert "checked" in response.text
             assert 'hx-post="/chat"' in response.text
 
-    async def test_index_model_selector_avoids_js_hx_vals(self, example_app) -> None:
+    async def test_index_model_selector_avoids_js_hx_vals(self, example_app, monkeypatch) -> None:
+        import httpx
+
+        models = {"models": [{"name": "example-model"}]}
+        _install_mock_transport(monkeypatch, lambda _: httpx.Response(200, json=models))
         async with TestClient(example_app) as client:
             response = await client.get("/")
+            assert 'id="model-selector"' in response.text
+            assert '<option value="example-model"' in response.text
             assert "hx-vals=" not in response.text
 
     async def test_clear_resets_conversation(self, example_app) -> None:

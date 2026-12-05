@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 import pytest
 
-from chirp import App
+from chirp import App, AppConfig
 from chirp.middleware.audit import AuditConfig, AuditMiddleware
 from chirp.middleware.auth import AuthConfig, AuthMiddleware, login, logout
 from chirp.middleware.csrf import CSRFMiddleware
@@ -40,7 +40,7 @@ async def test_login_logout_emit_security_events() -> None:
     events: list[SecurityEvent] = []
     set_security_event_sink(events.append)
     try:
-        app = App()
+        app = App(AppConfig(audit_sink="custom"))
         app.add_middleware(SessionMiddleware(SessionConfig(secret_key="test-secret")))
         app.add_middleware(AuthMiddleware(AuthConfig(load_user=_load_user)))
 
@@ -76,7 +76,7 @@ async def test_csrf_missing_emits_event() -> None:
     events: list[SecurityEvent] = []
     set_security_event_sink(events.append)
     try:
-        app = App()
+        app = App(AppConfig(audit_sink="custom"))
         app.add_middleware(SessionMiddleware(SessionConfig(secret_key="test-secret")))
         app.add_middleware(CSRFMiddleware())
 
@@ -125,7 +125,7 @@ async def test_audit_mutating_post_emits_http_request_event() -> None:
     events: list[SecurityEvent] = []
     set_security_event_sink(events.append)
     try:
-        app = App()
+        app = App(AppConfig(audit_sink="custom"))
         app.add_middleware(AuditMiddleware(AuditConfig(level="metadata")))
 
         @app.route("/submit", methods=["POST"])
@@ -167,7 +167,7 @@ async def test_audit_disabled_by_default_emits_nothing() -> None:
     events: list[SecurityEvent] = []
     set_security_event_sink(events.append)
     try:
-        app = App()
+        app = App(AppConfig(audit_sink="custom"))
         app.add_middleware(AuditMiddleware())  # default = level="none"
 
         @app.route("/submit", methods=["POST"])
@@ -188,7 +188,7 @@ async def test_audit_non_audited_method_emits_nothing() -> None:
     events: list[SecurityEvent] = []
     set_security_event_sink(events.append)
     try:
-        app = App()
+        app = App(AppConfig(audit_sink="custom"))
         app.add_middleware(AuditMiddleware(AuditConfig(level="metadata")))
 
         @app.route("/show")
@@ -209,7 +209,7 @@ async def test_audit_redacts_sensitive_form_keys() -> None:
     events: list[SecurityEvent] = []
     set_security_event_sink(events.append)
     try:
-        app = App()
+        app = App(AppConfig(audit_sink="custom"))
         app.add_middleware(AuditMiddleware(AuditConfig(level="request")))
 
         @app.route("/login", methods=["POST"])
@@ -243,7 +243,7 @@ async def test_audit_redact_patterns_mask_matches() -> None:
     events: list[SecurityEvent] = []
     set_security_event_sink(events.append)
     try:
-        app = App()
+        app = App(AppConfig(audit_sink="custom"))
         app.add_middleware(
             AuditMiddleware(AuditConfig(level="request", redact_patterns=(r"\d{16}",)))
         )
@@ -284,7 +284,7 @@ async def test_audit_streaming_response_is_metadata_only_body_never_drained() ->
     try:
         # level="request" would normally capture the body; the streaming
         # downgrade must override that and skip body capture entirely.
-        app = App()
+        app = App(AppConfig(audit_sink="custom"))
         app.add_middleware(AuditMiddleware(AuditConfig(level="request")))
 
         @app.route("/stream", methods=["POST"])
@@ -331,7 +331,7 @@ async def test_audit_resolves_authenticated_user_id() -> None:
     events: list[SecurityEvent] = []
     set_security_event_sink(events.append)
     try:
-        app = App()
+        app = App(AppConfig(audit_sink="custom"))
         app.add_middleware(SessionMiddleware(SessionConfig(secret_key="test-secret")))
         app.add_middleware(AuthMiddleware(AuthConfig(load_user=_load_user)))
         app.add_middleware(AuditMiddleware(AuditConfig(level="metadata")))

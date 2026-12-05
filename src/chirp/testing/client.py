@@ -11,23 +11,32 @@ fail at runtime (e.g. rag_demo _db_var, ollama _client_var).
 
 import asyncio
 import contextlib
-import inspect
 from collections.abc import Mapping, MutableMapping, Sequence
+from contextvars import ContextVar
+from dataclasses import dataclass
+from types import TracebackType
 from typing import Any, Literal
 
+from anyio import get_current_task
+
 from chirp.app import App
+from chirp.app.lifecycle import single_worker_lifespan
 from chirp.http.response import Response
 from chirp.testing.chunks import CapturedStream
 from chirp.testing.sse import SSETestResult, parse_sse_frames
 
 
-async def _worker_lifecycle_receive() -> dict[str, Any]:
-    """Dummy receive for worker startup/shutdown — returns disconnect immediately."""
-    return {"type": "http.disconnect"}
+@dataclass(frozen=True, slots=True)
+class _ClientLifespan:
+    client: TestClient
+    task_id: int
+    manager: contextlib.AbstractAsyncContextManager[None]
 
 
-async def _worker_lifecycle_send(message: MutableMapping[str, Any]) -> None:
-    """No-op send for worker startup/shutdown."""
+# Child tasks inherit the stack, so record who can close each lifespan.
+_active_lifespans: ContextVar[tuple[_ClientLifespan, ...]] = ContextVar(
+    "chirp_test_client_lifespans", default=()
+)
 
 
 class TestClient:
@@ -50,58 +59,28 @@ class TestClient:
         self.app = app
 
     async def __aenter__(self) -> TestClient:
-        self.app._ensure_frozen()
-
-        # Mirror lifespan database setup (connect, set accessor, migrate).
-        # This matches the behaviour in App._handle_lifespan so that
-        # apps using App(db=..., migrations=...) work under TestClient.
-        if self.app._db is not None:
-            await self.app._db.connect()
-            from chirp.data.database import _db_var
-
-            _db_var.set(self.app._db)
-            if self.app._migrations_dir is not None:
-                from chirp.data.migrate import migrate
-
-                await migrate(self.app._db, self.app._migrations_dir)
-
-        for hook in self.app._startup_hooks:
-            result = hook()
-            if inspect.isawaitable(result):
-                await result
-
-        # Run worker startup so on_worker_startup hooks run (e.g. rag_demo _db_var,
-        # ollama _client_var). Matches production Pounce behaviour.
-        await self.app(
-            {"type": "pounce.worker.startup", "worker_id": 0},
-            _worker_lifecycle_receive,
-            _worker_lifecycle_send,
-        )
-
-        # Mirror the lifespan startup-complete gate: /ready returns 503 until
-        # this flips True (set here AFTER startup hooks, matching
-        # LifecycleCoordinator._on_startup), so probe behaviour under TestClient
-        # matches production.
-        self.app._mutable_state.ready = True
+        lifespan = single_worker_lifespan(self.app)
+        await lifespan.__aenter__()
+        entry = _ClientLifespan(self, get_current_task().id, lifespan)
+        _active_lifespans.set((*_active_lifespans.get(), entry))
         return self
 
-    async def __aexit__(self, *args: object) -> None:
-        # Mirror lifespan shutdown: drop out of the readiness rotation first.
-        self.app._mutable_state.ready = False
-        # Run worker shutdown before app shutdown so hooks are cleaned up.
-        await self.app(
-            {"type": "pounce.worker.shutdown", "worker_id": 0},
-            _worker_lifecycle_receive,
-            _worker_lifecycle_send,
-        )
-        for hook in self.app._shutdown_hooks:
-            result = hook()
-            if inspect.isawaitable(result):
-                await result
-
-        # Mirror lifespan database teardown.
-        if self.app._db is not None:
-            await self.app._db.disconnect()
+    async def __aexit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        tb: TracebackType | None,
+    ) -> None:
+        lifespans = _active_lifespans.get()
+        if (
+            not lifespans
+            or lifespans[-1].client is not self
+            or lifespans[-1].task_id != get_current_task().id
+        ):
+            msg = "Exit TestClient contexts on their entering task in reverse order of entry."
+            raise RuntimeError(msg)
+        _active_lifespans.set(lifespans[:-1])
+        await lifespans[-1].manager.__aexit__(exc_type, exc, tb)
 
     async def get(
         self,

@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import pytest
+from kida import Environment
 
 from chirp import App, AppConfig
 from chirp.contracts.rules_mcp_legacy import check_mcp_legacy_offramp
@@ -48,3 +49,20 @@ def test_app_check_surfaces_mcp_legacy(tmp_path: Path) -> None:
     issues = [i for i in result.issues if i.category == "mcp_legacy"]
     assert len(issues) == 1
     assert issues[0].severity == Severity.INFO
+
+
+@pytest.mark.issue(967)
+@pytest.mark.parametrize("has_tools", [True, False])
+def test_app_check_mcp_legacy_without_template_loader(
+    has_tools: bool, capsys: pytest.CaptureFixture[str]
+) -> None:
+    app = App(AppConfig(mcp_path="/remote-tools"), kida_env=Environment())
+    if has_tools:
+
+        @app.tool("ping", description="Ping")
+        def ping() -> str:
+            return "pong"
+
+    app.check()
+    output = capsys.readouterr().out
+    assert ("MCP endpoint '/remote-tools' bridges legacy protocol" in output) == has_tools

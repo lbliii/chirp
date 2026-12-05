@@ -10,10 +10,8 @@ from dataclasses import dataclass
 
 import pytest
 
-from chirp.contracts.rules_data_shapes import (
-    _parse_select_columns,
-    check_data_shapes,
-)
+from chirp._internal.sql_projection import parse_select_columns
+from chirp.contracts.rules_data_shapes import check_data_shapes
 from chirp.contracts.types import Severity
 from chirp.data.schema.parse import parse_schema
 
@@ -43,47 +41,47 @@ class _FakeRouter:
 
 class TestParseSelectColumns:
     def test_simple_list(self) -> None:
-        assert _parse_select_columns("SELECT id, name FROM users") == ("id", "name")
+        assert parse_select_columns("SELECT id, name FROM users") == ("id", "name")
 
     def test_star_is_skipped(self) -> None:
-        assert _parse_select_columns("SELECT * FROM users") is None
+        assert parse_select_columns("SELECT * FROM users") is None
 
     def test_qualified_star_is_skipped(self) -> None:
-        assert _parse_select_columns("SELECT users.* FROM users") is None
+        assert parse_select_columns("SELECT users.* FROM users") is None
 
     def test_table_qualifier_stripped(self) -> None:
-        assert _parse_select_columns("SELECT u.id, u.name FROM users u") == ("id", "name")
+        assert parse_select_columns("SELECT u.id, u.name FROM users u") == ("id", "name")
 
     def test_alias_uses_output_name(self) -> None:
-        cols = _parse_select_columns("SELECT id, name AS full_name FROM users")
+        cols = parse_select_columns("SELECT id, name AS full_name FROM users")
         assert cols == ("id", "full_name")
 
     def test_expression_is_skipped(self) -> None:
-        assert _parse_select_columns("SELECT COUNT(*) AS n, id FROM users") == ("n", "id")
+        assert parse_select_columns("SELECT COUNT(*) AS n, id FROM users") == ("n", "id")
         # A bare expression with no alias is not analyzable.
-        assert _parse_select_columns("SELECT id + 1 FROM users") is None
+        assert parse_select_columns("SELECT id + 1 FROM users") is None
 
     def test_distinct_is_skipped(self) -> None:
-        assert _parse_select_columns("SELECT DISTINCT id FROM users") is None
+        assert parse_select_columns("SELECT DISTINCT id FROM users") is None
 
     def test_no_from_is_skipped(self) -> None:
-        assert _parse_select_columns("PRAGMA table_info(users)") is None
+        assert parse_select_columns("PRAGMA table_info(users)") is None
 
     def test_cte_is_skipped(self) -> None:
         # The first SELECT/FROM lives inside the CTE body, not the output
         # projection, so the query is skipped rather than mis-analyzed.
         sql = "WITH t AS (SELECT id FROM users) SELECT id, bogus FROM t"
-        assert _parse_select_columns(sql) is None
+        assert parse_select_columns(sql) is None
 
     def test_union_is_skipped(self) -> None:
         sql = "SELECT id FROM users UNION SELECT id FROM admins"
-        assert _parse_select_columns(sql) is None
+        assert parse_select_columns(sql) is None
 
     def test_where_subquery_still_analyzed(self) -> None:
         # A subquery in WHERE does not move the output projection, so the outer
         # SELECT list is still analyzable (the first SELECT/FROM is the outer).
         sql = "SELECT id, name FROM users WHERE id IN (SELECT user_id FROM admins)"
-        assert _parse_select_columns(sql) == ("id", "name")
+        assert parse_select_columns(sql) == ("id", "name")
 
 
 class TestCheckDataShapes:

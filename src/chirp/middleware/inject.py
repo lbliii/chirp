@@ -13,6 +13,7 @@ import os
 import re
 from collections.abc import Callable
 from dataclasses import replace
+from email.utils import formatdate
 
 import anyio
 import anyio.to_thread
@@ -22,7 +23,6 @@ from chirp.http.response import FileResponse, Response, StreamingResponse
 from chirp.middleware.csp_nonce import csp_nonce
 from chirp.middleware.protocol import AnyResponse, Next
 from chirp.middleware.streaming_html import async_stream_inject_before_body
-from chirp.server.sender import _format_http_date
 
 _LOG = logging.getLogger("chirp.middleware.inject")
 
@@ -127,7 +127,7 @@ def _finalize_html(
     if mtime is None or response.status != 200:
         return response
 
-    last_modified = _format_http_date(mtime)
+    last_modified = formatdate(mtime, usegmt=True)
 
     # When the served bytes are NOT stable (per-request nonce), we cannot offer
     # any validator that would let a cache reuse this body — a 304 (by ETag or

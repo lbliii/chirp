@@ -2,8 +2,9 @@
 
 import contextlib
 import inspect
-from collections.abc import Callable
-from typing import Any
+from collections.abc import AsyncIterator, Awaitable, Callable
+from functools import partial
+from typing import TYPE_CHECKING, Any
 
 from chirp._internal.asgi import Receive, Scope, Send
 from chirp.config import AppConfig
@@ -11,11 +12,29 @@ from chirp.server.terminal_errors import _plain_error_message
 
 from .state import MutableAppState
 
+if TYPE_CHECKING:
+    from chirp.app import App
+
 
 async def _run_hook(hook: Callable[..., Any]) -> None:
     result = hook()
     if inspect.isawaitable(result):
         await result
+
+
+@contextlib.asynccontextmanager
+async def _shutdown_on_exit(shutdown: Callable[[], Awaitable[None]]) -> AsyncIterator[None]:
+    """Finish cleanup while preserving an exception from the active lifespan."""
+    try:
+        yield
+    except BaseException as primary:
+        try:
+            await shutdown()
+        except Exception as secondary:
+            primary.add_note(f"Additional shutdown failure: {secondary!r}")
+        raise
+    else:
+        await shutdown()
 
 
 class LifecycleCoordinator:
@@ -36,23 +55,27 @@ class LifecycleCoordinator:
     async def handle_lifespan(self, scope: Scope, receive: Receive, send: Send) -> None:
         del scope
         self._ensure_frozen()
-        while True:
-            message = await receive()
-            msg_type = message["type"]
+        with contextlib.ExitStack() as bindings:
+            while True:
+                message = await receive()
+                msg_type = message["type"]
 
-            if msg_type == "lifespan.startup":
-                try:
-                    await self._on_startup()
-                    await send({"type": "lifespan.startup.complete"})
-                except Exception as exc:
-                    await send(
-                        {"type": "lifespan.startup.failed", "message": _plain_error_message(exc)}
-                    )
+                if msg_type == "lifespan.startup":
+                    try:
+                        await self._on_startup(bindings)
+                        await send({"type": "lifespan.startup.complete"})
+                    except Exception as exc:
+                        await send(
+                            {
+                                "type": "lifespan.startup.failed",
+                                "message": _plain_error_message(exc),
+                            }
+                        )
+                        return
+                elif msg_type == "lifespan.shutdown":
+                    await self._on_shutdown()
+                    await send({"type": "lifespan.shutdown.complete"})
                     return
-            elif msg_type == "lifespan.shutdown":
-                await self._on_shutdown()
-                await send({"type": "lifespan.shutdown.complete"})
-                return
 
     async def handle_worker_startup(self) -> None:
         for hook in self._state.worker_startup_hooks:
@@ -62,7 +85,7 @@ class LifecycleCoordinator:
         for hook in self._state.worker_shutdown_hooks:
             await _run_hook(hook)
 
-    async def _on_startup(self) -> None:
+    async def _on_startup(self, bindings: contextlib.ExitStack) -> None:
         db_connected = False
         try:
             if self._config.audit_sink == "log":
@@ -88,9 +111,9 @@ class LifecycleCoordinator:
             if self._state.db is not None:
                 await self._state.db.connect()
                 db_connected = True
-                from chirp.data.database import _db_var
+                from chirp.data.database import bind_database
 
-                _db_var.set(self._state.db)
+                bindings.enter_context(bind_database(self._state.db))
                 if self._state.migrations_dir is not None:
                     if self._config.skip_migrations:
                         # Operator opted out of the on-boot run (CHIRP_SKIP_MIGRATIONS
@@ -130,7 +153,7 @@ class LifecycleCoordinator:
             # stays False and /ready keeps returning 503. Single writer,
             # monotonic for a process life (reset only on shutdown).
             self._state.ready = True
-        except Exception:
+        except BaseException:
             signal_registry = self._state.signal_registry
             if signal_registry is not None:
                 # silent: preserve the original startup failure after best-effort cleanup.
@@ -147,11 +170,37 @@ class LifecycleCoordinator:
         # Drop out of the load balancer rotation first: /ready returns 503 while
         # shutdown hooks drain.
         self._state.ready = False
-        for hook in self._state.shutdown_hooks:
-            await _run_hook(hook)
-        signal_registry = self._state.signal_registry
-        if signal_registry is not None:
-            await signal_registry.close_backplane()
-        if self._state.db is not None:
-            await self._state.db.disconnect()
-        self._state.tool_events.close()
+        resources = contextlib.AsyncExitStack()
+        async with _shutdown_on_exit(resources.aclose):
+            resources.callback(self._state.tool_events.close)
+            if self._state.db is not None:
+                resources.push_async_callback(self._state.db.disconnect)
+            if self._state.signal_registry is not None:
+                resources.push_async_callback(self._state.signal_registry.close_backplane)
+            for hook in self._state.shutdown_hooks:
+                await _run_hook(hook)
+
+
+async def _dispatch_worker_event(app: App, event_type: str) -> None:
+    async def receive() -> Scope:
+        return {"type": "http.disconnect"}
+
+    async def send(message: Scope) -> None:
+        pass
+
+    await app({"type": event_type, "worker_id": 0}, receive, send)
+
+
+@contextlib.asynccontextmanager
+async def single_worker_lifespan(app: App) -> AsyncIterator[None]:
+    """Run an in-process app and worker on the task that will serve their requests."""
+    app.freeze()
+    lifecycle = app._lifecycle
+    with contextlib.ExitStack() as bindings:
+        await lifecycle._on_startup(bindings)
+        async with _shutdown_on_exit(lifecycle._on_shutdown):
+            await _dispatch_worker_event(app, "pounce.worker.startup")
+            async with _shutdown_on_exit(
+                partial(_dispatch_worker_event, app, "pounce.worker.shutdown")
+            ):
+                yield

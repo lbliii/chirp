@@ -362,7 +362,7 @@ lint = { cmd = "ruff check .", help = "Run ruff linter" }
 lint-fix = { cmd = "ruff check . --fix", help = "Run ruff linter with auto-fix" }
 format = { cmd = "ruff format .", help = "Format code with ruff" }
 format-check = { cmd = "ruff format . --check", help = "Check formatting" }
-check-dependency-imports = { cmd = "python scripts/check_dependency_imports.py", help = "Reject private imports from first-party dependencies" }
+check-dependency-imports = { cmd = "python scripts/check_dependency_imports.py", help = "Check first-party dependency import boundaries" }
 
 # Pre-commit
 hooks = { cmd = "prek run --all-files", help = "Run all pre-commit hooks" }

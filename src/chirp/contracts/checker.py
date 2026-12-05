@@ -560,6 +560,11 @@ def check_hypermedia_surface(app: App, *, deploy: bool = False) -> CheckResult:
     result.issues.extend(check_plugin_quarantine(snapshot.plugin_quarantines))
     result.issues.extend(check_debug_wiring(snapshot.debug_wiring))
     result.issues.extend(check_template_declarations(snapshot._hypermedia_program))
+    result.issues.extend(
+        check_mcp_legacy_offramp(
+            getattr(app, "tools", None), mcp_path=getattr(app.config, "mcp_path", "/mcp")
+        )
+    )
     from chirp.contracts.rules_signal_backplane import check_signal_bus_single_worker
 
     result.issues.extend(
@@ -867,13 +872,6 @@ def check_hypermedia_surface(app: App, *, deploy: bool = False) -> CheckResult:
                 middleware_list,
                 snapshot.extras.get("webmcp_compile_diagnostics", ()),
                 snapshot.extras.get("webmcp_valid_tools", ()),
-            )
-        )
-        tool_registry = getattr(getattr(app, "_runtime_state", None), "tool_registry", None)
-        result.issues.extend(
-            check_mcp_legacy_offramp(
-                tool_registry,
-                mcp_path=getattr(getattr(app, "config", None), "mcp_path", "/mcp"),
             )
         )
         result.issues.extend(check_oob_targets(template_sources, all_ids))

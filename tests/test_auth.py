@@ -812,7 +812,7 @@ def _revoc_claims(token: str) -> dict[str, object]:
 
 
 def _revoc_app(store: TokenRevocationStore, with_claims: bool = True) -> App:
-    app = App()
+    app = App(AppConfig(audit_sink="custom"))
     app.add_middleware(
         AuthMiddleware(
             AuthConfig(

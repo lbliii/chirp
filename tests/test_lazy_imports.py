@@ -170,6 +170,67 @@ def _modules_after(import_stmt: str) -> set[str]:
     return set(out.stdout.split())
 
 
+@pytest.mark.parametrize(
+    ("statement", "unrelated_package"),
+    [
+        ("from chirp.data import Database", "chirp.contracts"),
+        ("from chirp.contracts import check_hypermedia_surface", "chirp.data"),
+    ],
+)
+def test_data_and_contracts_import_independently(statement: str, unrelated_package: str) -> None:
+    assert unrelated_package not in _modules_after(statement)
+
+
+def test_html_inject_does_not_import_the_asgi_response_sender() -> None:
+    assert "chirp.server.sender" not in _modules_after("from chirp.middleware import HTMLInject")
+
+
+def test_app_import_defers_devtools_assets_until_the_debug_script_is_served() -> None:
+    # Observe a fresh interpreter: importing this suite resolves the public registry.
+    code = """
+import asyncio
+from pathlib import Path
+import sys
+from threading import get_ident
+
+asset_reads = []
+
+def observe(event, args):
+    if event == "open" and isinstance(args[0], str):
+        path = Path(args[0])
+        if path.suffix == ".js" and path.parent.parts[-2:] == ("devtools", "js"):
+            asset_reads.append((path.name, get_ident()))
+
+sys.addaudithook(observe)
+from chirp import App, AppConfig
+assert not asset_reads, f"App imported DevTools assets: {asset_reads}"
+
+from chirp.testing import TestClient
+
+async def main():
+    app = App(AppConfig(debug=True))
+    async with TestClient(app) as client:
+        assert not asset_reads, f"DevTools assets opened before the first request: {asset_reads}"
+        first = await client.get("/__chirp/debug/htmx.js")
+        reads = asset_reads.copy()
+        second = await client.get("/__chirp/debug/htmx.js")
+    assert first.status == second.status == 200
+    assert first.content_type.startswith("application/javascript")
+    assert "__chirpHtmxDebugBooted" in first.text
+    assert first.text == second.text
+    assert {name for name, _ in reads} == {
+        "state.js", "helpers.js", "highlight.js", "collectors.js", "ui.js", "inspector.js", "errors.js"
+    }, reads
+    assert reads == asset_reads, asset_reads
+    assert all(thread != get_ident() for _, thread in reads), reads
+    from chirp.server.htmx_debug import HTMX_DEBUG_BOOT_JS
+    assert HTMX_DEBUG_BOOT_JS == first.text
+
+asyncio.run(main())
+"""
+    subprocess.run([sys.executable, "-c", code], check=True)
+
+
 @pytest.mark.issue(973)
 def test_import_chirp_does_not_import_skill() -> None:
     """``import chirp`` must not eagerly load the provisional skill submodule."""

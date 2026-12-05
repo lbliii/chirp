@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 import pytest
-from kida.environment.exceptions import TemplateNotFoundError
+from kida.exceptions import TemplateNotFoundError
 
 from chirp import (
     AnnouncementHandoff,

@@ -161,7 +161,7 @@ class TestExtractTemplateContext:
         assert _extract_template_context(RuntimeError("oops")) is None
 
     def test_template_syntax_error(self) -> None:
-        from kida.environment.exceptions import TemplateSyntaxError
+        from kida.exceptions import TemplateSyntaxError
 
         exc = TemplateSyntaxError(
             "Unexpected token",
@@ -177,7 +177,7 @@ class TestExtractTemplateContext:
         assert "Unexpected token" in ctx["message"]
 
     def test_template_runtime_error(self) -> None:
-        from kida.environment.exceptions import TemplateRuntimeError
+        from kida.exceptions import TemplateRuntimeError
 
         exc = TemplateRuntimeError(
             "'NoneType' has no attribute 'title'",
@@ -196,7 +196,7 @@ class TestExtractTemplateContext:
         assert ctx["suggestion"] is not None
 
     def test_undefined_error(self) -> None:
-        from kida.environment.exceptions import UndefinedError
+        from kida.exceptions import UndefinedError
 
         exc = UndefinedError("titl", template="page.html", lineno=3)
         ctx = _extract_template_context(exc)
@@ -206,7 +206,7 @@ class TestExtractTemplateContext:
         assert ctx["template"] == "page.html"
 
     def test_template_not_found_error(self) -> None:
-        from kida.environment.exceptions import TemplateNotFoundError
+        from kida.exceptions import TemplateNotFoundError
 
         exc = TemplateNotFoundError("missing.html")
         ctx = _extract_template_context(exc)
@@ -434,7 +434,7 @@ class TestRenderDebugPageFull:
 
     def test_kida_template_error_panel_branding(self) -> None:
         """Template error panel shows Kida branding (not generic 'Template Error')."""
-        from kida.environment.exceptions import TemplateRuntimeError
+        from kida.exceptions import TemplateRuntimeError
 
         exc = TemplateRuntimeError(
             "test error",
@@ -447,7 +447,7 @@ class TestRenderDebugPageFull:
     def test_prefers_cause_template_context(self) -> None:
         """When __cause__ has template context, debug page uses it over wrapper."""
         from kida._types import Token, TokenType
-        from kida.environment.exceptions import TemplateRuntimeError
+        from kida.exceptions import TemplateRuntimeError
         from kida.parser.errors import ParseError
 
         token = Token(TokenType.NAME, "x", lineno=5, col_offset=10)
@@ -515,7 +515,7 @@ class TestPlainErrorMessage:
     """_plain_error_message strips ANSI codes from Kida errors."""
 
     def test_kida_error_has_no_ansi_codes(self) -> None:
-        from kida.environment.exceptions import TemplateRuntimeError, build_source_snippet
+        from kida.exceptions import TemplateRuntimeError, build_source_snippet
 
         snippet = build_source_snippet("<p>{{ 1 / 0 }}</p>", 1)
         exc = TemplateRuntimeError(
@@ -536,7 +536,7 @@ class TestPlainErrorMessage:
         assert plain == "something went wrong"
 
     def test_html_error_message_strips_ansi(self) -> None:
-        from kida.environment.exceptions import UndefinedError, build_source_snippet
+        from kida.exceptions import UndefinedError, build_source_snippet
 
         snippet = build_source_snippet(
             '<a href="{{ build_search_url(query=q) }}">x</a>',
@@ -568,7 +568,7 @@ class TestRenderDebugPageTemplateErrors:
     """Debug page renders kida template errors with rich context."""
 
     def test_syntax_error_shows_template_panel(self) -> None:
-        from kida.environment.exceptions import TemplateSyntaxError
+        from kida.exceptions import TemplateSyntaxError
 
         exc = TemplateSyntaxError("Unexpected end tag", lineno=3, name="layout.html")
         html = render_debug_page(exc, _make_request())
@@ -577,7 +577,7 @@ class TestRenderDebugPageTemplateErrors:
         assert "Unexpected end tag" in html
 
     def test_undefined_error_shows_variable(self) -> None:
-        from kida.environment.exceptions import UndefinedError
+        from kida.exceptions import UndefinedError
 
         exc = UndefinedError("titl", template="page.html", lineno=5)
         html = render_debug_page(exc, _make_request())
@@ -585,7 +585,7 @@ class TestRenderDebugPageTemplateErrors:
         assert "UndefinedError" in html
 
     def test_undefined_error_html_has_no_ansi(self) -> None:
-        from kida.environment.exceptions import UndefinedError, build_source_snippet
+        from kida.exceptions import UndefinedError, build_source_snippet
 
         snippet = build_source_snippet(
             '<a href="{{ build_search_url(query=current_query) }}">x</a>',
@@ -610,7 +610,7 @@ class TestRenderDebugPageTemplateErrors:
         assert "Template stack" in html
 
     def test_runtime_error_shows_suggestion(self) -> None:
-        from kida.environment.exceptions import TemplateRuntimeError
+        from kida.exceptions import TemplateRuntimeError
 
         exc = TemplateRuntimeError(
             "NoneType error",

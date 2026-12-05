@@ -869,6 +869,38 @@ class TestMigrations:
 
 
 class TestListen:
+    async def test_listen_uses_a_dedicated_driver_connection(self, monkeypatch) -> None:
+        from unittest.mock import AsyncMock
+
+        from chirp.data.drivers import _pelt
+
+        connection = AsyncMock()
+
+        async def notify(channel, callback):
+            callback(connection, 1, channel, "42")
+
+        connection.add_listener.side_effect = notify
+        connect = AsyncMock(return_value=connection)
+        monkeypatch.setattr(_pelt, "connect", connect)
+        monkeypatch.setattr(_pelt, "create_pool", AsyncMock(return_value=AsyncMock()))
+        # A facade bypass must fail offline instead of opening a real socket.
+        monkeypatch.setattr(_pelt.pool, "connect", AsyncMock(side_effect=AssertionError("bypass")))
+
+        dsn = "postgresql://localhost/example"
+        db = Database(dsn)
+        async with db:
+            notifications = db.listen("orders")
+            try:
+                assert await anext(notifications) == Notification("orders", "42")
+            finally:
+                await notifications.aclose()
+
+        connect.assert_awaited_once_with(dsn)
+        connection.remove_listener.assert_awaited_once_with(
+            *connection.add_listener.await_args.args
+        )
+        connection.close.assert_awaited_once_with()
+
     async def test_listen_raises_on_sqlite(self, db) -> None:
         """LISTEN/NOTIFY is PostgreSQL-only — SQLite raises DataError."""
         with pytest.raises(DataError, match="PostgreSQL feature"):

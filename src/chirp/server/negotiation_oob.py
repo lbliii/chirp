@@ -129,7 +129,7 @@ def render_shell_actions_oob(
     shell_actions_renderer: ShellActionsRenderer | None = None,
 ) -> str:
     """Render shell action OOB markup for boosted layout navigations."""
-    from kida.environment.exceptions import TemplateNotFoundError
+    from kida.exceptions import TemplateNotFoundError
 
     renderer = shell_actions_renderer or DEFAULT_SHELL_ACTIONS_RENDERER
     actions = normalize_shell_actions(context.get(SHELL_ACTIONS_CONTEXT_KEY))
@@ -247,7 +247,7 @@ class _KidaBlockAdapter(KidaAdapter):
     """KidaAdapter with error handling for layout contract discovery."""
 
     def template_metadata(self, template: str) -> object | None:
-        from kida.environment.exceptions import TemplateNotFoundError, TemplateSyntaxError
+        from kida.exceptions import TemplateNotFoundError, TemplateSyntaxError
 
         try:
             return self._env.get_template(template).template_metadata()

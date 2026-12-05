@@ -44,7 +44,7 @@ import typing
 from collections.abc import AsyncIterator, Iterator, Mapping, Sequence
 from typing import TYPE_CHECKING, Any, TypeVar, get_args, get_origin
 
-from chirp.contracts.rules_data_shapes import _parse_select_columns, _strip_sql_comments
+from chirp._internal.sql_projection import parse_select_columns, strip_sql_comments
 from chirp.data.errors import ShapeError
 
 if TYPE_CHECKING:
@@ -483,7 +483,7 @@ def shape(
         # decoration so it covers parent AND every nested-child SQL (each child is
         # itself @shape-decorated), at the earliest point -- the feature's posture.
         _reject_reserved_placeholders(sql, shape_name=name if name is not None else cls.__name__)
-        parsed = _parse_select_columns(sql)
+        parsed = parse_select_columns(sql)
         columns = parsed if parsed is not None else ()
         registry_name = name if name is not None else cls.__name__
         nested_children = _collect_nested(cls)
@@ -569,7 +569,7 @@ def _bind_params(sql: str, driver: str, params: Mapping[str, Any]) -> tuple[str,
 # dynamic) fails loud at startup.
 
 # A scoped shape's SQL is "injectable" only when it is the same simple
-# single-SELECT shape _parse_select_columns trusts: no CTE (WITH), no compound
+# single-SELECT shape parse_select_columns trusts: no CTE (WITH), no compound
 # (UNION/INTERSECT/EXCEPT). We additionally require a recognizable FROM so the
 # WHERE clause can be located. Clause-position decisions (where the WHERE is,
 # where the trailing GROUP/ORDER/LIMIT tail starts) are made by the paren-depth
@@ -689,7 +689,7 @@ def _scope_injectable(sql: str) -> bool:
 
     Un-injectable (opaque) when the SQL is a CTE (``WITH``), a compound query
     (``UNION``/``INTERSECT``/``EXCEPT``), a ``SELECT *`` / expression projection
-    the injector cannot reason about (``_parse_select_columns`` returns
+    the injector cannot reason about (``parse_select_columns`` returns
     ``None``), lacks an analyzable ``FROM``, or -- per finding #6 -- has an outer
     query whose WHERE/FROM is not a single analyzable target (derived table /
     FROM-subquery / correlated subquery / more than one depth-0 WHERE). A scoped
@@ -698,14 +698,9 @@ def _scope_injectable(sql: str) -> bool:
     derived-table`` cannot be injected, so the compiler must refuse rather than
     ship an unscoped query.
     """
-    # Run the compound/CTE/FROM keyword gates over COMMENT-STRIPPED SQL (finding
-    # F2): a scoped shape whose SQL merely MENTIONS ``WITH``/``UNION``/etc. inside
-    # a ``-- ...`` or ``/* ... */`` comment is NOT a compound query and must not be
-    # false-rejected as opaque. Reuse the shared string-literal-aware comment
-    # stripper from rules_data_shapes (the same one _parse_select_columns uses) --
-    # no third hand-rolled comment lexer (finding A2). Offsets are irrelevant here
-    # (these gates only need a boolean), so the length-changing strip is safe.
-    stripped = _strip_sql_comments(sql)
+    # A SQL comment can mention a compound-query keyword. These gates only
+    # inspect tokens, so removing comments here need not preserve offsets.
+    stripped = strip_sql_comments(sql)
     if re.match(r"\s*WITH\b", stripped, re.IGNORECASE):
         return False
     if re.search(r"\b(?:UNION|INTERSECT|EXCEPT)\b", stripped, re.IGNORECASE):
@@ -713,7 +708,7 @@ def _scope_injectable(sql: str) -> bool:
     if _FROM_RE.search(stripped) is None:
         return False
     # Opaque projection (SELECT * / expression) -> cannot safely scope-inject.
-    if _parse_select_columns(sql) is None:
+    if parse_select_columns(sql) is None:
         return False
     # Outer-query analyzability gate (#6): reject derived-table / FROM-subquery /
     # correlated-subquery / multi-WHERE outer queries the simple injector cannot

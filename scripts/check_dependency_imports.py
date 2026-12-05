@@ -1,4 +1,4 @@
-"""Reject static imports of private names from sibling packages."""
+"""Reject private sibling-package imports and the deprecated Kida exception shim."""
 
 from __future__ import annotations
 
@@ -56,9 +56,16 @@ def _is_private(name: str) -> bool:
     return name.startswith("_") and not (name.startswith("__") and name.endswith("__"))
 
 
-def _is_private_dependency_import(name: str) -> bool:
+def _dependency_import_error(name: str) -> str | None:
     package, *parts = name.split(".")
-    return package in FIRST_PARTY_PACKAGES and any(_is_private(part) for part in parts)
+    if package in FIRST_PARTY_PACKAGES and any(_is_private(part) for part in parts):
+        return (
+            f"private dependency import {name!r}. "
+            "Use a documented public import or request a public API from the dependency."
+        )
+    if name == "kida.environment.exceptions" or name.startswith("kida.environment.exceptions."):
+        return f"deprecated dependency import {name!r}. Use 'kida.exceptions' instead."
+    return None
 
 
 def _raise_walk_error(error: OSError) -> NoReturn:
@@ -102,15 +109,11 @@ def main() -> int:
             )
             return 2
         for line, name in sorted(_imports(tree)):
-            if _is_private_dependency_import(name):
-                print(
-                    f"{filename}:{line}: private dependency import {name!r}. "
-                    "Use a documented public import or request a public API from the dependency.",
-                    file=sys.stderr,
-                )
+            if error := _dependency_import_error(name):
+                print(f"{filename}:{line}: {error}", file=sys.stderr)
                 status = 1
     if status == 0:
-        print(f"Checked {len(paths)} Python files for private dependency imports.")
+        print(f"Checked {len(paths)} Python files for dependency import violations.")
     return status
 
 

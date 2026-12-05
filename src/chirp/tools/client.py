@@ -5,11 +5,16 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from chirp.errors import ProviderNotInstalledError
 from chirp.tools.registry import McpToolInfo, ToolDef, ToolRegistry
 
 
 class MCPClient:
-    """HTTP JSON-RPC client for a remote MCP server's tool surface."""
+    """HTTP JSON-RPC client for a remote MCP server's tool surface.
+
+    Remote requests require `httpx>=0.27.0`. The first request raises
+    `ProviderNotInstalledError` if the transport is missing.
+    """
 
     __slots__ = ("_headers", "_registry", "_url")
 
@@ -93,9 +98,14 @@ class MCPClient:
         return merged
 
     async def _rpc(self, method: str, params: dict[str, Any]) -> dict[str, Any]:
-        from chirp.ai._providers import _get_httpx
+        try:
+            import httpx
+        except ModuleNotFoundError as exc:
+            if exc.name != "httpx":
+                raise
+            msg = "MCPClient requires httpx for remote tool requests. Install 'httpx>=0.27.0'."
+            raise ProviderNotInstalledError(msg) from exc
 
-        httpx = _get_httpx()
         payload = {"jsonrpc": "2.0", "id": 1, "method": method, "params": params}
         async with httpx.AsyncClient() as client:
             response = await client.post(

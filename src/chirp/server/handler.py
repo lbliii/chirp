@@ -12,6 +12,7 @@ from contextvars import Token
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any, Literal
 
+from anyio.to_thread import run_sync
 from kida import Environment
 
 from chirp._internal.asgi import Receive, Scope, Send
@@ -33,9 +34,9 @@ from chirp.server.debug_runtime import (
     render_debug_traces_json,
 )
 from chirp.server.devtools import (
-    DEVTOOLS_BOOT_JS,
     DEVTOOLS_BOOT_PATH,
     HIGHLIGHT_PATH,
+    _get_boot_script,
     handle_highlight_request,
 )
 from chirp.server.errors import handle_http_error, handle_internal_error
@@ -334,7 +335,7 @@ def create_request_handler(
             return _internal_response(
                 req,
                 Response(
-                    body=DEVTOOLS_BOOT_JS,
+                    body=await run_sync(_get_boot_script),
                     content_type="application/javascript; charset=utf-8",
                     render_intent="full_page",
                 ),

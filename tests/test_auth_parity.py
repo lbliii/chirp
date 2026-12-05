@@ -17,7 +17,7 @@ from dataclasses import dataclass
 
 import pytest
 
-from chirp import App
+from chirp import App, AppConfig
 from chirp.middleware.auth import (
     AuthConfig,
     AuthMiddleware,
@@ -199,7 +199,7 @@ class TestSharedCorePermissions:
 
 
 def _decorator_app() -> App:
-    app = App()
+    app = App(AppConfig(audit_sink="custom"))
     app.add_middleware(SessionMiddleware(SessionConfig(secret_key="parity-secret")))
     app.add_middleware(
         AuthMiddleware(
@@ -221,7 +221,7 @@ def _decorator_app() -> App:
 def _declarative_app() -> App:
     """An app whose route runs the DECLARATIVE gate inline, mirroring how
     ``app/registry.py`` awaits ``enforce_route_meta_auth`` per mounted page."""
-    app = App()
+    app = App(AppConfig(audit_sink="custom"))
     app.add_middleware(SessionMiddleware(SessionConfig(secret_key="parity-secret")))
     app.add_middleware(
         AuthMiddleware(
@@ -252,7 +252,7 @@ def is_owner(user, request) -> bool:
 def _policy_decorator_app() -> App:
     """Imperative path: ``@requires(policy=is_owner)`` names the policy by
     ``is_owner.__name__`` == ``"is_owner"``."""
-    app = App()
+    app = App(AppConfig(audit_sink="custom"))
     app.add_middleware(SessionMiddleware(SessionConfig(secret_key="parity-secret")))
     app.add_middleware(AuthMiddleware(AuthConfig(verify_token=_verify_token, login_url="/login")))
 
@@ -267,7 +267,7 @@ def _policy_decorator_app() -> App:
 def _policy_declarative_app() -> App:
     """Declarative path: ``AuthSpec(policy="is_owner")`` resolved against a
     registered policy named ``"is_owner"`` (== the callable's ``__name__``)."""
-    app = App()
+    app = App(AppConfig(audit_sink="custom"))
     app.add_middleware(SessionMiddleware(SessionConfig(secret_key="parity-secret")))
     app.add_middleware(AuthMiddleware(AuthConfig(verify_token=_verify_token, login_url="/login")))
 
@@ -287,7 +287,7 @@ def _policy_declarative_app() -> App:
 def _scope_declarative_app(scopes: tuple[str, ...], mode: str = "all") -> App:
     """Declarative path: ``AuthSpec(scopes=...)`` enforced inline, mirroring the
     page wrapper. Scopes gate the machine-auth axis via the shared core."""
-    app = App()
+    app = App(AppConfig(audit_sink="custom"))
     app.add_middleware(SessionMiddleware(SessionConfig(secret_key="parity-secret")))
     app.add_middleware(AuthMiddleware(AuthConfig(verify_token=_verify_token, login_url="/login")))
 
