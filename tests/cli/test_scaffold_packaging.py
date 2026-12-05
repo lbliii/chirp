@@ -44,6 +44,7 @@ def test_generated_metadata_declares_existing_files(tmp_path: Path, monkeypatch,
         assert all((project / file).is_file() for file in files)
     readme = (project / "README.md").read_text()
     assert "uv sync --locked" in readme
+    assert readme.index("export CHIRP_SECRET_KEY=") < readme.index("uv run chirp dev")
     sources = metadata.get("tool", {}).get("uv", {}).get("sources", {})
     if profile in ("minimal", "skill"):
         assert "bengal-chirp" not in sources
