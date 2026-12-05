@@ -253,16 +253,25 @@ jobs:
           tests/interop/test_query_wire.py
           -q --tb=short --timeout=120
 
-      - name: Repeat HTTP/1.1 redirect exchanges
-        env:
-          CHIRP_QUERY_TRACE_ASGI: "1"
+      # Temporary diagnostic for full-suite failures. Remove before merging.
+      - name: Parallel HTTP/1.1 redirect experiment
         run: |
-          for attempt in {1..12}; do
-            echo "QUERY redirect exchange ${attempt}/12"
-            uv run --no-sync pytest \
-              tests/interop/test_query_wire.py::test_query_redirects_preserve_or_switch_method_per_status \
-              -q --tb=short --timeout=60
-          done
+          experiment_dir=$(mktemp -d "$RUNNER_TEMP/query-redirect.XXXXXX")
+          cat > "$experiment_dir/test_query_redirect_experiment.py" <<'PY'
+          import pytest
+
+          from tests.interop.test_query_wire import (
+              test_query_redirects_preserve_or_switch_method_per_status as redirect_exchange,
+          )
+
+          @pytest.mark.parametrize("_trial", range(1, 101))
+          def test_redirect_exchange(_trial: int) -> None:
+              redirect_exchange()
+          PY
+          PYTHONPATH="$PWD" uv run --no-sync pytest \
+            "$experiment_dir/test_query_redirect_experiment.py" \
+            -q --tb=short --timeout=60 -n 4 --dist loadgroup \
+            --cov --cov-report=term --cov-fail-under=0
 
   # Argon2 authentication capability proof (issue #909). Default installs keep
   # chirp[auth] optional (stdlib scrypt fallback); this specialized lane

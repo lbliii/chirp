@@ -6,7 +6,6 @@ import asyncio
 import datetime as dt
 import hashlib
 import logging
-import os
 import shutil
 import socket
 import ssl
@@ -317,10 +316,9 @@ def test_query_redirects_preserve_or_switch_method_per_status() -> None:
 
         await app(scope, receive, trace_send)
 
-    server_app = trace_asgi if os.environ.get("CHIRP_QUERY_TRACE_ASGI") == "1" else app
     try:
         with (
-            TestServer(server_app) as server,
+            TestServer(trace_asgi) as server,
             httpx.Client(
                 follow_redirects=True,
                 trust_env=False,

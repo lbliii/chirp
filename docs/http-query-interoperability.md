@@ -30,12 +30,11 @@ It does not promote QUERY to a stable or universally deployable feature.
 The dedicated `query-interop` CI job uses Linux CPython 3.14t with the GIL
 disabled. It installs `bengal-pounce[h2,h3]==0.9.3`, `httpx[http2]`, Uvicorn
 0.32.0, and the Ubuntu runner's Nginx package. The job verifies the Pounce
-version and GIL state before running the matrix. It then runs 12 more
-independent HTTP/1.1 redirect exchanges and fails on any failed exchange.
-Transport errors show which redirect hops HTTPX attempted and which response
-statuses it received. The repeat step also records the ASGI request method,
-path, and response start. Neither diagnostic captures request contents.
-The browser job installs Chromium through Playwright and runs the CORS proof.
+version and GIL state before running the matrix. On a redirect transport
+failure, the wire test reports the hops HTTPX attempted, the statuses it
+received, and the ASGI request and response-start events. The diagnostic
+records methods, paths, and statuses. The browser job installs Chromium
+through Playwright and runs the CORS proof.
 
 Run the non-browser matrix locally with:
 
