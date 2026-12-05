@@ -115,7 +115,12 @@ def check_at_git_ref(
 
             env = os.environ.copy()
             env.setdefault("CHIRP_SKIP_CONTRACT_CHECKS", "1")
-            env["PYTHONPATH"] = str(worktree) + os.pathsep + env.get("PYTHONPATH", "")
+            # Import the base revision's flat or src-layout packages before
+            # the candidate checkout's editable install and its PYTHONPATH.
+            paths = [str(worktree), str(worktree / "src")]
+            if inherited_path := env.get("PYTHONPATH"):
+                paths.append(inherited_path)
+            env["PYTHONPATH"] = os.pathsep.join(paths)
 
             proc = subprocess.run(  # noqa: S603
                 cmd,

@@ -21,6 +21,47 @@ def test_find_git_root() -> None:
 
 
 @pytest.mark.issue(344)
+def test_check_at_git_ref_imports_src_packages_from_baseline(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    src = tmp_path / "src"
+    framework = src / "chirp"
+    framework.mkdir(parents=True)
+    framework_version = framework / "__init__.py"
+    framework_version.write_text('revision = "baseline"\n')
+    app = src / "sample_app.py"
+    app.write_text('revision = "baseline"\n')
+    (framework / "cli.py").write_text(
+        "import json\n"
+        "import sys\n"
+        "from importlib import import_module\n"
+        "from chirp import revision\n"
+        "app = import_module(sys.argv[2].split(':')[0])\n"
+        "print(json.dumps({'framework': revision, 'app': app.revision}))\n"
+    )
+
+    git = [
+        "git",
+        "-c",
+        "user.name=Test",
+        "-c",
+        "user.email=test@example.invalid",
+        "-c",
+        "commit.gpgsign=false",
+        "-c",
+        "core.hooksPath=/dev/null",
+    ]
+    for args in (["init", "-q"], ["add", "src"], ["commit", "-qm", "baseline"]):
+        subprocess.run([*git, *args], cwd=tmp_path, check=True)
+
+    framework_version.write_text('revision = "candidate"\n')
+    app.write_text('revision = "candidate"\n')
+    monkeypatch.setenv("PYTHONPATH", str(src))
+    payload = check_at_git_ref("sample_app:app", "HEAD", repo_root=tmp_path)
+    assert payload == {"framework": "baseline", "app": "baseline"}
+
+
+@pytest.mark.issue(344)
 def test_check_at_git_ref_matches_current_head() -> None:
     pytest.importorskip("chirp_ui")
     repo_root = find_git_root()
