@@ -30,7 +30,7 @@ MIGRATIONS_DIR = Path(__file__).parent / "migrations"
 DB_PATH = Path(os.environ.get("CHIRP_DASHBOARD_DB", str(Path(__file__).parent / "dashboard.db")))
 
 app = App(
-    config=AppConfig(template_dir=TEMPLATES_DIR, debug=True, worker_mode="async"),
+    config=AppConfig(template_dir=TEMPLATES_DIR, debug=True, worker_mode="async", htmx=True),
     db=f"sqlite:///{DB_PATH}",
     migrations=str(MIGRATIONS_DIR),
 )
@@ -175,14 +175,21 @@ def events():
         while True:
             await asyncio.sleep(random.uniform(2.0, 5.0))
 
-            # Create a new order in the database
             order = await create_random_order()
+            orders = await get_recent_orders()
             stats = await get_stats()
 
-            # Push rendered HTML fragments via SSE
-            # htmx swaps these into the correct DOM locations
-            yield Fragment("dashboard.html", "order_row", order=order)
-            yield Fragment("dashboard.html", "stats_bar", stats=stats)
+            yield Fragment(
+                "dashboard.html",
+                "orders_table",
+                target="orders_table",
+                swap="outerHTML",
+                orders=orders,
+                newest_order_id=order.id,
+            )
+            yield Fragment(
+                "dashboard.html", "stats_bar", target="stats_bar", swap="outerHTML", stats=stats
+            )
 
     return EventStream(generate())
 
