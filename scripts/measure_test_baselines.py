@@ -60,6 +60,7 @@ COLLECT_GROUPS: dict[str, list[str]] = {
         "examples/standalone/htmx_managed/test_browser_smoke.py",
         "examples/standalone/contacts/test_browser_smoke.py",
         "examples/standalone/reactive_tasks/test_browser_smoke.py",
+        "examples/standalone/sse_reconnect/test_browser_smoke.py",
         "examples/standalone/nojs_floor/test_browser_smoke.py",
         "examples/standalone/query_search/test_browser_smoke.py",
         "examples/standalone/sse/test_browser_smoke.py",

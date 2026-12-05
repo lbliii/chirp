@@ -1,31 +1,21 @@
-# SSE Reconnect — App-Owned-Cursor Recovery
+# SSE Reconnect
 
-When a browser's `EventSource` drops and reconnects, it resends the id of the
-last event it saw in the `Last-Event-ID` request header. This example shows the
-**app-owned recovery** pattern: Chirp READS that header and exposes it to the
-generator (`request.headers.get("last-event-id")`), but keeps **no server-side
-event buffer**. The app owns a small append-only event log with monotonic ids
-and replays only the events the client missed.
+This example uses Chirp’s managed htmx 4 SSE runtime to append deploy cards to
+a live feed. If the connection drops before the feed finishes, htmx retries
+the request with the last SSE event ID in its `Last-Event-ID` header.
 
-This is the bright line. The framework never buffers or replays SSE events
-per connection — that would be per-connection server state. Recovery is an
-application query against an application-owned store.
+The app owns the event log and decides what to replay. A fresh connection
+receives the entire log. On retry, the app reads `Last-Event-ID` from the
+request and sends only the events with IDs greater than that cursor. Chirp
+relays the stream without keeping a replay buffer.
 
-See `docs/rfcs/007-sse-last-event-id-recovery.md` for the boundary rationale.
+The `sse_scope` macro connects to `/events` and appends unnamed HTML events to
+`#deploy-feed`. The app renders each card with `app.render(...)` and wraps the
+HTML in an `SSEEvent` so it can set the wire-level `id:` field. When the log is
+drained, Chirp emits the configured `close` event and htmx stops retrying.
 
-## How It Works
-
-- Each event is an `SSEEvent` with a monotonic `id` (the reconnect cursor) and
-  an `event` name (`deploy`) that the page listens for via `sse-swap="deploy"`.
-  The rendered HTML fragment rides in the event's `data`.
-- A fresh tab sends no `Last-Event-ID`, so the app replays the whole log.
-- A reconnect sends the last id it saw; the app's recovery query
-  (`_events_after`) returns only events past that cursor — no duplicates, no
-  full re-send.
-
-The cursor only travels on the SSE `id:` field, and only `SSEEvent` carries an
-`id` — a bare `Fragment` event does not. That is why this example renders the
-fragment with `app.render(...)` and ships it inside an `SSEEvent`.
+See [the Last-Event-ID recovery RFC](../../../docs/rfcs/007-sse-last-event-id-recovery.md)
+for the recovery contract.
 
 ## Run
 
@@ -33,12 +23,13 @@ fragment with `app.render(...)` and ships it inside an `SSEEvent`.
 PYTHONPATH=src python examples/standalone/sse_reconnect/app.py
 ```
 
-Open the page, watch events arrive, then briefly stop the server (or kill the
-network). On reconnect the browser resends `Last-Event-ID` and only the gap is
-replayed.
+Open the address printed by the server. To try recovery, interrupt the
+connection after a card arrives and restore it before reloading the page.
+Set `SSE_DELAY=3` when starting the server to give yourself more time between
+cards.
 
 ## Test
 
 ```bash
-pytest examples/standalone/sse_reconnect/
+uv run pytest examples/standalone/sse_reconnect -q
 ```

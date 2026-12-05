@@ -133,7 +133,7 @@ def events(request):
 
     async def gen():
         for event in events_after(last_seen):       # app's recovery query
-            yield SSEEvent(data=render(event), event="deploy", id=str(event.id))
+            yield SSEEvent(data=render(event), id=str(event.id))
 
     return EventStream(gen())
 ```
@@ -147,7 +147,11 @@ Behavior:
 - **Garbage/old cursor**: the app decides — start from the beginning, start from
   the oldest retained event, or reject. The framework has no opinion.
 
-The verified test `tests/test_sse_integration.py:210` asserts exactly this:
+The managed htmx 4 example appends each unnamed HTML message to its feed. Its
+[Chromium test](../../examples/standalone/sse_reconnect/test_browser_smoke.py)
+checks the retry header, the replayed IDs, and the terminal close.
+
+The framework test `tests/test_sse_integration.py::TestSSEReconnectReplay` covers
 two events seen on the first connection, only the missed pair replayed on
 reconnect, and a full replay for a fresh tab.
 
