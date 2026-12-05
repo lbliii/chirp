@@ -41,7 +41,16 @@ from project_paths import ROOT
 
 from chirp import App, AppConfig, EventStream, Fragment, Request, Template, secure_stack
 
-app = App(AppConfig.from_env(template_dir=ROOT / "templates", csp_nonce_enabled=True, worker_mode="async"))
+app = App(
+    AppConfig.from_env(
+        htmx=True,
+        template_dir=ROOT / "templates",
+        static_dir=ROOT / "static",
+        csp_nonce_enabled=True,
+        worker_mode="async",
+        sse_close_event="close",
+    )
+)
 for middleware in secure_stack(app.config):
     app.add_middleware(middleware)
 
@@ -54,7 +63,6 @@ async def index(request: Request) -> Template:
 @app.route("/stream", referenced=True)
 async def stream(request: Request) -> EventStream:
     async def events():
-        # A browser may reconnect when this one-message stream closes.
         yield Fragment(
             "index.html", "stream_block", target="stream_block", text="Hello from SSE!"
         )
@@ -69,14 +77,15 @@ if __name__ == "__main__":
 SSE_INDEX_HTML = """\
 {% extends "chirp/layouts/boost.html" %}
 {% block title %}{{ greeting }}{% end %}
+{% block head %}<link rel="stylesheet" href="/static/style.css">{% end %}
 {% block content %}
 <h1>{{ greeting }}</h1>
-<p>Waiting for stream...</p>
+<p>The live greeting appears below when streaming is available.</p>
 {% end %}
 
 {% block sse_scope %}
 {% from "chirp/sse.html" import sse_scope %}
-{{ sse_scope("/stream", swap="stream_block", sink_class="sse-output") }}
+{{ sse_scope("/stream", swap="stream_block", sink_class="sse-output", close="close") }}
 {% end %}
 
 {% block stream_block %}

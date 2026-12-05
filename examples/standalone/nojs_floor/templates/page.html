@@ -4,9 +4,6 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>No-JS Floor &mdash; Notes</title>
-  <!-- htmx is the *enhancement*, not the floor. Delete this line (or block it
-       with CSP / NoScript) and every form below still works via 303 + 422. -->
-  <script src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.10/dist/htmx.min.js"></script>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
@@ -47,13 +44,12 @@
 </head>
 <body>
   <h1>Notes &mdash; No-JS Floor</h1>
-  {% block note_count %}
-  <p id="note-count" class="subtitle">{{ count }} note{{ 's' if count != 1 else '' }}</p>
-  {% endblock %}
+  <p id="note-count" class="subtitle">{% block note_count_text %}{{ count }} note{{ 's' if count != 1 else '' }}{% endblock %}</p>
 
   {% block create_form %}
   <form id="create-form" method="post" action="{{ url_for('notes.add') }}"
         hx-post="{{ url_for('notes.add') }}" hx-target="#note-list" hx-swap="outerHTML">
+    {% block create_fields %}
     <fieldset>
       <legend>New note</legend>
       <label for="new-title">Title</label>
@@ -67,6 +63,7 @@
 
       <button type="submit" class="btn-primary">Add note</button>
     </fieldset>
+    {% endblock %}
   </form>
   {% endblock %}
 
@@ -79,11 +76,11 @@
         {% if note.body %}<div class="note-body">{{ note.body }}</div>{% endif %}
         <div class="row-forms">
           {# Edit: plain POST form, pre-filled with current values. No JS needed. #}
-          <form class="edit" method="post" action="{{ url_for('notes.edit', note_id=note.id) }}"
+          <form id="edit-note-{{ note.id }}" class="edit" method="post" action="{{ url_for('notes.edit', note_id=note.id) }}"
                 hx-post="{{ url_for('notes.edit', note_id=note.id) }}"
                 hx-target="#note-list" hx-swap="outerHTML">
-            <input type="text" name="title" value="{{ note.title }}" aria-label="Edit title">
-            <input type="text" name="body" value="{{ note.body }}" aria-label="Edit body">
+            <input id="edit-title-{{ note.id }}" type="text" name="title" value="{{ note.title }}" aria-label="Edit title">
+            <input id="edit-body-{{ note.id }}" type="text" name="body" value="{{ note.body }}" aria-label="Edit body">
             <button type="submit" class="btn-primary">Save</button>
           </form>
           {# Delete: plain POST form (HTML forms can't issue DELETE). No JS needed. #}
@@ -108,14 +105,16 @@
      the block only produces markup when targeted as a fragment. #}
   {% set errors = errors ?? {} %}
   {% if (note ?? none) %}
-  <form class="edit" method="post" action="{{ url_for('notes.edit', note_id=note.id) }}">
+  <form id="edit-note-{{ note.id }}" class="edit" method="post" action="{{ url_for('notes.edit', note_id=note.id) }}"
+        hx-post="{{ url_for('notes.edit', note_id=note.id) }}"
+        hx-target="#note-list" hx-swap="outerHTML">
     <fieldset>
       <legend>Edit note</legend>
-      <label>Title</label>
-      <input type="text" name="title" value="{{ note.title }}">
+      <label for="edit-title-{{ note.id }}">Title</label>
+      <input id="edit-title-{{ note.id }}" type="text" name="title" value="{{ note.title }}">
       {% for msg in errors.get("title", []) %}<p class="field-error">{{ msg }}</p>{% endfor %}
-      <label>Body</label>
-      <input type="text" name="body" value="{{ note.body }}">
+      <label for="edit-body-{{ note.id }}">Body</label>
+      <input id="edit-body-{{ note.id }}" type="text" name="body" value="{{ note.body }}">
       {% for msg in errors.get("body", []) %}<p class="field-error">{{ msg }}</p>{% endfor %}
       <button type="submit" class="btn-primary">Save</button>
     </fieldset>

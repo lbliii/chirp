@@ -16,7 +16,14 @@ from pathlib import Path
 HTMX_VERSION = "4.0.2"
 SUPPORTED_VERSIONS = (HTMX_VERSION, "4.0.0-beta5")
 EXCLUDED_PATHS = frozenset(
-    {"site/public", "site/.bengal", "examples/standalone/devtools_htmx4/browser_assets"}
+    {
+        "build",
+        "dist",
+        "site/public",
+        "site/.bengal",
+        "examples/standalone/devtools_htmx4/browser_assets",
+        "tests/cli/browser_assets",
+    }
 )
 SUPPORTED_EXTENSIONS = frozenset(
     {".html", ".php", ".js", ".ts", ".jinja", ".jinja2", ".j2", ".erb", ".hbs"}

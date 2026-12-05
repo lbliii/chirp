@@ -146,7 +146,8 @@ full-page and HTMX responses. Include the CSP-safe runtime once in the shell:
 {{ live_region() }}
 ```
 
-Focus is delivered as `HX-Trigger-After-Settle` event `chirp:focus` (not inline
-`hx-on` handlers). Title updates use the existing document-title OOB id; live
-announcements target `#chirp-announcements`.
+The runtime moves focus after the swap settles. Managed htmx 4 reads the
+focus target and fallback from the returned HTML. With htmx 2, Chirp sends
+the `chirp:focus` event in `HX-Trigger-After-Settle`. Title updates use the
+document-title OOB id, and announcements target `#chirp-announcements`.
 

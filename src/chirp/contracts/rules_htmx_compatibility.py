@@ -578,7 +578,9 @@ def _check_template_drift(
                         severity=Severity.ERROR,
                     )
                 )
-            elif attribute.name == "hx-disable":
+            # A selector names the controls to disable during a v4 request.
+            # The bare v2 spelling disabled htmx throughout the subtree.
+            elif attribute.name == "hx-disable" and not attribute.value.strip():
                 issues.append(
                     _drift_issue(
                         template,
@@ -588,7 +590,24 @@ def _check_template_drift(
                             "the name changed meaning from ignoring a subtree to disabling controls, "
                             "so browser behavior is ambiguous"
                         ),
-                        remediation="rename the htmx 2 use to 'hx-ignore' before previewing htmx 4",
+                        remediation="use 'hx-ignore' for a subtree or supply a selector to disable a control",
+                        line=attribute.line,
+                        severity=Severity.ERROR,
+                    )
+                )
+            elif (
+                preview is not None
+                and preview.version == HTMX4_GA_VERSION
+                and attribute.name == "hx-select"
+                and attribute.value.strip() == "unset"
+            ):
+                issues.append(
+                    _drift_issue(
+                        template,
+                        tier=tier,
+                        construct='hx-select="unset"',
+                        consequence="htmx 4.0.2 treats 'unset' as a selector and can swap empty HTML",
+                        remediation="scope hx-select to navigation or select an element in the returned fragment",
                         line=attribute.line,
                         severity=Severity.ERROR,
                     )
@@ -723,7 +742,7 @@ def _check_template_drift(
                 tier=tier,
                 construct=attribute.name,
                 consequence="htmx 2 does not implement this htmx 4 construct, so the behavior is inert",
-                remediation="use the htmx 2 equivalent or select the exact htmx 4 preview tier",
+                remediation="use the htmx 2 equivalent or select the managed htmx 4 tier",
                 line=attribute.line,
                 severity=Severity.ERROR,
             )
@@ -737,7 +756,7 @@ def _check_template_drift(
                 tier=tier,
                 construct=event,
                 consequence="htmx 2 does not emit this htmx 4 lifecycle event",
-                remediation="listen for the htmx 2 event name or select the preview tier",
+                remediation="listen for the htmx 2 event name or select managed htmx 4",
                 line=line,
                 severity=Severity.ERROR,
             )
@@ -875,7 +894,7 @@ def _check_preview_bundle(
             _issue(
                 template,
                 f"Htmx 4 core declares {detected!r}. Set data-chirp-htmx-version on "
-                f"core to a supported exact preview pin ({pins}) and align the complete bundle.",
+                f"core to a supported exact htmx 4 pin ({pins}) and align the complete bundle.",
                 line=core.line if core is not None else None,
             )
         )
@@ -883,7 +902,7 @@ def _check_preview_bundle(
         issues.append(
             _issue(
                 template,
-                "Htmx 4 preview bundle is missing its htmx-config policy metadata. Add the "
+                "Htmx 4 bundle is missing its htmx-config policy metadata. Add the "
                 "marked noSwap/defaultTimeout/compat policy before core, or use managed injection.",
             )
         )
@@ -891,7 +910,7 @@ def _check_preview_bundle(
         issues.append(
             _issue(
                 template,
-                f"Htmx 4 preview bundle declares {len(configs)} htmx-config policies; "
+                f"Htmx 4 bundle declares {len(configs)} htmx-config policies; "
                 "the browser contract must be declared exactly once.",
                 line=configs[1].line,
             )
@@ -965,15 +984,15 @@ def _check_preview_bundle(
             issues.append(
                 _issue(
                     template,
-                    f"Htmx 4 preview bundle is missing the {role!r} script. Include core, "
-                    "htmx-2-compat, and hx-sse in that order, or roll back to htmx 2.0.10.",
+                    f"Htmx 4 bundle is missing the {role!r} script. Include core, "
+                    'htmx-2-compat, and hx-sse in that order. For a legacy core, set htmx_version="2.0.10".',
                 )
             )
         elif len(items) > 1:
             issues.append(
                 _issue(
                     template,
-                    f"Htmx 4 preview bundle declares {len(items)} {role!r} scripts; each role "
+                    f"Htmx 4 bundle declares {len(items)} {role!r} scripts; each role "
                     "must load exactly once.",
                     line=items[1].line,
                 )
@@ -1071,7 +1090,7 @@ def _check_preview_bundle(
             issues.append(
                 _issue(
                     template,
-                    f"Htmx 4 {item.role!r} script must use and declare the exact preview pin "
+                    f"Htmx 4 {item.role!r} script must use and declare the exact htmx 4 pin "
                     f"{preview.version!r}; marker is {item.version!r}, "
                     f"URL pin is {item.source_version!r}. Align the asset and metadata.",
                     line=item.line,
@@ -1084,7 +1103,7 @@ def _check_preview_bundle(
             issues.append(
                 _issue(
                     template,
-                    "Htmx 4 preview scripts are out of order. Load core, htmx-2-compat, then "
+                    "Htmx 4 scripts are out of order. Load core, htmx-2-compat, then "
                     "hx-sse in document order to preserve compatibility.",
                     line=min(item.line for item in scripts),
                 )
@@ -1149,7 +1168,7 @@ def check_htmx_compatibility(
                 issues.append(
                     _issue(
                         template,
-                        f"Htmx 2 managed tier found unexpected {item.role!r} preview extension.",
+                        f"Htmx 2 managed tier found unexpected {item.role!r} htmx 4 extension.",
                         line=item.line,
                     )
                 )

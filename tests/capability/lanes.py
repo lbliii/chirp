@@ -114,7 +114,24 @@ LANE_REGISTRY: dict[str, CapabilityLane] = {
         ),
         required_selectors=(
             "lucky_cat/test_browser_smoke.py",
+            "webmcp_form/test_browser_smoke.py",
+        ),
+    ),
+    "managed-htmx-browser": CapabilityLane(
+        name="managed-htmx-browser",
+        capability="Managed htmx default and rollback in Chromium",
+        install_hint="uv sync --group dev --group browser; uv run playwright install chromium",
+        required_selectors=(
             "htmx_managed/test_browser_smoke.py",
+            "test_generated_sse_scaffold_uses_one_active_connection[4.0.2]",
+            "test_generated_sse_scaffold_uses_one_active_connection[2.0.10]",
+            "test_scaffold_htmx_browser.py",
+            "test_htmx4_managed_helpers_browser.py",
+            "test_signals_repeat_replace_and_reconnect_without_duplicate_updates[4.0.2]",
+            "nojs_floor/test_browser_smoke.py",
+            "query_search/test_browser_smoke.py",
+            "sse/test_browser_smoke.py",
+            "ollama/test_browser.py",
         ),
     ),
     "query-interop": CapabilityLane(

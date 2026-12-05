@@ -135,6 +135,21 @@ jobs:
       - name: Install Chromium
         run: uv run playwright install chromium --with-deps
 
+      - name: Verify managed htmx and the explicit rollback
+        env:
+          CHIRP_CAPABILITY_LANE: "managed-htmx-browser"
+        run: >-
+          uv run --no-sync pytest
+          examples/standalone/htmx_managed/test_browser_smoke.py
+          examples/standalone/nojs_floor/test_browser_smoke.py
+          examples/standalone/query_search/test_browser_smoke.py
+          examples/standalone/sse/test_browser_smoke.py
+          tests/test_htmx4_managed_helpers_browser.py
+          tests/cli/test_scaffold_htmx_browser.py
+          examples/standalone/devtools_htmx4/test_browser_smoke.py
+          examples/standalone/ollama/test_browser.py
+          -q --tb=short --timeout=120 -m "not slow"
+
       # Pin after the last syncing uv command so the browser smoke cannot
       # silently restore a newer chirp-ui release from project resolution.
       # The separate compatibility matrix still exercises the latest release.
@@ -148,9 +163,6 @@ jobs:
         run: >-
           uv run --no-sync pytest
           examples/chirpui/lucky_cat/test_browser_smoke.py
-          examples/standalone/htmx_managed/test_browser_smoke.py
-          examples/standalone/devtools_htmx4/test_browser_smoke.py
-          examples/standalone/ollama/test_browser.py
           examples/standalone/webmcp_form/test_browser_smoke.py
           tests/contracts/test_query_devtools_browser.py
           tests/contracts/test_query_cors_browser.py

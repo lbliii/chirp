@@ -36,7 +36,7 @@ class TestSelectInheritanceGuidance:
 
         assert len(issues) == 1
         assert issues[0].category == "select_inheritance"
-        assert 'hx-select="unset"' in issues[0].message
+        assert "explicit selector matching" in issues[0].message
         assert "hx-disinherit" not in issues[0].message
 
 

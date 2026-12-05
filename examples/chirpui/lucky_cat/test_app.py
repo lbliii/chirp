@@ -685,6 +685,9 @@ class TestTickerStream:
         async with TestClient(example_app) as client:
             response = await client.get("/")
         assert response.status == 200
+        assert response.text.count("htmx.org@2.0.10/dist/htmx.min.js") == 1
+        assert response.text.count("htmx-ext-sse@2.2.2/sse.js") == 1
+        assert "htmx.org@4." not in response.text
         # The single merged signal connection (replacing the old /ticker/stream +
         # /notifications/stream sse_scopes) — exactly ONE sse-connect per page. It
         # carries an absent/empty ?topics, which the stream resolves to subscribe-

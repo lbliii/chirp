@@ -33,6 +33,9 @@ def test_release_canary_is_pinned_artifact_based_and_advisory() -> None:
     assert "continue-on-error: true" in workflow
     assert "needs:\n      - release-build" in workflow
     assert "FURATENA_CANARY_TOKEN" in workflow
+    assert "htmx: [consumer-default, rollback-2.0.10]" in workflow
+    assert "if: matrix.htmx == 'rollback-2.0.10'" in workflow
+    assert 'partial(AppConfig, htmx_version="2.0.10")' in workflow
     assert FURATENA_REVISION in workflow
     assert "uv sync --locked --all-groups" in workflow
     assert "actions/download-artifact" in workflow

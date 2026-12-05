@@ -326,8 +326,7 @@ def check_swap_safety(
                             "a selector from a broad container. Fragment responses that don't "
                             "include the selector target will swap in empty content silently. "
                             "Use shell.html (no global hx-select) for fragment-only apps, "
-                            'or override with hx-select="unset" or an explicit selector '
-                            "matching this element's fragment response."
+                            "or use an explicit selector matching this element's fragment response."
                         ),
                         template=template_name,
                         details=f"Inherited broad select(s): {selects_text}",
@@ -361,7 +360,8 @@ def check_swap_safety(
                             'Mutating element has hx-disinherit="hx-select" but no own '
                             "hx-select attribute. hx-disinherit only prevents children from "
                             "inheriting — the element itself still receives the inherited "
-                            'hx-select. Add hx-select="unset" on the element to override.'
+                            "hx-select. Scope the selector to navigation or select an element "
+                            "in the fragment response."
                         ),
                         template=template_name,
                     )

@@ -140,7 +140,7 @@ original origin.
 | `hx-indicator` | WARNING | Fix static `hx-indicator="#id"` selectors that do not match any known template ID. |
 | `hx-boost` | WARNING | Use only `hx-boost="true"` or `hx-boost="false"` for static boost values. |
 | `selector_syntax` | ERROR | Fix invalid selector syntax in static htmx selector-bearing attributes. |
-| `select_inheritance` | WARNING | Override inherited broad `hx-select` with an explicit selector or `hx-select="unset"` on the mutating element. `hx-disinherit` only affects descendants, not the element itself. |
+| `select_inheritance` | WARNING | Scope `hx-select` to navigation or use an explicit selector that matches the returned fragment. Htmx 4.0.2 interprets `unset` as a selector. `hx-disinherit` only affects descendants, not the element itself. |
 | `swap_safety` | INFO / WARNING | Add explicit local targets or isolate SSE swaps from broad inherited `hx-target`/`hx-swap`. |
 | `template_stream_client_shape` | WARNING | Use plain form POST for `TemplateStream` routes, or return `Fragment`/`EventStream` when htmx swaps into `#target`. |
 | `sse_token_swap_mode` | WARNING | Append per-token SSE Fragments with `hx-swap="beforeend"` instead of replace swaps. |

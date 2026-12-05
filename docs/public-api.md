@@ -43,11 +43,10 @@ from chirp import App, AppConfig, Page, Fragment, Template
 
 ### Managed htmx versions
 
-Select htmx 4.0.2 with <code>AppConfig(htmx=True, htmx_version="4.0.2")</code>.
+<code>AppConfig(htmx=True)</code> selects the managed htmx 4.0.2 bundle.
 Chirp injects matching core, <code>htmx-2-compat</code>, and <code>hx-sse</code>
 scripts in order. The earlier exact <code>4.0.0-beta5</code> pin remains
-available. Unsupported v4 pins fail during freeze. Managed htmx defaults to
-<code>2.0.10</code>, which also serves as the rollback pin.
+available. Unsupported v4 pins fail during freeze. Select <code>htmx_version="2.0.10"</code> for the legacy core and SSE dialect.
 
 Both v4 pins emit a policy before core. Under this policy, 4xx responses swap, broad 5xx responses do not, timeout is
 60 seconds, history refetches, OOB is main-first, DELETE data is explicit, and
@@ -56,13 +55,13 @@ added.
 
 `Response.with_hx_trigger_after_swap()` and
 `Response.with_hx_trigger_after_settle()` remain public htmx 2/generic wire
-builders with unchanged encoding and merge behavior. The htmx 4 preview
+builders with unchanged encoding and merge behavior. Managed htmx 4
 rejects those removed headers before send; use rendered target data and the
 corresponding per-target settle lifecycle instead. `assert_hx_trigger(...,
 after=...)` likewise asserts wire shape, not htmx 4 browser execution.
 
 `EventStream` and `SSEEvent` remain stable public return types. For the exact
-htmx 4 preview SSE request, yielded `Fragment`s use unnamed HTML frames;
+managed htmx 4 SSE request, yielded `Fragment`s use unnamed HTML frames;
 explicit `Fragment.target` values become validated DOM IDs inside
 `<hx-partial>` envelopes, while named `SSEEvent`s remain literal DOM events.
 Htmx 2 and generic SSE clients retain their existing wire. `sse_scope()` and
@@ -71,7 +70,7 @@ Htmx 2 and generic SSE clients retain their existing wire. `sse_scope()` and
 its legacy named-swap set as the second return value.
 
 Signal helpers use that same frozen tier without changing their public names:
-htmx 2 keeps named `sse-swap` events, while the exact htmx 4 preview uses one
+htmx 2 keeps named `sse-swap` events, while managed htmx 4 uses one
 native `hx-sse:connect` and repeated `data-chirp-signal` sinks targeted by an
 unnamed `<hx-partial>`. Topic scoping, session audience keys, SSR seeds, and
 `signal_bind()`'s no-wrapper contract are unchanged.

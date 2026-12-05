@@ -46,7 +46,6 @@ config = AppConfig(
     template_dir=TEMPLATES_DIR,
     worker_mode="async",
     htmx=True,
-    htmx_version="4.0.2",
 )
 app = App(config=config)
 register_markdown_filter(app)

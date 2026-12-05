@@ -128,3 +128,18 @@ class TestNoJsDelete:
             assert "Buy milk" not in listed.text
             # Sibling note is untouched.
             assert "Ship the floor demo" in listed.text
+
+
+async def test_htmx_validation_retargets_the_existing_form(example_app) -> None:
+    headers = {**FORM_HEADERS, "HX-Request": "true", "HX-Request-Type": "partial"}
+    async with TestClient(example_app) as client:
+        error = await client.post("/notes", body=b"title=ab&body=Keep+the+draft", headers=headers)
+        assert error.status == 422
+        assert error.header("hx-retarget") == "#create-form"
+        assert "Keep the draft" in error.text
+
+        success = await client.post("/notes", body=b"title=Corrected+draft", headers=headers)
+        assert success.status == 200
+        assert "Corrected draft" in success.text
+        assert 'id="create-form" hx-swap-oob="innerHTML"' in success.text
+        assert "Keep the draft" not in success.text

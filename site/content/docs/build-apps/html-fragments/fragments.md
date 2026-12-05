@@ -176,7 +176,7 @@ async def register(request: Request):
     # ... create the user
 ```
 
-The `form_errors` block re-renders with a 422 status. Chirp's htmx 4 preview
+The `form_errors` block re-renders with a 422 status. Chirp's managed htmx 4 bundle
 swaps 4xx HTML by policy, so use the form's ordinary local `hx-target`. Pass
 `retarget="#error-banner"` to add an `HX-Retarget` header when errors should
 land in a different element than the trigger. Htmx 2 applications retain their

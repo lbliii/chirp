@@ -27,8 +27,8 @@ first — this page assumes it. For a single value bound in many places, see
 [[docs/build-apps/streaming-updates/signals|signals]].
 
 :::{note} Client dialects
-The legacy markup examples below describe the htmx 2 rollback tier. The exact
-htmx 4 preview uses `hx-sse:connect`, unnamed rendered messages, and
+The legacy markup examples below describe the htmx 2 rollback tier. Managed
+htmx 4 uses `hx-sse:connect`, unnamed rendered messages, and
 `<hx-partial>` targets. `sse_scope()` selects the right connection shape; do
 not mix both dialects on one source element.
 :::
@@ -99,7 +99,7 @@ The rules that make this work:
 - `hx-target="this"` on each `sse-swap` element targets the swap correctly once
   inheritance is broken.
 
-The same server generator under the htmx 4 preview pairs with native markup:
+The same server generator under managed htmx 4 pairs with native markup:
 
 ```html
 <div hx-sse:connect="/stream" hx-target="#status">

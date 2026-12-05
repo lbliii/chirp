@@ -22,6 +22,7 @@ from pathlib import Path
 import pytest
 
 from chirp.contracts import check_hypermedia_surface
+from chirp.testing import TestClient
 from tests.helpers.example_modules import purge_example_modules
 from tests.helpers.shape_registry import isolated_shape_registry
 
@@ -119,6 +120,28 @@ def test_example_has_no_sse_token_swap_warnings(app_path: Path) -> None:
         app_path.parent.relative_to(_EXAMPLES_ROOT),
         "\n".join(f"  {i.message}" for i in warnings),
     )
+
+
+@pytest.mark.parametrize(
+    ("example", "page", "owns_legacy_sse"),
+    [
+        ("standalone/contacts", "/", False),
+        ("standalone/sse_reconnect", "/", True),
+        ("chirpui/pages_shell", "/projects", True),
+    ],
+)
+async def test_example_owned_htmx_pin_is_preserved(
+    example: str, page: str, owns_legacy_sse: bool
+) -> None:
+    app = _load_isolated(_EXAMPLES_ROOT / example / "app.py")
+    assert app is not None
+    async with TestClient(app) as client:
+        response = await client.get(page)
+    assert response.status == 200
+    assert response.text.count("htmx.org@2.0.10/dist/htmx.min.js") == 1
+    assert "htmx.org@4." not in response.text
+    if owns_legacy_sse:
+        assert response.text.count("htmx-ext-sse@2.2.2/sse.js") == 1
 
 
 def test_discovered_all_examples() -> None:

@@ -20,6 +20,7 @@ from chirp._internal.invoke import invoke
 from chirp._internal.invoke_plan import InvokePlan
 from chirp.context import force_inline_sync_var, g, request_var
 from chirp.errors import HTTPError
+from chirp.http.handoff import _prepare_htmx4_focus_handoff
 from chirp.http.request import Request
 from chirp.http.response import FileResponse, Response, SSEResponse, StreamingResponse
 from chirp.logging import request_id_var
@@ -238,6 +239,7 @@ def create_request_handler(
     ready_path: str | None = None,
     probe_state: Any | None = None,
     hypermedia_program: HypermediaProgram | None = None,
+    htmx_manifest: HtmxProvisioningManifest | None = None,
 ) -> Callable[[Request], Any]:
     """Build the full middleware + dispatch chain once. Reuse per request.
 
@@ -331,6 +333,8 @@ def create_request_handler(
             spec.owner,
         )
 
+    managed_htmx4 = htmx_manifest is not None and htmx_manifest.tier == "4-preview"
+
     async def dispatch(req: Request) -> AnyResponse:
         if debug and req.path == DEVTOOLS_BOOT_PATH:
             return _internal_response(
@@ -418,7 +422,7 @@ def create_request_handler(
         else:
             match = router.match(req.method, req.path)
             fragment_block = None
-        return await _invoke_handler(
+        response = await _invoke_handler(
             match,
             req,
             router=router,
@@ -436,6 +440,11 @@ def create_request_handler(
             fragment_block=fragment_block,
             hypermedia_program=hypermedia_program if debug else None,
         )
+        if managed_htmx4 and isinstance(response, Response) and response._focus_handoff is not None:
+            if req.is_htmx:
+                return _prepare_htmx4_focus_handoff(response)
+            return response.with_vary("HX-Request", "HX-Request-Type")
+        return response
 
     chain = compile_middleware_chain(middleware, dispatch)
 

@@ -1,40 +1,31 @@
-# Chirp-managed htmx — Mode A provisioning
+# Chirp-managed htmx
 
-This example writes `hx-*` attributes in its template and ships **no** htmx
-`<script>` tag of its own. `AppConfig(htmx=True)` makes Chirp the single htmx
-authority: the inject middleware appends the htmx runtime before `</body>` on
-every full-page response (with a per-request CSP nonce, dedup'd on
-`data-chirp="htmx"`), so the button actually fires.
-
-This is **Mode A** of the `htmx_provisioned` contract. Because `htmx=True`
-provisions htmx app-wide, `app.check()` stays clean even though the template
-uses `hx-post`. Flip the flag off and the same template trips the
-`htmx_provisioned` **WARNING** — the attributes would be inert and the UI
-silently dead, with no console error to point at the cause. The other
-provisioning path is **Mode B**: ship your own htmx `<script>` in the layout
-chain. Either one satisfies the contract.
-
-## How It Works
-
-- The page (`Template("counter.html")`) ships `hx-post="/increment"` on a button
-  but no `<script src="...htmx...">`. Chirp injects htmx before `</body>` because
-  `AppConfig(htmx=True)`.
-- Clicking the button POSTs to `/increment`, which returns just the `counter`
-  block as a `Fragment`. htmx swaps it into `#counter` via `hx-swap="outerHTML"`.
-
-## Run
+`AppConfig(htmx=True)` loads Chirp’s default htmx 4.0.2 bundle before
+`</body>` on full-page responses. The counter template declares
+`hx-post="/increment"`, and the handler returns the named `counter` fragment
+for the browser to swap into `#counter`.
 
 ```bash
 PYTHONPATH=src python examples/standalone/htmx_managed/app.py
 ```
 
-Open the page and click Increment — the count updates with no full page reload.
-View source on the served page and you will see the Chirp-injected
-`<script defer src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.10/dist/htmx.min.js" data-chirp="htmx"></script>`
-that the template never declared.
+Open [the counter](http://127.0.0.1:8000/) and click Increment. The count
+updates in place. View source to see the injected scripts.
 
-## Test
+Run the separate rollback app from the same example directory:
 
 ```bash
-pytest examples/standalone/htmx_managed/
+cd examples/standalone/htmx_managed
+uv run python -c 'from app import rollback_app; rollback_app.run()'
 ```
+
+Open [the rollback demo](http://127.0.0.1:8000/baseline). This app sets
+`htmx_version="2.0.10"` and its template loads the matching core and standalone
+SSE extension in order. It exercises a fragment with an out-of-band update,
+boosted navigation, and a named `message` event followed by the `close` event.
+
+```bash
+uv run pytest examples/standalone/htmx_managed/
+```
+
+The browser tests serve the exact pinned script bytes from local fixtures.

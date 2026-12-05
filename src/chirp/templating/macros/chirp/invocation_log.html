@@ -1,0 +1,14 @@
+{# Streaming invocation rows share one sink in the built-in log and skill console. #}
+{% def invocation_log_sink(path, target="chirp-invocation-log", pending="") %}
+{% if (__chirp_htmx_tier__ | default("2-managed")) == "4-preview" %}
+<div id="{{ target }}">
+  <div hx-sse:connect="{{ path }}" hx-target="#{{ target }}-rows"
+       hx-swap="afterbegin" hx-select="" hx-select-oob="" aria-hidden="true"></div>
+  <div id="{{ target }}-rows"></div>
+{% else %}
+<div id="{{ target }}" hx-ext="sse" sse-connect="{{ path }}" hx-disinherit="hx-target hx-swap">
+  <div sse-swap="message" hx-target="this" hx-swap="afterbegin"></div>
+{% end %}
+  {% if pending %}<p class="live-log-waiting">{{ pending }}</p>{% end %}
+</div>
+{% end %}

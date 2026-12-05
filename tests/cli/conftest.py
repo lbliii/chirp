@@ -42,6 +42,10 @@ def _mode_args(mode: str) -> list[str]:
         return ["--ai"]
     if mode == "v2_chirpui":
         return ["--with-chirpui"]
+    if mode == "shell_chirpui":
+        return ["--shell", "--with-chirpui"]
+    if mode == "skill":
+        return ["--skill"]
     return []
 
 

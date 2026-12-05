@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import contextlib
-import hashlib
 import os
 import socket
 import subprocess
@@ -16,25 +15,26 @@ from pathlib import Path
 
 import pytest
 
+from tests.helpers.htmx_browser import (
+    CDN_ROOT,
+    HTMX_GA,
+    HTMX_ROLLBACK,
+    htmx_browser_assets,
+    route_browser_assets,
+)
+
 pytest.importorskip("playwright")
 
 pytestmark = pytest.mark.issue(542)
 
-from playwright.sync_api import Error as PlaywrightError
-from playwright.sync_api import Page, sync_playwright
+from playwright.sync_api import Page
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 
 _EXAMPLE_DIR = Path(__file__).parent
 _REPO_ROOT = _EXAMPLE_DIR.parents[2]
 _TIMEOUT_MS = 20_000
-_GA_VERSION = "4.0.2"
 _BETA_VERSION = "4.0.0-beta5"
-_GA_CDN = f"https://cdn.jsdelivr.net/npm/htmx.org@{_GA_VERSION}/"
-_GA_ASSET_DIGESTS = {
-    "dist/htmx.min.js": "fd25ba3fe5e44768756f23862a6daa4f928192199a121e825e882e719bc8aabd",
-    "dist/ext/htmx-2-compat.min.js": "e98eff067af00002b0cd8b37c73e42f8d6a7266df3d3aa4c2874234430db2bf6",
-    "dist/ext/hx-sse.min.js": "650d88a96a017a50ca0e16ffcf8663ca9ebd12a7e2e73ab22086540e5924ce5f",
-}
+_GA_CDN = f"{CDN_ROOT}{HTMX_GA}/"
 
 
 def _free_port() -> int:
@@ -44,7 +44,7 @@ def _free_port() -> int:
 
 
 @contextlib.contextmanager
-def _serve_app(app_name: str, *, htmx_version: str = _GA_VERSION) -> Iterator[str]:
+def _serve_app(app_name: str, *, htmx_version: str | None = None) -> Iterator[str]:
     port = _free_port()
     url = f"http://127.0.0.1:{port}"
     runner = (
@@ -56,8 +56,10 @@ def _serve_app(app_name: str, *, htmx_version: str = _GA_VERSION) -> Iterator[st
         "CHIRP_ENV": "production",
         "CHIRP_SECRET_KEY": "devtools-browser-proof-not-for-production",
         "PYTHONPATH": str(_REPO_ROOT / "src"),
-        "CHIRP_DEVTOOLS_HTMX_VERSION": htmx_version,
     }
+    env.pop("CHIRP_DEVTOOLS_HTMX_VERSION", None)
+    if htmx_version is not None:
+        env["CHIRP_DEVTOOLS_HTMX_VERSION"] = htmx_version
     proc = subprocess.Popen(  # noqa: S603
         [sys.executable, "-c", runner],
         cwd=str(_EXAMPLE_DIR),
@@ -111,60 +113,24 @@ def ga_base_url() -> Iterator[str]:
 
 @pytest.fixture(scope="module")
 def ga_assets() -> dict[str, bytes]:
-    fixture_dir = _EXAMPLE_DIR / "browser_assets" / _GA_VERSION
-    assets = {}
-    for name, expected_sha256 in _GA_ASSET_DIGESTS.items():
-        payload = (fixture_dir / name).read_bytes()
-        assert hashlib.sha256(payload).hexdigest() == expected_sha256, name
-        assets[_GA_CDN + name] = payload
-    return assets
+    return htmx_browser_assets(HTMX_GA)
 
 
-@pytest.fixture(scope="module")
-def signal_preview_base_url() -> Iterator[str]:
-    with _serve_app("signal_preview_app", htmx_version=_BETA_VERSION) as url:
-        yield url
+@pytest.fixture(
+    scope="module", params=[pytest.param(_BETA_VERSION, marks=pytest.mark.slow), HTMX_GA]
+)
+def signal_runtime(request) -> Iterator[tuple[str, str]]:
+    version = request.param
+    explicit_pin = _BETA_VERSION if version == _BETA_VERSION else None
+    with _serve_app("signal_preview_app", htmx_version=explicit_pin) as url:
+        yield url, version
 
 
-@pytest.fixture(scope="module")
-def browser():
-    with sync_playwright() as playwright:
-        try:
-            chromium = playwright.chromium.launch(headless=True)
-        except PlaywrightError as exc:
-            pytest.skip(f"Chromium not installed for Playwright: {exc}")
-        try:
-            yield chromium
-        finally:
-            chromium.close()
-
-
-@pytest.fixture(scope="module", params=[_BETA_VERSION, _GA_VERSION])
+@pytest.fixture(scope="module", params=[_BETA_VERSION, HTMX_GA])
 def managed_runtime(request) -> tuple[str, str]:
     version = request.param
-    fixture = "ga_base_url" if version == _GA_VERSION else "preview_base_url"
+    fixture = "ga_base_url" if version == HTMX_GA else "preview_base_url"
     return request.getfixturevalue(fixture), version
-
-
-def _route_ga_assets(
-    page: Page, base_url: str, assets: dict[str, bytes]
-) -> tuple[list[str], list[str]]:
-    loaded: list[str] = []
-    unexpected: list[str] = []
-
-    def handle(route) -> None:
-        url = route.request.url
-        if url.startswith(base_url + "/"):
-            route.continue_()
-        elif url in assets:
-            loaded.append(url)
-            route.fulfill(body=assets[url], content_type="text/javascript")
-        else:
-            unexpected.append(url)
-            route.abort()
-
-    page.route("**/*", handle)
-    return loaded, unexpected
 
 
 def _exercise(page: Page, url: str) -> None:
@@ -326,8 +292,15 @@ def test_devtools_records_one_success_and_failure_per_action(
     page = browser.new_page()
     page_errors: list[str] = []
     page.on("pageerror", lambda error: page_errors.append(str(error)))
+    if path == "/":
+        core_url = f"{CDN_ROOT}{HTMX_ROLLBACK}/dist/htmx.min.js"
+        legacy_core = htmx_browser_assets(HTMX_ROLLBACK)[core_url]
+        loaded, unexpected = route_browser_assets(page, base_url, {core_url: legacy_core})
     try:
         _exercise(page, base_url + path)
+        if path == "/":
+            assert loaded == [core_url]
+            assert not unexpected
         assert not page_errors, page_errors
     finally:
         page.close()
@@ -343,7 +316,7 @@ def test_managed_htmx_402_partial_sse_and_diagnostics(
     page_errors: list[str] = []
     page.on("pageerror", lambda error: page_errors.append(str(error)))
 
-    loaded_assets, unexpected_urls = _route_ga_assets(page, ga_base_url, ga_assets)
+    loaded_assets, unexpected_urls = route_browser_assets(page, ga_base_url, ga_assets)
     page.add_init_script(
         """window.__sseStates = [];
         document.addEventListener('DOMContentLoaded', () => {
@@ -365,7 +338,7 @@ def test_managed_htmx_402_partial_sse_and_diagnostics(
         assert sorted(loaded_assets) == sorted(ga_assets)
         compatibility = page.evaluate("() => window.ChirpHtmxDebug.getHtmxCompatibility()")
         assert compatibility["configuredTier"] == "4-preview"
-        assert compatibility["configuredVersion"] == compatibility["liveVersion"] == _GA_VERSION
+        assert compatibility["configuredVersion"] == compatibility["liveVersion"] == HTMX_GA
         assert compatibility["compatibilityState"] == "matched", compatibility
         assert compatibility["roleCounts"] == {"core": 1, "compat": 1, "sse": 1}
 
@@ -426,9 +399,9 @@ def test_managed_htmx_402_partial_sse_and_diagnostics(
         assert compatibility["mismatches"] == ["sse.pin"]
         for source, mismatches in [
             (_GA_CDN + "dist/ext/fake-sse.min.js", ["sse.path"]),
-            (f"https://unpkg.com/htmx.org@{_GA_VERSION}/dist/ext/htmx-2-compat.js", ["sse.path"]),
+            (f"https://unpkg.com/htmx.org@{HTMX_GA}/dist/ext/htmx-2-compat.js", ["sse.path"]),
             ("https://unpkg.com/htmx.org/dist/ext/hx-sse.js", ["sse.pin"]),
-            (f"https://unpkg.com/htmx.org@{_GA_VERSION}/dist/ext/hx-sse.js?query=1#hash", []),
+            (f"https://unpkg.com/htmx.org@{HTMX_GA}/dist/ext/hx-sse.js?query=1#hash", []),
             ("/assets/application-stream.js", []),
         ]:
             page.locator('[data-chirp-htmx-extension="sse"]').evaluate(
@@ -562,7 +535,7 @@ def test_managed_preview_default_contracts(
     base_url, version = managed_runtime
     page = browser.new_page()
     unexpected_urls = (
-        _route_ga_assets(page, base_url, ga_assets)[1] if version == _GA_VERSION else []
+        route_browser_assets(page, base_url, ga_assets)[1] if version == HTMX_GA else []
     )
     page.set_default_timeout(_TIMEOUT_MS)
     queue_order: list[str] = []
@@ -670,7 +643,11 @@ def test_managed_preview_default_contracts(
 
         page.locator("#history-next").click()
         page.wait_for_function("() => window.location.pathname === '/history/next'")
-        page.go_back(wait_until="load")
+        with page.expect_request(
+            lambda request: request.headers.get("hx-history-restore-request") == "true"
+        ) as history_restore:
+            page.go_back(wait_until="load")
+        assert history_restore.value.url.rstrip("/") == base_url.rstrip("/")
         assert page.url.rstrip("/") == base_url.rstrip("/")
         assert page.locator("#shell").count() == 1
         history_kinds = page.evaluate(
@@ -692,7 +669,7 @@ def test_preview_timing_migration_uses_rendered_data_and_target_lifecycle(
     base_url, version = managed_runtime
     page = browser.new_page()
     unexpected_urls = (
-        _route_ga_assets(page, base_url, ga_assets)[1] if version == _GA_VERSION else []
+        route_browser_assets(page, base_url, ga_assets)[1] if version == HTMX_GA else []
     )
     try:
         page.goto(base_url, wait_until="load", timeout=_TIMEOUT_MS)
@@ -717,15 +694,25 @@ def test_preview_timing_migration_uses_rendered_data_and_target_lifecycle(
         page.close()
 
 
-@pytest.mark.slow
 @pytest.mark.issue(553)
-def test_preview_native_sse_reconnect_partials_oob_named_events_and_cleanup(
-    preview_base_url: str,
+@pytest.mark.parametrize(
+    "managed_runtime", [pytest.param(_BETA_VERSION, marks=pytest.mark.slow), HTMX_GA], indirect=True
+)
+def test_native_sse_reconnect_partials_oob_named_events_and_cleanup(
+    managed_runtime: tuple[str, str],
+    ga_assets: dict[str, bytes],
     browser,
 ) -> None:
+    base_url, version = managed_runtime
     page = browser.new_page()
+    if version == HTMX_GA:
+        loaded, unexpected = route_browser_assets(page, base_url, ga_assets)
     try:
-        page.goto(preview_base_url, wait_until="load", timeout=_TIMEOUT_MS)
+        page.goto(base_url, wait_until="load", timeout=_TIMEOUT_MS)
+        assert page.evaluate("window.htmx.version") == version
+        if version == HTMX_GA:
+            assert sorted(loaded) == sorted(ga_assets)
+            assert not unexpected
         page.locator("#sse-feed-two").wait_for(timeout=_TIMEOUT_MS)
         page.wait_for_function(
             """() => document.body.dataset.sseNotice === 'named payload' &&
@@ -791,15 +778,22 @@ def test_preview_native_sse_reconnect_partials_oob_named_events_and_cleanup(
         page.close()
 
 
-@pytest.mark.slow
 @pytest.mark.issue(544)
-def test_preview_signals_repeat_replace_and_reconnect_without_duplicate_updates(
-    signal_preview_base_url: str,
+def test_signals_repeat_replace_and_reconnect_without_duplicate_updates(
+    signal_runtime: tuple[str, str],
+    ga_assets: dict[str, bytes],
     browser,
 ) -> None:
+    base_url, version = signal_runtime
     page = browser.new_page()
+    if version == HTMX_GA:
+        loaded, unexpected = route_browser_assets(page, base_url, ga_assets)
     try:
-        page.goto(signal_preview_base_url, wait_until="load", timeout=_TIMEOUT_MS)
+        page.goto(base_url, wait_until="load", timeout=_TIMEOUT_MS)
+        assert page.evaluate("window.htmx.version") == version
+        if version == HTMX_GA:
+            assert sorted(loaded) == sorted(ga_assets)
+            assert not unexpected
         sinks = page.locator('[data-chirp-signal="preview_balance"]')
         assert sinks.count() == 2
         assert page.locator('[hx-sse\\:connect^="/_chirp/live"]').count() == 1
@@ -882,15 +876,14 @@ def test_preview_signals_repeat_replace_and_reconnect_without_duplicate_updates(
 
 
 @pytest.mark.issue(553)
+@pytest.mark.parametrize("version", [HTMX_GA, HTMX_ROLLBACK])
 def test_generated_sse_scaffold_uses_one_active_connection(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
-    ga_assets: dict[str, bytes],
+    version: str,
     browser,
 ) -> None:
-    import asyncio
     import runpy
-    from threading import Event
 
     from playwright.sync_api import expect
     from pounce.testing import TestServer
@@ -902,11 +895,13 @@ def test_generated_sse_scaffold_uses_one_active_connection(
     project = tmp_path / "sseapp"
     app_path = project / "app.py"
     source = app_path.read_text()
-    worker_mode = 'worker_mode="async"'
-    assert worker_mode in source
-    app_path.write_text(
-        source.replace(worker_mode, f'{worker_mode}, htmx=True, htmx_version="{_GA_VERSION}"')
-    )
+    assert "htmx_version" not in source
+    if version == HTMX_ROLLBACK:
+        worker_mode = 'worker_mode="async",'
+        assert worker_mode in source
+        app_path.write_text(
+            source.replace(worker_mode, f'{worker_mode} htmx_version="{HTMX_ROLLBACK}",')
+        )
     monkeypatch.setenv("CHIRP_SECRET_KEY", "sse-scaffold-browser-proof")
     monkeypatch.chdir(project)
     monkeypatch.syspath_prepend(str(project))
@@ -916,46 +911,60 @@ def test_generated_sse_scaffold_uses_one_active_connection(
     finally:
         sys.modules.pop("project_paths", None)
 
-    release_stream = Event()
-
-    async def hold_stream_open(scope, receive, send):
-        async def keep_first_response_open(message):
-            if message["type"] == "http.response.body" and not message.get("more_body"):
-                # Deliver the generated event but hold EOF to exclude normal reconnects.
-                while not release_stream.is_set():
-                    await asyncio.sleep(0.01)
-            await send(message)
-
-        if scope["type"] == "http" and scope["path"] == "/stream":
-            await app(scope, receive, keep_first_response_open)
-        else:
-            await app(scope, receive, send)
-
-    with TestServer(hold_stream_open, compression=False) as server:
+    assets = htmx_browser_assets(version)
+    # Pounce 0.9.2 may consume the next HTTP/1.1 request in the preceding
+    # request's disconnect monitor. Use separate connections to exercise the
+    # generated SSE route without that cross-version transport race.
+    with TestServer(app, compression=False, max_requests_per_connection=1) as server:
         page = browser.new_page()
-        requests: list[str] = []
+        requests = []
         errors: list[str] = []
+        messages: list[str] = []
+        page.on("console", lambda message: messages.append(message.text))
 
         def record_stream(request) -> None:
             if request.url == server.url + "/stream":
-                requests.append(request.url)
+                requests.append(request)
 
         page.on("request", record_stream)
         page.on("pageerror", lambda error: errors.append(str(error)))
-        loaded_assets, unexpected_urls = _route_ga_assets(page, server.url, ga_assets)
+        page.add_init_script(
+            """for (const name of ['htmx:sse:close', 'htmx:sseClose']) {
+                 document.addEventListener(name, event => {
+                   if ((event.detail.reason ?? event.detail.type) === 'message') {
+                     document.documentElement.dataset.scaffoldClose = name;
+                   }
+                 });
+               }"""
+        )
+        loaded, unexpected = route_browser_assets(page, server.url, assets)
         try:
             response = page.goto(server.url, timeout=_TIMEOUT_MS)
             assert response is not None
             assert response.status == 200
+            assert page.evaluate("window.htmx.version") == version
             output = page.locator(".sse-output")
-            expect(output).to_have_text("Hello from SSE!")
+            try:
+                expect(output).to_have_text("Hello from SSE!")
+            except AssertionError as exc:
+                observed = [
+                    (request.url, request.headers.get("hx-request-type")) for request in requests
+                ]
+                rendered_source = page.locator("[hx-sse\\:connect], [sse-connect]").first.evaluate(
+                    "element => element.outerHTML"
+                )
+                raise AssertionError(
+                    f"{version} stream did not swap: {observed}, {rendered_source}, "
+                    f"{loaded=}, {unexpected=}, {errors=}, {messages=}"
+                ) from exc
             expect(output).to_be_visible()
-            # Swapped nodes may start an inherited load trigger on the next event loop turn.
-            page.wait_for_timeout(250)
-            assert requests == [server.url + "/stream"]
-            assert sorted(loaded_assets) == sorted(ga_assets)
-            assert not unexpected_urls
+            close_event = "htmx:sse:close" if version == HTMX_GA else "htmx:sseClose"
+            expect(page.locator("html")).to_have_attribute("data-scaffold-close", close_event)
+            assert len(requests) == 1
+            expected_request_type = "partial" if version == HTMX_GA else None
+            assert requests[0].headers.get("hx-request-type") == expected_request_type
+            assert sorted(loaded) == sorted(assets)
+            assert not unexpected
             assert not errors
         finally:
-            release_stream.set()
             page.close()
