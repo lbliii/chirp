@@ -16,6 +16,7 @@ from chirp.tools.registry import compile_tools
 
 from .htmx_manifest import HtmxProvisioningManifest, compile_htmx_manifest
 from .registry import AppRegistry
+from .skill_manifests import collect_skill_manifests
 from .state import MutableAppState, PendingRoute, RuntimeAppState, RuntimeDebugWiring
 
 if TYPE_CHECKING:
@@ -888,4 +889,7 @@ class AppCompiler:
         self._mutable.fragment_target_registry.freeze()
         self._runtime.fragment_target_registry = self._mutable.fragment_target_registry
 
+        self._runtime.skill_manifests = collect_skill_manifests(
+            self._mutable.pending_domains, self._mutable.contract_check_data.get("skills", ())
+        )
         self._runtime.contracts_ready = True

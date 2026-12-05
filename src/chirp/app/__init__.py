@@ -1391,6 +1391,7 @@ class App:
             ),
             live_blocks=tuple(self._mutable_state.live_blocks.values()),
             provider_types=frozenset(self._mutable_state.providers),
+            _skill_manifests=self._runtime_state.skill_manifests,
             signal_names=signal_registry.names if signal_registry is not None else frozenset(),
             _signal_fragment_blocks=signal_fragment_blocks,
             settings_specs=(

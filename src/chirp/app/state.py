@@ -27,6 +27,7 @@ if TYPE_CHECKING:
     from chirp.app._signal_graph import _SignalGraph
     from chirp.app._suspense_dag import _SuspenseDeferDAG
     from chirp.app.htmx_manifest import HtmxProvisioningManifest
+    from chirp.app.skill_manifests import SkillManifestEntry
     from chirp.contracts.template_scan import TemplateSourceInventory
     from chirp.data.database import Database
     from chirp.data.schema.types import SchemaSnapshot
@@ -283,6 +284,7 @@ class RuntimeAppState:
 
     frozen: bool = False
     contracts_ready: bool = False
+    skill_manifests: tuple[SkillManifestEntry, ...] = ()
     signal_emitter: Callable[..., None] | None = None
     i18n_catalog: MessageCatalog | None = None
     router: Router | None = None
@@ -370,6 +372,9 @@ class ContractCheckSnapshot:
     live_blocks: tuple[LiveBlockSpec, ...] = field(default=(), kw_only=True)
     #: Service types registered with App.provide() and available to context providers.
     provider_types: frozenset[type] = field(default_factory=frozenset, kw_only=True)
+    _skill_manifests: tuple[SkillManifestEntry, ...] = field(
+        default=(), kw_only=True, repr=False, compare=False
+    )
     #: Names of every registered ``@app.signal`` / ``@app.derived`` producer.
     #: The signal dead-binding check validates ``sse-swap`` listeners against
     #: this explicit producer set (AST inference is insufficient — signal names

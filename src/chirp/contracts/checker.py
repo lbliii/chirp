@@ -404,6 +404,20 @@ def _issue_with_template_aliases(
     return dataclasses.replace(issue, details=details)
 
 
+def plugin_failure_issue(name: str, exc: Exception) -> ContractIssue:
+    """Report a failed check without retaining its exception or application data."""
+    return ContractIssue(
+        severity=Severity.ERROR,
+        category="plugin_check_error",
+        message=(f"Custom check '{name}' raised {type(exc).__name__} before it produced findings."),
+        details=(
+            f"Repair surface: custom check {name!r}. Inspect its local "
+            "implementation; exception text is omitted so contract output "
+            "cannot leak credentials, private paths, or application data."
+        ),
+    )
+
+
 def check_hypermedia_surface(app: App, *, deploy: bool = False) -> CheckResult:
     """Validate app route/template contract consistency.
 
@@ -1213,21 +1227,7 @@ def check_with_fragment_targets(
             check_fn(snapshot, result)
         except Exception as exc:
             name = getattr(check_fn, "__name__", None) or type(check_fn).__name__
-            result.issues.append(
-                ContractIssue(
-                    severity=Severity.ERROR,
-                    category="plugin_check_error",
-                    message=(
-                        f"Custom check '{name}' raised {type(exc).__name__} "
-                        "before it produced findings."
-                    ),
-                    details=(
-                        f"Repair surface: custom check {name!r}. Inspect its local "
-                        "implementation; exception text is omitted so contract output "
-                        "cannot leak credentials, private paths, or application data."
-                    ),
-                )
-            )
+            result.issues.append(plugin_failure_issue(name, exc))
 
     # Apply severity overrides as post-processing
     overrides = snapshot._severity_overrides

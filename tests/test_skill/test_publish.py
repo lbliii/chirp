@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import sys
 import types
+from dataclasses import replace
 
 import pytest
 
@@ -161,3 +162,59 @@ def test_cli_skill_publish_check_failure_blocks(
     assert result["stages"][0]["passed"] is False
     assert len(result["stages"]) == 3
     assert "publish blocked" in result.terminal_text
+
+
+@pytest.mark.issue(976)
+@pytest.mark.parametrize("change", ["hide_domains", "replace_manifest"])
+def test_publish_receipt_keeps_finalized_manifest(change: str) -> None:
+    app = _make_app()
+    skill = make_fixture_skill()
+    use_skill(app, skill)
+    app.freeze()
+    manifest = skill.manifest
+    expected = {
+        "name": manifest.name,
+        "version": manifest.version,
+        "content_digest": manifest.content_digest,
+        "public_key": manifest.public_key,
+    }
+    if change == "hide_domains":
+        app._mutable_state.pending_domains.clear()
+    else:
+        skill._manifest = replace(manifest, content_digest="sha256:" + "0" * 64)
+
+    receipt = run_publish_gate(app, FIXTURE_CORPUS[:1])
+    assert receipt.stages[1].passed
+    assert receipt.manifests == (expected,)
+    assert receipt.to_dict()["manifests"] == [expected]
+
+
+@pytest.mark.issue(976)
+def test_publish_receipt_preserves_registration_order_and_incomplete_manifest() -> None:
+    app = _make_app()
+    unsigned = Skill("unsigned", version="0.1.0", key_id="u1")
+
+    @unsigned.tool("unsigned_echo")
+    def unsigned_echo() -> str:
+        return "ok"
+
+    signed = make_fixture_skill()
+    use_skill(app, unsigned)
+    use_skill(app, signed)
+    app.freeze()
+    expected = tuple(
+        {
+            "name": manifest.name,
+            "version": manifest.version,
+            "content_digest": manifest.content_digest,
+            "public_key": manifest.public_key,
+        }
+        for manifest in (unsigned.manifest, signed.manifest)
+    )
+    app._mutable_state.pending_domains.clear()
+
+    receipt = run_publish_gate(app, FIXTURE_CORPUS[:1])
+    assert not receipt.stages[1].passed
+    assert receipt.manifests == expected
+    assert not expected[0]["content_digest"]
+    assert expected[1]["content_digest"].startswith("sha256:")
