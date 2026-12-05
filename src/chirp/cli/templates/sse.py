@@ -84,8 +84,15 @@ SSE_INDEX_HTML = """\
 {% end %}
 
 {% block sse_scope %}
+{% if (__chirp_htmx_tier__ | default("2-managed")) == "4-preview" %}
 {% from "chirp/sse.html" import sse_scope %}
 {{ sse_scope("/stream", swap="stream_block", sink_class="sse-output", close="close") }}
+{% else %}
+{# Upstream's htmx 2 macro predates the close option. Close this finite stream on its terminal event. #}
+<div data-hx-ext="sse" data-sse-connect="/stream" data-sse-close="close" data-hx-disinherit="hx-target hx-swap">
+  <div data-sse-swap="stream_block" data-hx-target="this" class="sse-output"></div>
+</div>
+{% end %}
 {% end %}
 
 {% block stream_block %}

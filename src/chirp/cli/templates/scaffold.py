@@ -101,17 +101,17 @@ THEME_CSS_STUB = """/* Optional app-owned ChirpUI token overrides.
    Loaded after /static/themes/app-theme-starter.css. See chirp-ui docs/APP-THEME.md. */
 """
 
-CHIRP_FORK_URL = "https://github.com/lbeezr/chirp.git"
+CHIRP_REPO_URL = "https://github.com/lbliii/chirp.git"
 
 MANAGED_HTMX_INSTALL = f"""\
-Generated hypermedia apps resolve the Chirp fork through `tool.uv.sources`.
-The first `uv lock` records the exact revision from the fork's `main` branch.
+The first `uv lock` records the exact revision of upstream Chirp's `main`
+branch configured in `tool.uv.sources`.
 
 If using pip, which ignores `tool.uv.sources`, install the project with Chirp
-from the fork or with a wheel built from the same revision.
+from upstream or with a wheel built from the same revision.
 
 ```sh
-python -m pip install . 'bengal-chirp @ git+{CHIRP_FORK_URL}@main'
+python -m pip install . 'bengal-chirp @ git+{CHIRP_REPO_URL}@main'
 python -m pip install . /path/to/bengal_chirp-0.10.0-py3-none-any.whl
 ```
 

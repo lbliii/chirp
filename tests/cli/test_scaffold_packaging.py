@@ -48,13 +48,13 @@ def test_generated_metadata_declares_existing_files(tmp_path: Path, monkeypatch,
     sources = metadata.get("tool", {}).get("uv", {}).get("sources", {})
     if profile in ("minimal", "skill"):
         assert "bengal-chirp" not in sources
-        assert "git+https://github.com/lbeezr/chirp.git" not in readme
+        assert "git+https://github.com/" not in readme
     else:
         assert sources["bengal-chirp"] == {
-            "git": "https://github.com/lbeezr/chirp.git",
+            "git": "https://github.com/lbliii/chirp.git",
             "branch": "main",
         }
-        assert "git+https://github.com/lbeezr/chirp.git@main" in readme
+        assert "git+https://github.com/lbliii/chirp.git@main" in readme
 
 
 @pytest.mark.issue(1060)

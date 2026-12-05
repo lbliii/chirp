@@ -917,6 +917,13 @@ def test_generated_sse_scaffold_uses_one_active_connection(
         app_path.write_text(
             source.replace(worker_mode, f'{worker_mode} htmx_version="{HTMX_ROLLBACK}",')
         )
+        # Upstream's htmx 2 helper accepts the original signature without a close option.
+        legacy_helper = project / "templates" / "chirp" / "sse.html"
+        legacy_helper.parent.mkdir(parents=True, exist_ok=True)
+        legacy_helper.write_text(
+            '{% def sse_scope(url, swap="message", wrapper_class="", sink_class="sse-sink") %}'
+            "{% end %}"
+        )
     monkeypatch.setenv("CHIRP_SECRET_KEY", "sse-scaffold-browser-proof")
     monkeypatch.chdir(project)
     monkeypatch.syspath_prepend(str(project))
@@ -962,9 +969,9 @@ def test_generated_sse_scaffold_uses_one_active_connection(
                 observed = [
                     (request.url, request.headers.get("hx-request-type")) for request in requests
                 ]
-                rendered_source = page.locator("[hx-sse\\:connect], [sse-connect]").first.evaluate(
-                    "element => element.outerHTML"
-                )
+                rendered_source = page.locator(
+                    "[hx-sse\\:connect], [sse-connect], [data-sse-connect]"
+                ).first.evaluate("element => element.outerHTML")
                 raise AssertionError(
                     f"{version} stream did not swap: {observed}, {rendered_source}, "
                     f"{loaded=}, {unexpected=}, {errors=}, {messages=}"

@@ -26,18 +26,17 @@ A self-hosted layout has one authority for the version, its marked core script. 
 
 Use HTTP assertions for negotiation and browser assertions for mutations, focus, and request count. Offline browser tests should load hash-verified bytes for the selected release. Mock the model service to make chat tests deterministic.
 
-## Pounce dependency on this fork
+## Pounce dependency
 
-`lbeezr/chirp` uses `lbeezr/pounce` as its maintained ASGI server. The package requirement in `pyproject.toml` pins a full Git commit from the fork. Advance that pin to a tested commit on the Pounce fork’s `main` when adopting a server update. The current pin, `067cb45`, fixes the HTTP/1.1 stall when a browser reuses a stylesheet connection for a finite SSE stream. The generated SSE browser test checks the greeting and terminal event over one subscription on both htmx 4.0.2 and the 2.0.10 rollback. [Pinned Pounce commit](https://github.com/lbeezr/pounce/commit/067cb45d823bf3e9ce54f99d777dada706e3dc7d) · [Upstream contribution](https://github.com/lbliii/pounce/pull/328)
+Chirp requires `bengal-pounce>=0.9.3` from PyPI. Version 0.9.3 fixes the HTTP/1.1 stall when a browser reuses a stylesheet connection for a finite SSE stream. The generated SSE browser test checks the greeting and terminal event on one subscription with both htmx 4.0.2 and the 2.0.10 rollback. [Pounce 0.9.3](https://pypi.org/project/bengal-pounce/0.9.3/) · [Keep-alive fix](https://github.com/lbliii/pounce/pull/328)
 
-Installing Chirp from Git resolves Pounce transitively. Applications with an existing lockfile pick up the pin when they update their Chirp dependency. In an activated virtual environment, use these commands to check a fresh install.
+Generated hypermedia projects track upstream Chirp in `tool.uv.sources`. In a new project, lock the dependencies and confirm the installed server version.
 
 ```sh
-uv pip install "bengal-chirp @ git+https://github.com/lbeezr/chirp.git@main"
-python -c "from importlib.metadata import distribution; print(distribution('bengal-pounce').read_text('direct_url.json'))"
+uv lock
+uv sync --locked
+uv run --locked python -c "from importlib.metadata import version; print(version('bengal-pounce'))"
 ```
-
-The recorded URL should be `https://github.com/lbeezr/pounce.git`, with `vcs_info.commit_id` equal to the full revision in Chirp’s requirement. PyPI publication would require a separately packaged, index-installable release of the maintained Pounce fork because PyPI rejects direct URL dependencies. [Direct URL dependencies](https://setuptools.pypa.io/en/latest/userguide/dependency_management.html#direct-url-dependencies)
 
 ## Review the migration inventory
 

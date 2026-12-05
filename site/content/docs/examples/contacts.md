@@ -83,7 +83,7 @@ async def add_contact(request: Request):
     )
 ```
 
-*Source: [`examples/standalone/contacts/app.py`](https://github.com/lbeezr/chirp/blob/main/examples/standalone/contacts/app.py).*
+*Source: [`examples/standalone/contacts/app.py`](https://github.com/lbliii/chirp/blob/main/examples/standalone/contacts/app.py).*
 
 :::{tip} Scope swaps to explicit IDs
 Each fragment targets one named block and one DOM id — the table swaps into
@@ -94,9 +94,9 @@ owns so an `OOB` swap can never clobber an unrelated part of the page.
 
 ## Source
 
-- [`app.py`](https://github.com/lbeezr/chirp/blob/main/examples/standalone/contacts/app.py)
-- [`contacts.html`](https://github.com/lbeezr/chirp/blob/main/examples/standalone/contacts/templates/contacts.html)
-- [`test_app.py`](https://github.com/lbeezr/chirp/blob/main/examples/standalone/contacts/test_app.py)
+- [`app.py`](https://github.com/lbliii/chirp/blob/main/examples/standalone/contacts/app.py)
+- [`contacts.html`](https://github.com/lbliii/chirp/blob/main/examples/standalone/contacts/templates/contacts.html)
+- [`test_app.py`](https://github.com/lbliii/chirp/blob/main/examples/standalone/contacts/test_app.py)
 
 ## Next
 

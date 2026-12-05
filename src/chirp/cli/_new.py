@@ -81,7 +81,7 @@ from chirp.cli.templates import (
     V2_TEST_APP_PY,
 )
 from chirp.cli.templates.scaffold import (
-    CHIRP_FORK_URL,
+    CHIRP_REPO_URL,
     MANAGED_HTMX_INSTALL,
     PROJECT_PATHS_PY,
     PROJECT_README,
@@ -165,7 +165,7 @@ def _finish_project_metadata(
     source = re.sub(r"bengal-chirp\[[^]]+\]", "bengal-chirp[" + ",".join(extras) + "]", source)
     if managed_htmx:
         source += (
-            f'\n[tool.uv.sources]\nbengal-chirp = {{ git = "{CHIRP_FORK_URL}", branch = "main" }}\n'
+            f'\n[tool.uv.sources]\nbengal-chirp = {{ git = "{CHIRP_REPO_URL}", branch = "main" }}\n'
         )
     source += (
         '\n[dependency-groups]\ndev = ["pytest>=8,<10", "pytest-asyncio>=1,<2", "httpx>=0.27,<1"]\n'
