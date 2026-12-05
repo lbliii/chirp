@@ -1,9 +1,9 @@
-"""MutationResult — progressive enhancement for all mutations.
+"""MutationResult — fragment updates and redirects for mutations.
 
 Demonstrates how a single handler serves three UX flows:
 - htmx + fragments: renders OOB fragments (fast, no page reload)
 - htmx + no fragments: sends HX-Redirect (client-side full redirect)
-- non-htmx: 303 server redirect (plain HTML forms work too)
+- non-htmx: 303 server redirect (including a native add form)
 
 Shows POST (add), DELETE (remove), and PATCH (toggle) — all using MutationResult.
 
@@ -18,7 +18,7 @@ from chirp import App, AppConfig, Fragment, MutationResult, Page, Request
 
 TEMPLATES_DIR = Path(__file__).parent / "templates"
 
-config = AppConfig(template_dir=TEMPLATES_DIR, worker_mode="async")
+config = AppConfig(template_dir=TEMPLATES_DIR, worker_mode="async", htmx=True)
 app = App(config=config)
 
 # ---------------------------------------------------------------------------
