@@ -1568,6 +1568,64 @@ async def test_upload_save_yields_and_serializes_access_to_the_spool(tmp_path):
     upload.close()
 
 
+async def test_cancelled_save_keeps_event_loop_responsive_through_request_cleanup(
+    tmp_path, monkeypatch
+):
+    import asyncio
+    import shutil
+    import threading
+
+    loop = asyncio.get_running_loop()
+    copying = asyncio.Event()
+    handler_unwound = asyncio.Event()
+    release_copy = threading.Event()
+    spools = []
+    destination = tmp_path / "saved"
+    original_copy = shutil.copyfileobj
+
+    def slow_copy(source, dest, *, length):
+        loop.call_soon_threadsafe(copying.set)
+        # A synchronous close on the loop would block until this deadline.
+        assert release_copy.wait(timeout=3)
+        original_copy(source, dest, length)
+
+    monkeypatch.setattr(shutil, "copyfileobj", slow_copy)
+    app = App(AppConfig(template_dir=None))
+
+    @app.route("/", methods=["POST"])
+    async def upload(request: Request):
+        form = await request.form()
+        spools.extend(file._spool for file in form.files.values())
+        try:
+            await form.files["file"].save(destination)
+        finally:
+            handler_unwound.set()
+        return "ok"
+
+    raw = _multipart_body([("file", "doc.bin", b"saved bytes"), ("other", "other.bin", b"x")])
+    request_task = asyncio.create_task(
+        TestClient(app).post("/", body=raw, headers={"content-type": _MP_CT})
+    )
+    try:
+        await asyncio.wait_for(copying.wait(), timeout=3)
+        request_task.cancel()
+        await asyncio.wait_for(handler_unwound.wait(), timeout=3)
+        # The loop keeps running while the worker still owns the cursor. These
+        # server cancellations must not cut short the cleanup of either file.
+        for _ in range(2):
+            request_task.cancel()
+            await asyncio.sleep(0)
+            assert not request_task.done()
+            assert not spools[0].closed
+    finally:
+        release_copy.set()
+        with pytest.raises(asyncio.CancelledError):
+            await request_task
+
+    assert destination.read_bytes() == b"saved bytes"
+    assert all(spool.closed for spool in spools)
+
+
 def _upload_request(chunks, **limits):
     delivered = iter(chunks)
     received = []

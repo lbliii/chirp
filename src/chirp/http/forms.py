@@ -38,6 +38,7 @@ from typing import (
 )
 from uuid import UUID
 
+from anyio import CancelScope, create_task_group
 from anyio.to_thread import run_sync
 
 from chirp.templating.returns import ValidationError
@@ -185,8 +186,17 @@ class UploadFile:
         Idempotent and exception-safe — called by the request teardown to
         avoid leaking file descriptors / temp files after the response.
         """
-        with self._io_lock, contextlib.suppress(Exception):
-            self._spool.close()
+        self._close(blocking=True)
+
+    def _close(self, *, blocking: bool) -> bool:
+        if not self._io_lock.acquire(blocking=blocking):
+            return False
+        try:
+            with contextlib.suppress(Exception):
+                self._spool.close()
+        finally:
+            self._io_lock.release()
+        return True
 
     def __repr__(self) -> str:
         return f"UploadFile({self.filename!r}, {self.content_type!r}, {self.size} bytes)"
@@ -305,8 +315,22 @@ class FormData(Mapping[str, str]):
         """Return all values for *key* (checkboxes, multi-selects)."""
         return list(self._data.get(key, []))
 
+    async def _close_after_response(self) -> None:
+        for upload in self._files.values():
+            if not upload._close(blocking=False):
+                # A cancelled read/save can still own the spool on its worker.
+                # A separate shielded task finishes cleanup even if the server
+                # cancels the request again while it waits for that worker.
+                async def finish_close() -> None:
+                    with CancelScope(shield=True):
+                        await run_sync(self.close)
+
+                async with create_task_group() as tasks:
+                    tasks.start_soon(finish_close)
+                return
+
     def close(self) -> None:
-        """Close all uploaded-file spools (request teardown hook)."""
+        """Close all uploaded-file spools."""
         for upload in self._files.values():
             upload.close()
 

@@ -679,7 +679,7 @@ async def handle_request(
             replay.close()
         form = request._cache.get("_form")
         if form is not None:
-            form.close()
+            await form._close_after_response()
 
 
 async def _invoke_handler(
