@@ -19,7 +19,9 @@ A self-hosted layout has one authority for the version, its marked core script. 
 
 Use HTTP assertions for negotiation and browser assertions for mutations, focus, and request count. Offline browser tests should load hash-verified bytes for the selected release. Mock the model service to make chat tests deterministic.
 
-The generated finite SSE example also exposed an intermittent HTTP/1.1 connection reuse problem in Pounce 0.9.2. During repeated Chromium loads, a request after the stylesheet occasionally failed to reach the application. Both 4.0.2 and the 2.0.10 rollback showed the same symptom. The focused browser test uses a fresh transport connection to verify the rendered message, single subscription, and named close. Production keeps the configured server behavior.
+Chirp pins the Pounce fork by commit in its package dependencies. This fixes a stall in Pounce 0.9.2 when the browser receives the stylesheet and reuses the connection to open the finite SSE stream. The generated SSE browser test uses normal HTTP/1.1 keep-alive for both htmx 4.0.2 and the 2.0.10 rollback. It checks for one subscription, the rendered greeting, and the named close event. [Pounce issue #327](https://github.com/lbliii/pounce/issues/327)
+
+Apps installing Chirp from Git pick up the Pounce commit when they update their lock to this Chirp revision. Before publishing Chirp to PyPI, replace the Git dependency with a released Pounce version containing the fix. [Direct URL dependencies](https://setuptools.pypa.io/en/latest/userguide/dependency_management.html#direct-url-dependencies)
 
 ## Review the migration inventory
 
