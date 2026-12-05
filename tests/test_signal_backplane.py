@@ -482,6 +482,65 @@ async def test_connection_owned_source_stays_local_in_redis_mode(
     await registry.close_backplane()
 
 
+@pytest.mark.parametrize("backend", ["memory", "redis"])
+async def test_debug_probe_and_later_lifespans_can_publish_signals(monkeypatch, backend):
+    from types import SimpleNamespace
+
+    from chirp.testing import TestClient
+
+    probes = []
+
+    def check_alpine_runtime(html):
+        probes.append(html)
+        return SimpleNamespace(factories_used=("menu",), ok=True, problems=())
+
+    monkeypatch.setitem(
+        sys.modules, "chirp_ui", SimpleNamespace(check_alpine_runtime=check_alpine_runtime)
+    )
+    broker = _Broker()
+    _patch_redis(monkeypatch, broker)
+    app = App(
+        AppConfig(
+            debug=True,
+            template_dir=None,
+            redis_url="redis://local/0" if backend == "redis" else None,
+            secret_key="shared-signal-test-secret",
+        )
+    )
+    app.set_contract_check_data("chirpui_components", ("menu",))
+
+    @app.signal("count")
+    async def count():
+        yield 0
+
+    @app.route("/")
+    def page():
+        return "ready for probe"
+
+    @app.route("/publish/{value}", methods=["POST"])
+    def publish(value: int):
+        app.emit("count", value)
+        return "published"
+
+    app.freeze()
+    assert len(probes) == 1
+    assert probes[0].startswith("ready for probe")
+    if backend == "memory":
+        app.emit("count", 0)
+
+    client = TestClient(app)
+    for value in (1, 2):
+        async with client:
+            response = await client.post(f"/publish/{value}")
+            assert response.status == 200
+            assert response.text.startswith("published")
+        if backend == "redis":
+            assert len(broker.sync_clients) == value + 1
+            assert all(client.closed == 1 for client in broker.sync_clients)
+    if backend == "redis":
+        assert [data for _, data in broker.published] == [b"1", b"2"]
+
+
 @pytest.mark.issue(699)
 async def test_remote_delivery_does_not_mutate_receiving_raw_cache(
     monkeypatch: pytest.MonkeyPatch,

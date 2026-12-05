@@ -88,15 +88,25 @@ async def _fetch_probe_page(app: App, path: str, *, validating: bool) -> tuple[i
     from chirp.testing import TestClient
 
     client = TestClient(app)
-    if validating:
-        with _validation_probe.set(app), _app_runtime.set(app._runtime_state):
-            async with single_worker_lifespan(app, validation_probe=True):
-                response = await client._request(partial(dispatch_probe_scope, app), "GET", path)
-    elif app._mutable_state.ready:
+    if not validating and app._mutable_state.ready:
         response = await client.get(path)
     else:
-        async with client:
-            response = await client.get(path)
+        try:
+            if validating:
+                with _validation_probe.set(app), _app_runtime.set(app._runtime_state):
+                    async with single_worker_lifespan(app, validation_probe=True):
+                        response = await client._request(
+                            partial(dispatch_probe_scope, app), "GET", path
+                        )
+            else:
+                async with client:
+                    response = await client.get(path)
+        finally:
+            # A cold probe owns its lifespan. Leave the frozen app able to
+            # emit in memory and to start a new Redis connection when served.
+            registry = app._mutable_state.signal_registry
+            if registry is not None:
+                registry.prepare_backplane()
     return response.status, response.text
 
 

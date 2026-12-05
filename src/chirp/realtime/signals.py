@@ -323,9 +323,15 @@ class SignalRegistry:
             backplane = self._backplane
         return backplane.distributed if backplane is not None else False
 
-    async def start_backplane(self) -> None:
+    def prepare_backplane(self) -> _SignalBackplaneCoordinator | None:
+        """Restore the frozen transport selection without opening any connections."""
         with self._lock:
-            backplane = self._backplane
+            if self._backplane is not None:
+                self._backplane = self._backplane.for_lifespan()
+            return self._backplane
+
+    async def start_backplane(self) -> None:
+        backplane = self.prepare_backplane()
         if backplane is not None:
             await backplane.start()
 
