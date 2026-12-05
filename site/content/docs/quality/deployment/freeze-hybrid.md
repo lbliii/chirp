@@ -148,7 +148,8 @@ identical HTML. Each declared block must render nonempty content exactly once
 on that page. Search and cross-reference indexes use the original GET response.
 
 The exporter verifies block positions by rendering the template again with its
-original context. Use repeatable values in those templates. If a block is
+original context. Each enclosing layout must include its content slot exactly once.
+Use repeatable values in those templates. If a block is
 skipped, repeated, nested inside another declared live block, or changed by
 middleware in a way that makes its position uncertain, freeze records a
 `LIVE_BLOCK` error for the URL and writes the page with all its original blocks.

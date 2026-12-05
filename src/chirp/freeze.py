@@ -26,6 +26,8 @@ from chirp.app.diagnostics import route_table
 from chirp.server.fragment_dispatch import fragment_url
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from kida import Environment
     from kida import Template as KidaTemplate
 
@@ -687,6 +689,7 @@ class _LivePageCapture:
         leaf: str,
         page: str,
         root_block: str | None,
+        compose_witness: Callable[[str], str] | None,
     ) -> None:
         if self.page is not None:
             self.error = "multiple page renders found for this route"
@@ -707,13 +710,19 @@ class _LivePageCapture:
             spans = _live_spans(
                 self.env.get_template(template_name), context, leaf, root_block, self.specs
             )
-            offset = _unique_offset(page, leaf)
-            if offset is None:
-                self.error = (
-                    f"cannot locate template '{template_name}' once in its composed layouts"
-                )
-            else:
-                self.spans = [_LiveSpan(s.start + offset, s.end + offset, s.spec) for s in spans]
+            offset = 0
+            if compose_witness is not None:
+                marker = f"<!--{uuid4().hex}-content-->"
+                witness = compose_witness(marker)
+                pos = _unique_offset(witness, marker)
+                if pos is None or page != witness[:pos] + leaf + witness[pos + len(marker) :]:
+                    self.error = (
+                        f"cannot verify the content slot for template '{template_name}' "
+                        "in its composed layouts"
+                    )
+                    return
+                offset = pos
+            self.spans = [_LiveSpan(s.start + offset, s.end + offset, s.spec) for s in spans]
         except Exception as exc:
             self.error = f"template '{template_name}': {exc}"
         finally:

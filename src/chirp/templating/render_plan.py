@@ -6,6 +6,7 @@ Pipeline: normalize_to_composition → build_render_plan → execute_render_plan
 
 import logging
 from dataclasses import dataclass, field
+from functools import partial
 from typing import TYPE_CHECKING, Any
 
 from chirp.pages.types import LayoutChain
@@ -25,6 +26,7 @@ _log = logging.getLogger(__name__)
 
 if TYPE_CHECKING:
     from chirp.http.request import Request
+    from chirp.pages.types import LayoutInfo
     from chirp.templating.adapter import TemplateAdapter
 
 
@@ -467,6 +469,25 @@ def _validate_view_ref(adapter: TemplateAdapter, view: ViewRef) -> None:
         raise BlockNotFoundError(template=view.template, block=view.block)
 
 
+def _compose_layouts(
+    main_html: str,
+    adapter: TemplateAdapter,
+    layouts: tuple[LayoutInfo, ...],
+    per_layout_oob: dict[str, set[str]],
+    layout_context: dict[str, Any],
+) -> str:
+    for layout_info in reversed(layouts):
+        block_overrides: dict[str, str] = {"content": main_html}
+        for name in per_layout_oob.get(layout_info.template_name, ()):
+            block_overrides[name] = ""
+        main_html = adapter.compose_layout(
+            layout_info.template_name,
+            block_overrides,
+            layout_context,
+        )
+    return main_html
+
+
 def execute_render_plan(
     plan: RenderPlan,
     *,
@@ -515,6 +536,7 @@ def execute_render_plan(
 
         capture = _render_capture.get() if plan.intent == "full_page" else None
         leaf_html = main_html if capture is not None else ""
+        compose_witness = None
 
         # Apply layout chain if needed
         if plan.apply_layouts and plan.layout_chain is not None:
@@ -531,15 +553,16 @@ def execute_render_plan(
                     per_layout_oob[layout_info.template_name] = own_oob | (
                         registry_blocks & all_blocks
                     )
-            for layout_info in reversed(layouts):
-                block_overrides: dict[str, str] = {"content": main_html}
-                if plan.intent == "full_page":
-                    for name in per_layout_oob.get(layout_info.template_name, set()):
-                        block_overrides[name] = ""
-                main_html = adapter.compose_layout(
-                    layout_info.template_name,
-                    block_overrides,
-                    plan.layout_context,
+            main_html = _compose_layouts(
+                main_html, adapter, layouts, per_layout_oob, plan.layout_context
+            )
+            if capture is not None:
+                compose_witness = partial(
+                    _compose_layouts,
+                    adapter=adapter,
+                    layouts=layouts,
+                    per_layout_oob=per_layout_oob,
+                    layout_context=plan.layout_context,
                 )
 
         if capture is not None:
@@ -549,6 +572,7 @@ def execute_render_plan(
                 leaf_html,
                 main_html,
                 None if plan.render_full_template else plan.main_view.block,
+                compose_witness,
             )
         main_html = apply_signal_connect(main_html)
 

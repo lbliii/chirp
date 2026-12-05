@@ -393,3 +393,41 @@ async def test_freeze_tracks_known_html_injections_across_custom_middleware(tmp_
     assert frozen.split("<section>")[0] == original.split("<section>")[0]
     assert frozen.split("</section>")[1] == original.split("</section>")[1]
     assert '<section><div hx-get="/_frag/?_b=live"' in frozen
+
+
+@pytest.mark.parametrize("show_slot", [False, True])
+async def test_layout_content_slot_next_to_a_literal_copy_of_the_leaf(tmp_path, show_slot):
+    from chirp.pages.types import LayoutChain, LayoutInfo
+    from chirp.templating.composition import PageComposition
+    from chirp.testing import TestClient
+
+    (tmp_path / "outer.html").write_text("<main>{% block content %}{% end %}</main>")
+    (tmp_path / "inner.html").write_text(
+        "<aside>Same</aside>{% if show %}{% block content %}{% end %}{% end %}"
+    )
+    (tmp_path / "leaf.html").write_text("{% block live %}<aside>Same</aside>{% end %}")
+    app = App(AppConfig(template_dir=tmp_path))
+    app.route("/")(
+        lambda: PageComposition(
+            "leaf.html",
+            context={"show": show_slot},
+            page_block="live",
+            layout_chain=LayoutChain(
+                (LayoutInfo("outer.html", "outer", 0), LayoutInfo("inner.html", "inner", 1))
+            ),
+        )
+    )
+    app.live_block("/", "live")(lambda: None)
+    async with TestClient(app) as client:
+        original = (await client.get("/")).text
+    assert original == "<main>" + "<aside>Same</aside>" * (2 if show_slot else 1) + "</main>"
+    output = tmp_path / "dist"
+    result = await freeze(app, output)
+    html = (output / "index.html").read_text()
+    if show_slot:
+        assert result.errors == []
+        assert html.startswith('<main><aside>Same</aside><div hx-get="/_frag/?_b=live"')
+    else:
+        assert len(result.errors) == 1
+        assert "cannot verify the content slot" in result.errors[0]
+        assert html == original

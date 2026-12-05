@@ -19,8 +19,11 @@ from chirp.templating.returns import Fragment, Template
 from chirp.templating.suspense import DEFERRED
 
 # Export-only callback for the actual leaf and composed HTML, in the render context.
-_render_capture: ContextVar[Callable[[str, dict[str, Any], str, str, str | None], None] | None] = (
-    ContextVar("chirp_render_capture", default=None)
+type _RenderCapture = Callable[
+    [str, dict[str, Any], str, str, str | None, Callable[[str], str] | None], None
+]
+_render_capture: ContextVar[_RenderCapture | None] = ContextVar(
+    "chirp_render_capture", default=None
 )
 
 #: The active app's kida ``Environment`` for the current request.
@@ -149,7 +152,7 @@ def render_template(env: Environment, tpl: Template) -> str:
     html = render_with_signal_finalize(lambda: template.render(tpl.context))
     capture = _render_capture.get()
     if capture is not None:
-        capture(tpl.template_name, tpl.context, html, html, None)
+        capture(tpl.template_name, tpl.context, html, html, None, None)
     return html
 
 
