@@ -146,7 +146,6 @@ _MODULE_TEMPLATE_CONST_PATTERN = re.compile(
 if TYPE_CHECKING:
     from chirp.app import App
     from chirp.app.state import ContractCheckSnapshot
-    from chirp.data.schema.types import SchemaSnapshot
 
 
 def _build_coverage(snapshot: ContractCheckSnapshot) -> ContractCoverage:
@@ -188,23 +187,6 @@ def _build_coverage(snapshot: ContractCheckSnapshot) -> ContractCoverage:
         webmcp_projections_compiled=len(snapshot.extras.get("webmcp_valid_tools", ())),
         webmcp_parameters_declared=webmcp_parameters_declared,
     )
-
-
-def _build_contract_schema(migrations_dir: str | None) -> SchemaSnapshot | None:
-    """Build the declared schema snapshot from a migrations directory, or None.
-
-    Mirrors ``chirp.app._build_contract_schema`` for the fallback snapshot
-    builder. Returns ``None`` for db-less apps so the ``data`` shape contract is
-    a silent no-op, and swallows malformed-migration errors (data is optional).
-    """
-    if not migrations_dir:
-        return None
-    try:
-        from chirp.data.schema.parse import schema_from_migrations
-
-        return schema_from_migrations(migrations_dir)
-    except Exception:
-        return None
 
 
 def _handler_module(handler: object) -> types.ModuleType | None:
@@ -408,68 +390,6 @@ def _collect_defer_blocks_templates(router: object) -> frozenset[str]:
     return frozenset(exempt)
 
 
-def _build_snapshot(app: App) -> ContractCheckSnapshot:
-    snapshot_builder = getattr(app, "_contract_check_snapshot", None)
-    if callable(snapshot_builder):
-        return snapshot_builder()
-    app._ensure_frozen()
-    router = app._router
-    if router is None:
-        msg = "No router available — app may not have routes."
-        raise RuntimeError(msg)
-    from chirp.app.state import ContractCheckSnapshot as _Snapshot
-
-    kida_env = app._kida_env
-    ts: dict[str, str] = {}
-    if kida_env is not None and kida_env.loader is not None:
-        ts = load_template_sources(kida_env)
-
-    migrations_dir = getattr(app._mutable_state, "migrations_dir", None)
-    schema = _build_contract_schema(migrations_dir)
-
-    return _Snapshot(
-        router=router,
-        kida_env=kida_env,
-        layout_chains=getattr(app, "_discovered_layout_chains", []),
-        page_route_paths=getattr(app, "_page_route_paths", set()),
-        page_leaf_templates=getattr(app, "_page_leaf_templates", set()),
-        page_templates=getattr(app, "_page_templates", set()),
-        fragment_target_registry=app._mutable_state.fragment_target_registry,
-        islands_contract_strict=app.config.islands_contract_strict,
-        oob_registry=getattr(app._runtime_state, "oob_registry", None),
-        sections=getattr(app._mutable_state, "sections", {}),
-        permission_registry=frozenset(getattr(app._mutable_state, "permission_registry", set())),
-        policy_registry=frozenset(getattr(app._mutable_state, "policy_registry", {})),
-        scope_registry=frozenset(getattr(app._mutable_state, "scope_registry", set())),
-        route_metas=getattr(app._mutable_state, "route_metas", {}),
-        route_templates=getattr(app._mutable_state, "route_templates", {}),
-        discovered_routes=getattr(app._mutable_state, "discovered_routes", []),
-        page_handler_findings=list(getattr(app._mutable_state, "page_handler_findings", [])),
-        route_name_collisions=dict(getattr(app._runtime_state, "route_name_collisions", {})),
-        mount_app_skips=list(getattr(app._mutable_state, "mount_app_skips", [])),
-        plugin_quarantines=list(getattr(app._mutable_state, "plugin_quarantines", [])),
-        template_sources=ts,
-        extras=dict(getattr(app._mutable_state, "contract_check_data", {})),
-        signal_names=_signal_names(app),
-        schema=schema,
-        _hypermedia_program=getattr(app._runtime_state, "hypermedia_program", None),
-        _signal_graph=getattr(app._runtime_state, "_signal_graph", None),
-        _suspense_defer_dag=getattr(app._runtime_state, "_suspense_defer_dag", None),
-        _htmx_manifest=getattr(app._runtime_state, "htmx_manifest", None),
-        _signal_backplane_descriptor=getattr(
-            app._runtime_state, "_signal_backplane_descriptor", None
-        ),
-    )
-
-
-def _signal_names(app: App) -> frozenset[str]:
-    """Return every registered signal/derived producer name for the snapshot."""
-    registry = getattr(app._mutable_state, "signal_registry", None)
-    if registry is None:
-        return frozenset()
-    return registry.names
-
-
 def _session_signal_names(app: App) -> frozenset[str]:
     """Return every session-scoped signal/derived name for contract checks."""
     registry = getattr(app._mutable_state, "signal_registry", None)
@@ -519,7 +439,7 @@ def check_hypermedia_surface(app: App, *, deploy: bool = False) -> CheckResult:
     """
     result = CheckResult()
     try:
-        snapshot = _build_snapshot(app)
+        snapshot = app._contract_check_snapshot()
     except ConsumedAppError as exc:
         result.issues.append(
             ContractIssue(

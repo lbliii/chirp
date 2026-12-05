@@ -1,15 +1,26 @@
 """Tests for contract check snapshot and CheckResult."""
 
+import pytest
+
 from chirp import App
 from chirp.config import AppConfig
 from chirp.contracts import (
     CheckResult,
     ContractIssue,
     Severity,
+    check_hypermedia_surface,
 )
 
 
 class TestContractCheckSnapshot:
+    def test_checker_requires_the_app_owned_snapshot(self, monkeypatch):
+        app = App(AppConfig(skip_contract_checks=True))
+        app.freeze()
+        monkeypatch.delattr(App, "_contract_check_snapshot")
+
+        with pytest.raises(AttributeError, match="_contract_check_snapshot"):
+            check_hypermedia_surface(app)
+
     def test_snapshot_exposes_stable_read_model(self, tmp_path):
         app = App(AppConfig(template_dir=str(tmp_path)))
 
