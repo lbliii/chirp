@@ -18,6 +18,7 @@ import re
 import sys
 from collections.abc import Mapping
 from pathlib import Path
+from types import ModuleType
 from typing import Any
 
 from chirp.pages.actions import load_actions
@@ -126,6 +127,8 @@ def discover_pages_with_findings(
     pages_dir: str | Path,
     *,
     layout_presets: Mapping[str, LayoutPreset] | None = None,
+    routes_only: bool = False,
+    module_cache: dict[Path, ModuleType] | None = None,
 ) -> tuple[list[PageRoute], list[PageHandlerFinding]]:
     """Walk a pages directory and discover routes plus handler-discovery findings.
 
@@ -150,6 +153,8 @@ def discover_pages_with_findings(
         routes=routes,
         findings=findings,
         layout_presets=layout_presets or {},
+        routes_only=routes_only,
+        module_cache=module_cache,
     )
     return routes, findings
 
@@ -165,6 +170,8 @@ def _walk_directory(
     routes: list[PageRoute],
     findings: list[PageHandlerFinding],
     layout_presets: Mapping[str, LayoutPreset],
+    routes_only: bool,
+    module_cache: dict[Path, ModuleType] | None,
 ) -> None:
     """Recursively walk a directory, discovering routes and layouts.
 
@@ -180,7 +187,7 @@ def _walk_directory(
     # Check for _layout.html at this level
     layout_file = directory / "_layout.html"
     current_layouts = list(layouts)
-    if layout_file.is_file():
+    if not routes_only and layout_file.is_file():
         meta = _parse_layout_metadata(layout_file, layout_presets=layout_presets)
         template_name = str(layout_file.relative_to(root))
         layout = LayoutInfo(
@@ -197,9 +204,9 @@ def _walk_directory(
         current_layouts.append(layout)
 
     # Check for _context.py at this level
-    context_file = directory / "_context.py"
     current_providers = list(context_providers)
-    if context_file.is_file():
+    context_file = directory / "_context.py"
+    if not routes_only and context_file.is_file():
         provider = _load_context_provider(context_file, root, depth)
         if provider is not None:
             current_providers.append(provider)
@@ -208,19 +215,19 @@ def _walk_directory(
     meta_file = directory / "_meta.py"
     route_meta: RouteMeta | None = None
     meta_provider = None
-    if meta_file.is_file():
+    if not routes_only and meta_file.is_file():
         route_meta, meta_provider = _load_meta(meta_file, root)
 
     # Check for _actions.py at this level
     actions_file = directory / "_actions.py"
     route_actions: tuple[ActionInfo, ...] = ()
-    if actions_file.is_file():
+    if not routes_only and actions_file.is_file():
         route_actions = _load_actions(actions_file, root)
 
     # Check for _viewmodel.py at this level
     viewmodel_file = directory / "_viewmodel.py"
     viewmodel_provider = None
-    if viewmodel_file.is_file():
+    if not routes_only and viewmodel_file.is_file():
         viewmodel_provider = _load_viewmodel(viewmodel_file, root)
 
     # Build the layout chain and provider tuple for routes at this level
@@ -255,6 +262,7 @@ def _walk_directory(
             meta_provider=meta_provider,
             actions=route_actions,
             viewmodel_provider=viewmodel_provider,
+            module_cache=module_cache,
         )
 
     # Recurse into subdirectories
@@ -276,6 +284,8 @@ def _walk_directory(
             routes=routes,
             findings=findings,
             layout_presets=layout_presets,
+            routes_only=routes_only,
+            module_cache=module_cache,
         )
 
 
@@ -631,6 +641,7 @@ def _process_route_file(
     meta_provider: Any = None,
     actions: tuple[ActionInfo, ...] = (),
     viewmodel_provider: Any = None,
+    module_cache: dict[Path, ModuleType] | None = None,
 ) -> None:
     """Load a route .py file and extract handler functions.
 
@@ -640,17 +651,21 @@ def _process_route_file(
     Handler functions are named after HTTP methods: ``get``, ``post``, etc.
     """
     # Load the module
-    module_name = f"_page_{file.stem}_{id(file)}"
-    spec = importlib.util.spec_from_file_location(module_name, file)
-    if spec is None or spec.loader is None:
-        return
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[module_name] = module
-    try:
-        spec.loader.exec_module(module)
-    except Exception:
-        sys.modules.pop(module_name, None)
-        raise
+    module = module_cache.get(file) if module_cache is not None else None
+    if module is None:
+        module_name = f"_page_{file.stem}_{id(file)}"
+        spec = importlib.util.spec_from_file_location(module_name, file)
+        if spec is None or spec.loader is None:
+            return
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[module_name] = module
+        try:
+            spec.loader.exec_module(module)
+        except Exception:
+            sys.modules.pop(module_name, None)
+            raise
+        if module_cache is not None:
+            module_cache[file] = module
 
     # Infer route kind
     sibling_html = file.with_suffix(".html")
@@ -720,7 +735,7 @@ def _process_route_file(
 
     # Check for sibling template (same stem, .html extension).
     # Convention: page.py renders page.html in the same directory.
-    template_name = str(sibling_html.relative_to(root)) if sibling_html.is_file() else None
+    template_name = str(sibling_html.relative_to(root)) if has_template else None
 
     # Derive route name: dotted path segments, with an optional module-level
     # ``name = "..."`` override. Default flows so ``url_for`` can reverse every

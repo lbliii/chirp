@@ -62,7 +62,7 @@ maintained in [`docs/cli-compatibility-contract.md`](https://github.com/lbliii/c
 * - `chirp dev <app>`
   - Dev server with browser reload on template/CSS changes.
 * - `chirp routes <app>`
-  - Print the registered route table, including normalized QUERY media ranges.
+  - Print registered routes and normalized QUERY media ranges. The command imports the app and runs its registration code. An eager `mount_pages()` reads layout metadata during that setup. Listing the resulting routes skips template compilation, migration parsing, and debug contract checks. With `lazy_pages=True`, layout reads also wait until startup.
 * - `chirp security-check <app>`
   - Audit config against an OWASP checklist.
 * - `chirp freeze <app> <out>`

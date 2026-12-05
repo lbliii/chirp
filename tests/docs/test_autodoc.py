@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 
@@ -260,12 +261,19 @@ class TestDocPageGeneration:
 
 
 class TestGenerateAutodoc:
-    def test_prefreeze_returns_empty_without_reading_tools(self) -> None:
+    def test_prefreeze_returns_empty_without_reading_tools(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         from chirp.docs.autodoc import generate_autodoc
 
         app = App(AppConfig(template_dir="tests/templates"))
 
+        from chirp.app.inspection import route_table
+
+        spy = Mock(wraps=route_table)
+        monkeypatch.setattr("chirp.docs.autodoc.route_table", spy)
         assert generate_autodoc(app) == ()
+        spy.assert_called_once_with(app)
 
     def test_uses_supported_frozen_tools_interface(self, monkeypatch: pytest.MonkeyPatch) -> None:
         from chirp.docs.autodoc import generate_autodoc

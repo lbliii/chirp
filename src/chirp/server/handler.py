@@ -255,7 +255,8 @@ def create_request_handler(
         path = str(getattr(route, "url_path", getattr(route, "path", "")))
         methods = frozenset(str(method) for method in getattr(route, "methods", ()))
         explorer_route_keys.add((path, methods))
-    for route in router.routes:
+    route_table = router.route_table
+    for route in route_table:
         if route.query_media_types is None:
             continue
         key = (route.path, route.methods)
@@ -268,7 +269,7 @@ def create_request_handler(
     # probe path, that path is dropped here so the route serves and the probe
     # silently steps aside. Computed once at build time — the per-request check
     # is a pair of string compares against a small frozenset, allocation-free.
-    _route_paths = frozenset(getattr(r, "path", None) for r in router.routes)
+    _route_paths = frozenset(route.path for route in route_table)
     _active_probe_paths: frozenset[str] = frozenset(
         p for p in (health_path, ready_path) if p is not None and p not in _route_paths
     )

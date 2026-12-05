@@ -16,10 +16,11 @@ from chirp.tools.registry import compile_tools
 
 from .htmx_manifest import HtmxProvisioningManifest, compile_htmx_manifest
 from .registry import AppRegistry
-from .state import MutableAppState, RuntimeAppState, RuntimeDebugWiring
+from .state import MutableAppState, PendingRoute, RuntimeAppState, RuntimeDebugWiring
 
 if TYPE_CHECKING:
     from chirp.app import App
+    from chirp.realtime.signals import SignalRegistry
 
 
 def _collect_builtin_middleware(
@@ -457,7 +458,7 @@ def _validate_middleware_ordering(middleware_list: list) -> None:
 class AppCompiler:
     """Compiles app setup state into immutable runtime state."""
 
-    __slots__ = ("_config", "_mutable", "_registry", "_runtime")
+    __slots__ = ("_config", "_mutable", "_registered_domains", "_registry", "_runtime")
 
     def __init__(
         self,
@@ -470,6 +471,84 @@ class AppCompiler:
         self._registry = registry
         self._mutable = mutable_state
         self._runtime = runtime_state
+        self._registered_domains = 0
+
+    def _register_domains(self, app: object) -> None:
+        # Domains can add routes, and can themselves register another domain.
+        # Materialize each registration once across inspection and startup.
+        domains = self._mutable.pending_domains
+        while self._registered_domains < len(domains):
+            register = getattr(domains[self._registered_domains], "register", None)
+            if callable(register):
+                register(app)
+            self._registered_domains += 1
+
+    def _route_signal_registry(self) -> SignalRegistry | None:
+        registry = self._mutable.signal_registry
+        if registry is not None and not registry.empty:
+            return registry
+        settings = self._mutable.settings_registry
+        if settings is None or settings.empty:
+            return None
+        # Settings add their signal at freeze. A preview can build the same
+        # route without publishing a registry or binding a backplane.
+        from chirp.realtime.signals import SignalRegistry
+
+        return registry if registry is not None else SignalRegistry()
+
+    def _build_router(
+        self,
+        pending: list[PendingRoute],
+        debug_wiring: RuntimeDebugWiring,
+        signal_registry: SignalRegistry | None,
+    ) -> Router:
+        # Framework routes are compiler inputs. Keep them out of user registration
+        # state so repeated inspections and the final freeze see the same inputs.
+        routes = pending.copy()
+        _reject_internal_route_collisions(routes, debug_wiring)
+
+        if self._config.debug and self._config.dev_browser_reload:
+            from chirp.server.dev_browser_reload import (
+                is_dev_browser_reload_enabled,
+                make_dev_reload_pending_route,
+            )
+
+            if is_dev_browser_reload_enabled(self._config):
+                routes.append(
+                    make_dev_reload_pending_route(
+                        self._config,
+                        self._runtime,
+                        self._mutable.fragment_target_registry,
+                    )
+                )
+
+        from chirp.server.fragment_dispatch import (
+            FRAGMENT_ROUTE_PREFIX,
+            make_fragment_dispatch_pending_route,
+        )
+
+        _reject_reserved_prefix_collisions(routes, FRAGMENT_ROUTE_PREFIX)
+        routes.append(make_fragment_dispatch_pending_route(self._runtime, self._mutable.providers))
+
+        if signal_registry is not None:
+            from chirp.realtime.signal_globals import SIGNAL_STREAM_PREFIX
+            from chirp.realtime.signal_stream import make_signal_pending_route
+
+            _reject_reserved_prefix_collisions(routes, SIGNAL_STREAM_PREFIX)
+            routes.append(make_signal_pending_route(signal_registry))
+        return _compile_routes(routes, self._mutable.providers)
+
+    def preview_router(self, app: App) -> Router:
+        """Compile route registrations without publishing a serving runtime."""
+        from chirp.server.debug_runtime import build_runtime_debug_wiring
+
+        self._register_domains(app)
+        routes = self._mutable.pending_routes
+        if self._mutable.lazy_pages_dir is not None:
+            routes = routes + self._registry.preview_lazy_page_routes(self._mutable.lazy_pages_dir)
+        return self._build_router(
+            routes, build_runtime_debug_wiring(self._config), self._route_signal_registry()
+        )
 
     def freeze(
         self,
@@ -478,10 +557,7 @@ class AppCompiler:
         sync_runtime_aliases: Callable[[], None],
     ) -> None:
         self._runtime.contracts_ready = False
-        for domain in self._mutable.pending_domains:
-            register = getattr(domain, "register", None)
-            if register is not None and callable(register):
-                register(app)
+        self._register_domains(app)
 
         if self._mutable.lazy_pages_dir is not None:
             self._registry.discover_and_register_pages(self._mutable.lazy_pages_dir)
@@ -514,42 +590,19 @@ class AppCompiler:
 
         debug_wiring = build_runtime_debug_wiring(self._config)
         self._runtime.debug_wiring = debug_wiring
-        _reject_internal_route_collisions(self._mutable.pending_routes, debug_wiring)
-
-        if self._config.debug and self._config.dev_browser_reload:
-            from chirp.server.dev_browser_reload import (
-                is_dev_browser_reload_enabled,
-                make_dev_reload_pending_route,
-            )
-
-            if is_dev_browser_reload_enabled(self._config):
-                self._mutable.pending_routes.append(
-                    make_dev_reload_pending_route(
-                        self._config,
-                        self._runtime,
-                        self._mutable.fragment_target_registry,
-                    )
-                )
-
-        from chirp.server.fragment_dispatch import (
-            FRAGMENT_ROUTE_PREFIX,
-            make_fragment_dispatch_pending_route,
-        )
-
-        _reject_reserved_prefix_collisions(self._mutable.pending_routes, FRAGMENT_ROUTE_PREFIX)
-        self._mutable.pending_routes.append(
-            make_fragment_dispatch_pending_route(self._runtime, self._mutable.providers)
-        )
-
+        signal_registry = self._route_signal_registry()
+        router = self._build_router(self._mutable.pending_routes, debug_wiring, signal_registry)
         settings_registry = self._mutable.settings_registry
-        if settings_registry is not None and not settings_registry.empty:
+        if (
+            settings_registry is not None
+            and not settings_registry.empty
+            and signal_registry is not None
+        ):
             settings_registry.freeze()
-            from chirp.realtime.signals import SignalRegistry, SignalSpec
+            from chirp.realtime.signals import SignalSpec
             from chirp.settings.registry import SETTINGS_CHANGED_SIGNAL
 
-            if self._mutable.signal_registry is None:
-                self._mutable.signal_registry = SignalRegistry()
-            signal_registry = self._mutable.signal_registry
+            self._mutable.signal_registry = signal_registry
             if not signal_registry.has(SETTINGS_CHANGED_SIGNAL):
                 version = settings_registry.version
                 signal_registry.register(
@@ -562,14 +615,11 @@ class AppCompiler:
         # Signals: auto-register the single merged /_chirp/live stream IFF any
         # signal exists, mirroring the live_blocks gating. Apps with no signals
         # pay nothing — no route, no globals, no ReactiveBus.
-        signal_registry = self._mutable.signal_registry
-        if signal_registry is not None and not signal_registry.empty:
+        if signal_registry is not None:
             from chirp.realtime.signal_backplane import compile_signal_backplane_plan
             from chirp.realtime.signal_globals import (
-                SIGNAL_STREAM_PREFIX,
                 make_signal_globals,
             )
-            from chirp.realtime.signal_stream import make_signal_pending_route
 
             backplane_plan = compile_signal_backplane_plan(
                 redis_url=self._config.redis_url,
@@ -577,8 +627,6 @@ class AppCompiler:
             )
             signal_registry.bind_backplane(backplane_plan)
             self._runtime._signal_backplane_descriptor = backplane_plan.descriptor
-            _reject_reserved_prefix_collisions(self._mutable.pending_routes, SIGNAL_STREAM_PREFIX)
-            self._mutable.pending_routes.append(make_signal_pending_route(signal_registry))
             for name, fn in make_signal_globals(
                 signal_registry,
                 htmx4=self._runtime.htmx_manifest.tier == "4-preview",
@@ -588,10 +636,6 @@ class AppCompiler:
 
             register_emit_impl(cast("App", app).emit)
 
-        router = _compile_routes(
-            self._mutable.pending_routes,
-            self._mutable.providers,
-        )
         self._runtime.router = router
         self._runtime.discovered_routes = list(self._mutable.discovered_routes)
 

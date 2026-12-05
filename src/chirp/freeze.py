@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from chirp.app.inspection import route_table
 from chirp.server.fragment_dispatch import fragment_url
 
 if TYPE_CHECKING:
@@ -488,8 +489,8 @@ def _enumerate_urls(app: App) -> tuple[list[str], list[str], list[str]]:
 
     Returns (urls, skipped_reasons, warnings).
     """
-    router = app._runtime_state.router
-    if router is None:
+    routes = route_table(app)
+    if routes is None:
         return [], ["No routes registered"], []
 
     urls: list[str] = []
@@ -498,7 +499,7 @@ def _enumerate_urls(app: App) -> tuple[list[str], list[str], list[str]]:
     providers = app._mutable_state.freeze_param_providers
     excluded = app._mutable_state.freeze_exclude
 
-    for route in router.routes:
+    for route in routes:
         if "GET" not in route.methods:
             skipped.append(f"SKIP {route.path} (no GET method)")
             continue

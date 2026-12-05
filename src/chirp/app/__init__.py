@@ -11,7 +11,7 @@ from chirp._internal.asgi import Receive, Scope, Send
 from chirp.config import AppConfig
 from chirp.contracts.types import Severity
 from chirp.errors import ConfigurationError, ConsumedAppError
-from chirp.pages.types import LayoutChain, LayoutPreset, OutletSwapMode, Section
+from chirp.pages.types import LayoutChain, LayoutPreset, OutletSwapMode, PageRoute, Section
 from chirp.templating.fragment_target_registry import PageShellContract
 from chirp.templating.integration import render_fragment, render_template
 from chirp.templating.returns import Fragment, InlineTemplate, Template
@@ -316,13 +316,14 @@ class App:
         layout_chain: Any,
         context_providers: tuple[Any, ...],
     ) -> None:
-        self._registry.register_page_handler(
+        page = PageRoute(
             url_path=url_path,
             handler=handler,
-            methods=methods,
+            methods=frozenset(methods),
             layout_chain=layout_chain,
             context_providers=context_providers,
         )
+        self._mutable_state.pending_routes.append(self._registry.make_page_route(page))
         self._sync_aliases()
 
     def tool(
@@ -1158,6 +1159,13 @@ class App:
     def _ensure_frozen(self) -> None:
         if self._runtime_state.frozen:
             return
+        self._assert_not_consumed()
+        with self._freeze_lock:
+            if self._runtime_state.frozen:
+                return
+            self._freeze()
+
+    def _assert_not_consumed(self) -> None:
         consumed_prefix = self._mutable_state.consumed_by_mount_app_prefix
         if consumed_prefix is not None:
             msg = (
@@ -1166,10 +1174,6 @@ class App:
                 "the parent app, or remove the mount_app call to keep this app standalone."
             )
             raise ConsumedAppError(msg)
-        with self._freeze_lock:
-            if self._runtime_state.frozen:
-                return
-            self._freeze()
 
     def _freeze(self) -> None:
         # Install the framework JSON log formatter once at this deterministic,

@@ -104,6 +104,19 @@ class TestParsePath:
 
 
 class TestRouterStaticRoutes:
+    def test_compiled_table_is_shared_and_routes_list_is_caller_owned(self) -> None:
+        router = Router()
+        first, second = _route("/a"), _route("/b")
+        router.add(first)
+        before = router.route_table
+        router.add(second)
+        router.compile()
+        published = router.route_table
+        router.routes.clear()
+        assert before == (first,)
+        assert published == (first, second)
+        assert router.route_table is published
+
     def test_root(self) -> None:
         r = Router()
         r.add(_route("/"))

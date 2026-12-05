@@ -7,6 +7,7 @@ routes with method, path, QUERY media ranges, and handler info.
 import argparse
 from typing import Any
 
+from chirp.app.inspection import route_table
 from chirp.cli._inspection import (
     InspectionResult,
     emit_terminal_result,
@@ -18,22 +19,21 @@ from chirp.cli._resolve import resolve_app
 def run_routes(args: argparse.Namespace) -> None:
     """List registered routes for a chirp app.
 
-    Resolves ``args.app`` to an App instance, freezes it, and prints
-    a table of METHOD, PATH, QUERY MEDIA, and handler name.
+    Resolves ``args.app`` to an App instance, discovers its route table, and
+    prints a table of METHOD, PATH, QUERY MEDIA, and handler name.
     """
     emit_terminal_result(collect_routes_result(args.app))
 
 
 def collect_routes_result(app_import: str) -> InspectionResult:
-    """Return the frozen route table as stable structured data."""
+    """Return the registered routes as stable structured data."""
     try:
         app = resolve_app(app_import)
     except (ModuleNotFoundError, AttributeError, TypeError) as exc:
         return resolution_error(app_import, exc)
 
-    app.freeze()
-    router = app._router
-    if router is None:
+    routes = route_table(app, discover=True)
+    if routes is None:
         return InspectionResult(
             {
                 "ok": False,
@@ -49,7 +49,6 @@ def collect_routes_result(app_import: str) -> InspectionResult:
             terminal_stream="stderr",
         )
 
-    routes = router.routes
     if not routes:
         return InspectionResult(
             {"app_import": app_import, "routes": []},

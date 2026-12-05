@@ -147,7 +147,9 @@ callers do not share parser state. Registration uses fresh precomputed schema
 dicts and lazy import paths. `tests/cli/test_milo_cli_adoption.py` compares every
 precomputed schema with `function_to_schema()` on its typed adapter and builds
 parsers concurrently under `PYTHON_GIL=0`. Agent route inspection also stresses
-32 concurrent reads of one frozen app. `diff` serializes its idempotent
+concurrent discovery and reads of a shared app. A cold listing includes framework
+routes and lazy filesystem routes. Template compilation and migration parsing
+remain part of serving or contract inspection. `diff` serializes its idempotent
 process-global import-path/environment publication under a named lock; each git
 comparison still owns an independent temporary worktree and result mapping.
 
