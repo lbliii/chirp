@@ -6,7 +6,6 @@
     "exception-suppress|src/chirp/data/database.py|Database.listen._on_notify|exception suppression requires '# silent: <reason>'",
     "exception-suppress|src/chirp/data/database.py|Database.listen|exception suppression requires '# silent: <reason>'",
     "exception-suppress|src/chirp/data/migrate.py|_apply_migration|exception suppression requires '# silent: <reason>'",
-    "exception-suppress|src/chirp/http/forms.py|UploadFile.close|exception suppression requires '# silent: <reason>'",
     "exception-suppress|src/chirp/pages/reactive/bus.py|ReactiveBus._deliver_close|exception suppression requires '# silent: <reason>'",
     "exception-suppress|src/chirp/pages/reactive/bus.py|ReactiveBus._deliver_close|exception suppression requires '# silent: <reason>'",
     "exception-suppress|src/chirp/pages/reactive/bus.py|ReactiveBus._schedule_close|exception suppression requires '# silent: <reason>'",

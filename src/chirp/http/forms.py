@@ -192,7 +192,7 @@ class UploadFile:
         if not self._io_lock.acquire(blocking=blocking):
             return False
         try:
-            with contextlib.suppress(Exception):
+            with contextlib.suppress(Exception):  # silent: close the remaining uploads
                 self._spool.close()
         finally:
             self._io_lock.release()
