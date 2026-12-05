@@ -431,3 +431,44 @@ async def test_layout_content_slot_next_to_a_literal_copy_of_the_leaf(tmp_path, 
         assert len(result.errors) == 1
         assert "cannot verify the content slot" in result.errors[0]
         assert html == original
+
+
+@pytest.mark.parametrize(
+    ("template", "prefix", "suffix", "error"),
+    [
+        ("x{% block live %}y{% end %}", "x", "xy", "duplicated the page"),
+        ("{% block live %}a{% end %}a", "ab", "ba", "different live block positions"),
+        ("x{% block live %}y{% end %}", "x", "zz", None),
+    ],
+)
+async def test_custom_wrapper_has_one_unambiguous_live_block_position(
+    tmp_path, template, prefix, suffix, error
+):
+    from dataclasses import replace
+
+    from chirp.testing import TestClient
+
+    (tmp_path / "page.html").write_text(template)
+    app = App(AppConfig(template_dir=tmp_path))
+    app.route("/")(lambda: Template("page.html"))
+    app.live_block("/", "live")(lambda: None)
+
+    async def wrap(request, next):
+        response = await next(request)
+        return replace(response, body=prefix + response.text + suffix)
+
+    app.add_middleware(wrap)
+    async with TestClient(app) as client:
+        original = (await client.get("/")).text
+    output = tmp_path / "dist"
+    result = await freeze(app, output)
+    html = (output / "index.html").read_text()
+    if error:
+        assert len(result.errors) == 1
+        assert error in result.errors[0]
+        assert html == original
+    else:
+        assert result.errors == []
+        assert original == "xxyzz"
+        assert html.startswith('xx<div hx-get="/_frag/?_b=live"')
+        assert html.endswith("</div>zz")

@@ -652,24 +652,31 @@ def _response_spans(page: str, html: str, spans: list[_LiveSpan]) -> list[_LiveS
     """Map verified page offsets through wrapping or one middleware insertion."""
     if html == page:
         return spans
-    # HTML injection commonly inserts scripts before </body>. Identical
-    # boundary characters can allow a whole interval of insertion offsets.
-    # Every possible offset must map the live range to the same position.
     extra = len(html) - len(page)
-    if extra > 0:
-        latest = next((i for i, c in enumerate(page) if html[i] != c), len(page))
-        common_suffix = next(
-            (i for i, c in enumerate(reversed(page)) if html[-i - 1] != c), len(page)
-        )
-        earliest = len(page) - common_suffix
-        if earliest <= latest:
-            return _map_insertion(spans, earliest, latest, extra)
+    if extra <= 0:
+        raise ValueError("middleware changed the page around its live blocks")
 
-        # Wrapping adds both a prefix and a suffix to one intact page.
-        pos = _unique_offset(html, page)
-        if pos is not None:
-            return [_LiveSpan(s.start + pos, s.end + pos, s.spec) for s in spans]
-    raise ValueError("middleware changed or duplicated the page around its live blocks")
+    # A wrapper preserves one intact page. Overlapping occurrences count too.
+    pos = html.find(page)
+    if pos >= 0 and html.find(page, pos + 1) >= 0:
+        raise ValueError("middleware duplicated the page around its live blocks")
+    wrapped = [_LiveSpan(s.start + pos, s.end + pos, s.spec) for s in spans] if pos >= 0 else None
+
+    # The same bytes may also arise from a single insertion. All explanations
+    # must agree on every block's final position, including the wrapping case.
+    latest = next((i for i, c in enumerate(page) if html[i] != c), len(page))
+    common_suffix = next((i for i, c in enumerate(reversed(page)) if html[-i - 1] != c), len(page))
+    earliest = len(page) - common_suffix
+    if earliest <= latest:
+        inserted = _map_insertion(spans, earliest, latest, extra)
+        if wrapped is not None and inserted != wrapped:
+            raise ValueError(
+                "middleware wrapping and insertion give different live block positions"
+            )
+        return inserted
+    if wrapped is not None:
+        return wrapped
+    raise ValueError("middleware changed the page around its live blocks")
 
 
 @dataclass(slots=True)
