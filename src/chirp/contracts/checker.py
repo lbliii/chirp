@@ -388,14 +388,6 @@ def _collect_defer_blocks_templates(router: object) -> frozenset[str]:
     return frozenset(exempt)
 
 
-def _session_signal_names(app: App) -> frozenset[str]:
-    """Return every session-scoped signal/derived name for contract checks."""
-    registry = getattr(app._mutable_state, "signal_registry", None)
-    if registry is None:
-        return frozenset()
-    return registry.session_names
-
-
 def _issue_with_template_aliases(
     issue: ContractIssue,
     aliases_by_canonical: dict[str, tuple[str, ...]],
@@ -409,14 +401,6 @@ def _issue_with_template_aliases(
     alias_details = f"Logical aliases for the same physical source: {', '.join(aliases)}."
     details = f"{issue.details}\n{alias_details}" if issue.details else alias_details
     return dataclasses.replace(issue, details=details)
-
-
-def _mixed_audience_derived_names(app: App) -> frozenset[str]:
-    """Return derived signals whose deps span global and session audiences."""
-    registry = getattr(app._mutable_state, "signal_registry", None)
-    if registry is None:
-        return frozenset()
-    return registry.mixed_audience_derived_names
 
 
 def check_hypermedia_surface(app: App, *, deploy: bool = False) -> CheckResult:
@@ -690,11 +674,14 @@ def check_with_fragment_targets(
         result.issues.extend(check_sse_token_swap_mode(template_sources, router))
         result.issues.extend(check_sse_eager_connect(template_sources))
         result.issues.extend(check_signal_bindings(template_sources, snapshot.signal_names))
-        result.issues.extend(check_signal_scope(middleware_list, _session_signal_names(app)))
+        signal_graph = snapshot._signal_graph
+        if signal_graph is not None:
+            result.issues.extend(check_signal_scope(middleware_list, signal_graph.session_names))
         result.issues.extend(check_signal_connect_budget(template_sources))
-        result.issues.extend(
-            check_signal_mixed_audience_derived(_mixed_audience_derived_names(app))
-        )
+        if signal_graph is not None:
+            result.issues.extend(
+                check_signal_mixed_audience_derived(signal_graph.mixed_audience_derived_names)
+            )
         result.issues.extend(
             check_layout_chains(
                 snapshot.layout_chains,
