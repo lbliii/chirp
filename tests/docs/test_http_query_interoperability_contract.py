@@ -20,8 +20,11 @@ def test_query_interoperability_report_names_executable_evidence() -> None:
         "0-RTT",
     ):
         assert claim in report
-    assert "query-interop:" in workflow
-    assert "bengal-pounce[h2,h3]==0.8.2" in workflow
+    query_job = workflow.split("\n  query-interop:\n", 1)[1].split("\n  auth-capability:", 1)[0]
+    assert 'python-version: "3.14t"' in query_job
+    assert 'PYTHON_GIL: "0"' in query_job
+    assert "bengal-pounce[h2,h3]==0.9.3" in query_job
+    assert "bengal-pounce[h2,h3]==0.9.3" in report
     assert "tests/contracts/test_query_cors_browser.py" in workflow
     assert "test_pounce_http1_raw_wire_preserves_query_method_and_body" in wire_tests
     assert "test_nginx_reverse_proxy_preserves_query_method_and_body" in wire_tests

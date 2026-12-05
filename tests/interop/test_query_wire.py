@@ -287,19 +287,60 @@ def test_uvicorn_asgi_transport_preserves_query_method_and_body() -> None:
 
 def test_query_redirects_preserve_or_switch_method_per_status() -> None:
     app, state = make_probe_app()
-    with TestServer(app) as server, httpx.Client(follow_redirects=True, trust_env=False) as client:
-        retained = client.request(
-            "QUERY",
-            f"{server.url}/redirect/temporary",
-            headers=_HEADERS,
-            content=_BODY,
-        )
-        equivalent = client.request(
-            "QUERY",
-            f"{server.url}/redirect/equivalent",
-            headers=_HEADERS,
-            content=_BODY,
-        )
+    exchange: list[str] = []
+    exchange_lock = threading.Lock()
+
+    def record(message: str) -> None:
+        with exchange_lock:
+            exchange.append(message)
+
+    def record_request(request: httpx.Request) -> None:
+        record(f"client request {request.method} {request.url.path}")
+
+    def record_response(response: httpx.Response) -> None:
+        request = response.request
+        record(f"client received {response.status_code} for {request.method} {request.url.path}")
+
+    async def trace_asgi(scope: dict[str, Any], receive: Any, send: Any) -> None:
+        if scope["type"] != "http":
+            await app(scope, receive, send)
+            return
+
+        hop = f"{scope['method']} {scope['path']}"
+        record(f"ASGI entered {hop}")
+
+        async def trace_send(message: dict[str, Any]) -> None:
+            if message["type"] == "http.response.start":
+                record(f"ASGI produced {message['status']} for {hop}")
+            await send(message)
+
+        await app(scope, receive, trace_send)
+
+    try:
+        with (
+            TestServer(trace_asgi) as server,
+            httpx.Client(
+                follow_redirects=True,
+                trust_env=False,
+                event_hooks={"request": [record_request], "response": [record_response]},
+            ) as client,
+        ):
+            retained = client.request(
+                "QUERY",
+                f"{server.url}/redirect/temporary",
+                headers=_HEADERS,
+                content=_BODY,
+            )
+            equivalent = client.request(
+                "QUERY",
+                f"{server.url}/redirect/equivalent",
+                headers=_HEADERS,
+                content=_BODY,
+            )
+    except httpx.TransportError as error:
+        with exchange_lock:
+            error.add_note("QUERY redirect exchange:\n" + "\n".join(exchange))
+        raise
 
     assert [item.status_code for item in retained.history] == [307]
     _assert_fingerprint(retained.text, _BODY, version="1.1")

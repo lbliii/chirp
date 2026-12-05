@@ -27,18 +27,21 @@ It does not promote QUERY to a stable or universally deployable feature.
 | Metrics | Live Pounce `PrometheusCollector` | `http_requests_total` records `method="QUERY"` without the body. |
 | Tracing | Live Pounce span-manager boundary | Span attributes receive method, path, protocol metadata, and headers—not body bytes. |
 
-The dedicated `query-interop` CI job installs
-`bengal-pounce[h2,h3]==0.8.2`, `httpx[http2]`, Uvicorn 0.32.0, and the Ubuntu
-runner's Nginx package. The job prints the OS, Python, Pounce, HTTP client,
-Uvicorn, Zoomies, and Nginx versions before running the matrix. The browser job
-installs Chromium through Playwright and runs the CORS proof.
+The dedicated `query-interop` CI job uses Linux CPython 3.14t with the GIL
+disabled. It installs `bengal-pounce[h2,h3]==0.9.3`, `httpx[http2]`, Uvicorn
+0.32.0, and the Ubuntu runner's Nginx package. The job verifies the Pounce
+version and GIL state before running the matrix. On a redirect transport
+failure, the wire test reports the hops HTTPX attempted, the statuses it
+received, and the ASGI request and response-start events. The diagnostic
+records methods, paths, and statuses. The browser job installs Chromium
+through Playwright and runs the CORS proof.
 
 Run the non-browser matrix locally with:
 
 ```bash
-uv sync --group dev
-uv pip install "bengal-pounce[h2,h3]==0.8.2" "httpx[http2]>=0.27.0" "uvicorn==0.32.0"
-uv run pytest tests/interop/test_query_wire.py -q
+uv sync --python 3.14t --no-sources --group dev
+uv pip install "bengal-pounce[h2,h3]==0.9.3" "httpx[http2]>=0.27.0" "uvicorn==0.32.0"
+PYTHON_GIL=0 uv run --no-sync pytest tests/interop/test_query_wire.py -q
 ```
 
 Nginx is optional locally; that test skips when the executable is absent. Run
@@ -49,6 +52,12 @@ uv sync --group dev --group browser
 uv run playwright install chromium
 uv run pytest tests/contracts/test_query_cors_browser.py -q
 ```
+
+## Redirect investigation
+
+**Known HTTP/1.1 redirect failure on Pounce 0.9.3.** In a hosted four-worker run, 5 of 100 redirect journeys disconnected after the client received the 307 and before the follow-up reached Chirp. A second instrumented run saw 27 disconnects in 300 journeys, 25 after the 307 and two after the 303. In all 27, Pounce’s HTTP/1.1 parser had finished the response but still considered the preceding request body incomplete when starting the next request. The client received the redirect, then lost the follow-up before ASGI entry. [Four-worker run](https://github.com/lbliii/chirp/actions/runs/47581744134/job/145867596053) · [Server-state observations](https://github.com/lbliii/chirp/actions/runs/47582454134/job/145869889551)
+
+A separate 100-trial comparison for each configuration passed on Pounce with connection reuse, Pounce with fresh connections, and Uvicorn with connection reuse. The client ports confirmed the connection policy in each group. The failure is intermittent, and the observed rates are specific to these runs. The permanent CI test exercises normal connection reuse and records the request hops on a transport failure. [Comparison run](https://github.com/lbliii/chirp/actions/runs/47582237294/job/145869116353)
 
 ## 0-RTT and retry policy
 
