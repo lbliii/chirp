@@ -1,6 +1,34 @@
 """Tests for the Hacker News Live Reader example."""
 
+import sys
+
+import pytest
+
 from chirp.testing import TestClient
+
+
+@pytest.fixture(autouse=True)
+def offline_service(example_app, monkeypatch):
+    module = sys.modules["example_hackernews"]
+
+    async def refresh():
+        return None
+
+    async def fetch(story_id):
+        story = module._stories.get(story_id)
+        if story is None:
+            return None
+        return {
+            "id": story.id,
+            "title": story.title,
+            "score": 42,
+            "by": story.by,
+            "time": story.time,
+            "descendants": story.descendants,
+        }
+
+    monkeypatch.setattr(module, "_refresh_stories", refresh)
+    monkeypatch.setattr(module, "_fetch_item", fetch)
 
 
 class TestContracts:
@@ -45,7 +73,7 @@ class TestStoryList:
     async def test_index_contains_sse_connection(self, example_app) -> None:
         async with TestClient(example_app) as client:
             response = await client.get("/")
-            assert 'sse-connect="/events"' in response.text
+            assert 'hx-sse:connect="/events"' in response.text
 
     async def test_sse_scope_is_outside_main(self, example_app) -> None:
         """sse_scope renders outside #main so connection persists across navigation."""
@@ -54,33 +82,13 @@ class TestStoryList:
             html = response.text
             main_pos = html.find('id="main"')
             assert main_pos >= 0
-            main_close = _find_main_closing_div(html, main_pos)
+            main_close = html.find("</main>", main_pos)
             assert main_close >= 0
-            sse_pos = html.find("sse-connect=")
+            sse_pos = html.find("hx-sse:connect=")
             assert sse_pos >= 0
             sse_div_open = html.rfind("<div", 0, sse_pos)
             assert sse_div_open >= 0
             assert sse_div_open > main_close, "sse_scope must be outside #main"
-
-
-def _find_main_closing_div(html: str, main_pos: int) -> int:
-    """Find the </div> that closes the #main element (balanced bracket count)."""
-    depth = 1
-    i = main_pos + 1
-    while i < len(html):
-        next_open = html.find("<div", i)
-        next_close = html.find("</div>", i)
-        if next_close < 0:
-            return -1
-        if 0 <= next_open < next_close:
-            depth += 1
-            i = next_open + 1
-        else:
-            depth -= 1
-            if depth == 0:
-                return next_close
-            i = next_close + 1
-    return -1
 
     async def test_index_contains_view_transition_meta(self, example_app) -> None:
         async with TestClient(example_app) as client:
@@ -137,22 +145,15 @@ class TestSSE:
         assert len(ping_events) >= 1
         assert ping_events[0].data == "connected"
 
-    async def test_fragment_events_have_oob_swap(self, example_app) -> None:
-        """When score changes, fragment events include hx-swap-oob."""
+    async def test_fragment_events_target_a_single_row(self, example_app) -> None:
         async with TestClient(example_app) as client:
-            result = await client.sse("/events", max_events=3, timeout=12.0)
-        fragment_events = [e for e in result.events if (e.event or "message") == "message"]
-        if fragment_events:
-            oob_events = [e for e in fragment_events if "hx-swap-oob" in e.data]
-            assert len(oob_events) >= 1
-
-    async def test_fragment_events_have_story_meta(self, example_app) -> None:
-        """Fragment events contain story metadata (points, comments)."""
-        async with TestClient(example_app) as client:
-            result = await client.sse("/events", max_events=3, timeout=12.0)
-        fragment_events = [e for e in result.events if (e.event or "message") == "message"]
-        if fragment_events:
-            assert "point" in fragment_events[0].data
+            result = await client.sse("/events", request_type="partial", max_events=2)
+        ping, update, *_ = result.events
+        assert ping.event == "ping"
+        assert update.event is None
+        assert '<hx-partial hx-target="#meta-' in update.data
+        assert 'hx-swap="outerHTML"' in update.data
+        assert "42 points" in update.data
 
 
 class TestFilters:

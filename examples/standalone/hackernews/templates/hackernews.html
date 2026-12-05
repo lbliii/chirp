@@ -1,6 +1,10 @@
 {% imports %}
 {% from "chirp/sse.html" import sse_scope %}
-{% from "chirp/nav.html" import nav_link %}
+{% end %}
+
+{% def story_link(href, text, class="") %}
+<a href="{{ href }}"{{ class | attr("class") }} hx-get="{{ href }}" hx-target="#main"
+   hx-swap="innerHTML transition:true" hx-push-url="true">{{ text }}</a>
 {% end %}
 
 {% def render_comment(comment, depth) %}
@@ -19,13 +23,12 @@
   {% end %}
 </div>
 {% end %}
-<html>
+<!doctype html>
+<html lang="en">
 
 <head>
   <title>HN Live Reader</title>
   <meta name="view-transition" content="same-origin">
-  <script src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.10/dist/htmx.min.js"></script>
-  <script src="https://unpkg.com/htmx-ext-sse@2.2.2/sse.js"></script>
   <style>
     * {
       margin: 0;
@@ -157,7 +160,7 @@
     }
 
     /* Flash animation — fires when htmx OOB-swaps a new element into the DOM */
-    .story-meta-line[hx-swap-oob] {
+    .story-meta-line.is-live-update {
       animation: score-flash 1.2s ease-out;
     }
 
@@ -386,7 +389,7 @@
   </div>
   {% end %}
 
-  <div id="main" class="container">
+  <main id="main" class="container">
 
     {% if page == "list" %}
 
@@ -402,14 +405,14 @@
             <a class="story-title" href="{{ story.url }}" target="_blank" rel="noopener">{{ story.title }}</a>
             <span class="story-domain">({{ story.domain }})</span>
             {% else %}
-            {{ nav_link("/story/" ~ story.id, story.title, class="story-title") }}
+            {{ story_link("/story/" ~ story.id, story.title, class="story-title") }}
             {% end %}
           </div>
           <div class="story-meta-line" id="meta-{{ story.id }}">
             <span class="score">{{ story.score | pluralize("point") }}</span>
             <span>by {{ story.by }}</span>
             <span>{{ story.time | timeago }}</span>
-            {{ nav_link("/story/" ~ story.id, story.descendants | pluralize("comment")) }}
+            {{ story_link("/story/" ~ story.id, story.descendants | pluralize("comment")) }}
           </div>
         </div>
       </li>
@@ -422,7 +425,7 @@
     {# ---- Story Detail ---- #}
     {% block story_detail %}
     <div class="story-detail">
-      {{ nav_link("/", "← Back", class="back") }}
+      {{ story_link("/", "← Back", class="back") }}
       <h2>
         {% if story.url %}
         <a href="{{ story.url }}" target="_blank" rel="noopener">{{ story.title }}</a>
@@ -454,7 +457,7 @@
 
     {% end %}
 
-  </div>
+  </main>
 
   {# SSE connection — outside #main so it persists across list/detail navigation.
      OOB targets (meta-N) only exist on list view; swaps no-op on detail. #}
@@ -465,11 +468,11 @@
   OOB-swapped meta lines preserve htmx navigation behavior. #}
   {% block story_meta %}
   {% if (story ?? none) %}
-  <div class="story-meta-line" id="meta-{{ story.id }}" hx-swap-oob="outerHTML">
+  <div class="story-meta-line is-live-update" id="meta-{{ story.id }}">
     <span class="score">{{ story.score | pluralize("point") }}</span>
     <span>by {{ story.by }}</span>
     <span>{{ story.time | timeago }}</span>
-    {{ nav_link("/story/" ~ story.id, story.descendants | pluralize("comment"), push_url=true) }}
+    {{ story_link("/story/" ~ story.id, story.descendants | pluralize("comment")) }}
   </div>
   {% end %}
   {% end %}
