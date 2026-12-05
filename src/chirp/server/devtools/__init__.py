@@ -55,12 +55,13 @@ DEVTOOLS_BOOT_SNIPPET = (
 HTMX_DEBUG_BOOT_PATH = DEVTOOLS_BOOT_PATH
 HTMX_DEBUG_BOOT_SNIPPET = DEVTOOLS_BOOT_SNIPPET
 
+
 def highlight_code(code: str, language: str) -> str:
     """Highlight code via Rosettes if available, else return HTML-escaped ``<pre>``."""
     try:
         from rosettes import highlight, supports_language
-    except ImportError:
-        pass  # Optional dependency; use the escaped preview below.
+    except ImportError:  # silent: The escaped preview supports installations without Rosettes.
+        pass
     else:
         if supports_language(language):
             return highlight(code, language)

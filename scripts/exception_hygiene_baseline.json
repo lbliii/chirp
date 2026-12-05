@@ -106,7 +106,6 @@
     "silent-handler|src/chirp/ext/chirp_ui.py|use_chirp_ui|pass/continue handler requires '# silent: <reason>'",
     "silent-handler|src/chirp/http/forms.py|_coerce_enum|pass/continue handler requires '# silent: <reason>'",
     "silent-handler|src/chirp/server/dev_browser_reload.py|_reload_event_stream|pass/continue handler requires '# silent: <reason>'",
-    "silent-handler|src/chirp/server/devtools/__init__.py||pass/continue handler requires '# silent: <reason>'",
     "silent-handler|src/chirp/server/negotiation.py|_set_layout_debug_from_plan|pass/continue handler requires '# silent: <reason>'",
     "silent-handler|src/chirp/server/streaming_context.py|capture_streaming_render_context|pass/continue handler requires '# silent: <reason>'",
     "silent-handler|src/chirp/server/streaming_context.py|capture_streaming_render_context|pass/continue handler requires '# silent: <reason>'",
