@@ -154,7 +154,10 @@ def net_worth(balance, holdings):
 
 Bind it like any signal: `{{ signal('net_worth') }}`. A single
 `app.emit("balance", ...)` updates `balance` *and* re-derives `net_worth` in the
-same cascade. Derived-of-a-derived propagates too.
+same cascade. When a signal depends on two branches of the same update, Chirp
+refreshes both inputs before computing the result. The first page render follows
+the same dependency order using initial values. If a computation fails, dependent
+signals keep their last value and independent branches continue updating.
 
 ### Bindings — `signal()`, `signal_block()`, `signal_connect()`
 
