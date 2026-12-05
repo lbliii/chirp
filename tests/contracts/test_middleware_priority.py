@@ -197,3 +197,23 @@ def test_no_chain_report_when_no_user_middleware(tmp_path) -> None:
 
     result = check_hypermedia_surface(app)
     assert not [i for i in result.issues if i.category == "middleware_chain"]
+
+
+@pytest.mark.parametrize("registered", [True, False])
+def test_chain_uses_the_captured_middleware_and_priorities(tmp_path, monkeypatch, registered):
+    app = _app(tmp_path)
+    if registered:
+        app.add_middleware(MwB(), priority=7)
+        app.add_middleware(MwA(), priority=-3)
+    snapshot = app._contract_check_snapshot()
+    app._mutable_state.middleware_list.append(MwC())
+    app._mutable_state.middleware_priorities[:] = [0] * len(app._mutable_state.middleware_list)
+    monkeypatch.setattr(App, "_contract_check_snapshot", lambda self: snapshot)
+
+    issues = [i for i in check_hypermedia_surface(app).issues if i.category == "middleware_chain"]
+    if registered:
+        assert len(issues) == 1
+        assert "MwA → MwB." in issues[0].message
+        assert "MwC" not in issues[0].message
+    else:
+        assert issues == []

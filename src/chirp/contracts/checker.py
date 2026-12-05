@@ -453,10 +453,8 @@ def check_with_fragment_targets(
     router = snapshot.router
     kida_env = snapshot.kida_env
     result.coverage = _build_coverage(snapshot)
-    middleware_list = getattr(getattr(app, "_mutable_state", None), "middleware_list", [])
-    middleware_priorities = getattr(
-        getattr(app, "_mutable_state", None), "middleware_priorities", None
-    )
+    middleware_list = list(snapshot._user_middleware)
+    middleware_priorities = list(snapshot._middleware_priorities)
 
     # Deploy-preflight posture (#160): the env-aware rules below decide severity
     # from config.env. To answer "would this app pass in production?" without a
@@ -1211,33 +1209,29 @@ def check_with_fragment_targets(
         ]
 
     # Run registered plugin checks
-    registered_checks = getattr(app, "_mutable_state", None)
-    if registered_checks is not None:
-        for check_fn in getattr(registered_checks, "contract_checks", ()):
-            try:
-                check_fn(snapshot, result)
-            except Exception as exc:
-                name = getattr(check_fn, "__name__", None) or type(check_fn).__name__
-                result.issues.append(
-                    ContractIssue(
-                        severity=Severity.ERROR,
-                        category="plugin_check_error",
-                        message=(
-                            f"Custom check '{name}' raised {type(exc).__name__} "
-                            "before it produced findings."
-                        ),
-                        details=(
-                            f"Repair surface: custom check {name!r}. Inspect its local "
-                            "implementation; exception text is omitted so contract output "
-                            "cannot leak credentials, private paths, or application data."
-                        ),
-                    )
+    for check_fn in snapshot._contract_checks:
+        try:
+            check_fn(snapshot, result)
+        except Exception as exc:
+            name = getattr(check_fn, "__name__", None) or type(check_fn).__name__
+            result.issues.append(
+                ContractIssue(
+                    severity=Severity.ERROR,
+                    category="plugin_check_error",
+                    message=(
+                        f"Custom check '{name}' raised {type(exc).__name__} "
+                        "before it produced findings."
+                    ),
+                    details=(
+                        f"Repair surface: custom check {name!r}. Inspect its local "
+                        "implementation; exception text is omitted so contract output "
+                        "cannot leak credentials, private paths, or application data."
+                    ),
                 )
+            )
 
     # Apply severity overrides as post-processing
-    overrides: dict[str, Severity] = {}
-    if registered_checks is not None:
-        overrides = getattr(registered_checks, "contract_severity_overrides", {})
+    overrides = snapshot._severity_overrides
     if overrides:
         result.issues = [
             ContractIssue(

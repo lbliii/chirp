@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, Literal
 
 from kida import Environment
@@ -352,6 +353,19 @@ class ContractCheckSnapshot:
     debug_wiring: RuntimeDebugWiring = field(default_factory=RuntimeDebugWiring)
     template_sources: dict[str, str] = field(default_factory=dict)
     extras: dict[str, Any] = field(default_factory=dict)
+    #: Inputs owned by the check runner, captured together for this invocation.
+    _user_middleware: tuple[Middleware, ...] = field(
+        default=(), kw_only=True, repr=False, compare=False
+    )
+    _middleware_priorities: tuple[int, ...] = field(
+        default=(), kw_only=True, repr=False, compare=False
+    )
+    _contract_checks: tuple[Callable[..., Any], ...] = field(
+        default=(), kw_only=True, repr=False, compare=False
+    )
+    _severity_overrides: MappingProxyType[str, Severity] = field(
+        default_factory=lambda: MappingProxyType({}), kw_only=True, repr=False, compare=False
+    )
     #: Live-block declarations in registration order, including their original handlers.
     live_blocks: tuple[LiveBlockSpec, ...] = field(default=(), kw_only=True)
     #: Service types registered with App.provide() and available to context providers.

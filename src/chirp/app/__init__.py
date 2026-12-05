@@ -3,6 +3,7 @@
 import inspect
 import threading
 from collections.abc import Callable, Iterable, Mapping
+from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, Literal
 
 from kida import Environment
@@ -1374,6 +1375,12 @@ class App:
             template_sources=inventory.sources if inventory is not None else {},
             _template_inventory=inventory,
             extras=dict(self._mutable_state.contract_check_data),
+            _user_middleware=tuple(self._mutable_state.middleware_list),
+            _middleware_priorities=tuple(self._mutable_state.middleware_priorities),
+            _contract_checks=tuple(self._mutable_state.contract_checks),
+            _severity_overrides=MappingProxyType(
+                dict(self._mutable_state.contract_severity_overrides)
+            ),
             live_blocks=tuple(self._mutable_state.live_blocks.values()),
             provider_types=frozenset(self._mutable_state.providers),
             signal_names=signal_registry.names if signal_registry is not None else frozenset(),
