@@ -600,9 +600,9 @@
     },
     {
       "path": "examples/standalone/contacts/templates/contacts.html",
-      "line": 58,
+      "line": 71,
       "category": "renamed-attr",
-      "message": "hx-disabled-elt \u2192 rename to hx-disable",
+      "message": "hx-disable \u2192 rename to hx-ignore (hx-disable now means 'disable during request')",
       "surface": "examples"
     },
     {

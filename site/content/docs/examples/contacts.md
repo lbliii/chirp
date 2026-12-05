@@ -27,6 +27,19 @@ event to drive a toast.
 - an `HX-Trigger` event that drives a toast after delete
 - frozen dataclasses plus a lock for thread-safe in-memory state
 
+## Edit two rows and undo a save
+
+Contacts uses Chirp’s managed htmx 4.0.2 bundle. Open two rows and type a change
+in each. Leave the first name empty and save. Its row shows the validation
+error and the submitted values. Correct the name, save, and choose **Undo**.
+The server restores the previous values for that contact. The second row keeps
+the same inputs, so its unsaved text and selection survive all three responses.
+
+The server remembers one save per contact. Each Undo action identifies the
+save it can reverse. A newer save supersedes that action, and a successful
+undo consumes it. Drafts last while their rows are on the page. Searching,
+adding, or deleting refreshes the table.
+
 ## Run It
 
 ::::{code-tabs}
@@ -70,7 +83,7 @@ async def add_contact(request: Request):
     )
 ```
 
-*Source: [`examples/standalone/contacts/app.py`](https://github.com/lbliii/chirp/blob/main/examples/standalone/contacts/app.py).*
+*Source: [`examples/standalone/contacts/app.py`](https://github.com/lbeezr/chirp/blob/main/examples/standalone/contacts/app.py).*
 
 :::{tip} Scope swaps to explicit IDs
 Each fragment targets one named block and one DOM id — the table swaps into
@@ -81,9 +94,9 @@ owns so an `OOB` swap can never clobber an unrelated part of the page.
 
 ## Source
 
-- [`app.py`](https://github.com/lbliii/chirp/blob/main/examples/standalone/contacts/app.py)
-- [`contacts.html`](https://github.com/lbliii/chirp/blob/main/examples/standalone/contacts/templates/contacts.html)
-- [`test_app.py`](https://github.com/lbliii/chirp/blob/main/examples/standalone/contacts/test_app.py)
+- [`app.py`](https://github.com/lbeezr/chirp/blob/main/examples/standalone/contacts/app.py)
+- [`contacts.html`](https://github.com/lbeezr/chirp/blob/main/examples/standalone/contacts/templates/contacts.html)
+- [`test_app.py`](https://github.com/lbeezr/chirp/blob/main/examples/standalone/contacts/test_app.py)
 
 ## Next
 

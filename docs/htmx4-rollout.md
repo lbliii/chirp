@@ -15,6 +15,7 @@ A self-hosted layout has one authority for the version, its marked core script. 
 | Load a managed page and click a fragment action | The browser loads exactly one matching bundle. The action replaces its target and the surrounding shell keeps its identity. | Unsupported v4 pins fail during freeze. An application selecting 2.0.10 gets its existing core. |
 | Receive a live update | A rendered block reaches its target. The app can observe the SSE connection opening and closing through Chirp's lifecycle bridge. | A beta5 application still uses beta5 lifecycle events. A named SSE message remains an event. |
 | Submit the Ollama example's streaming form | The POST streams the submitted message and assistant output into the transcript. No second GET starts that completion. | A second draft typed while tokens arrive retains its value, focus, and selection. Non-streaming mode still completes and a blank submission starts no model work. |
+| Edit two Contacts rows | Validation and save replace the first row. Undo restores its previous server value. The second input keeps its draft and selection. | A stale or previously used Undo leaves the newer value intact. |
 | Generate an SSE app with the default configuration | Its layout, SSE attributes, and emitted stream agree with the configured pin. | Set its managed pin to 2.0.10 and exercise its legacy SSE dialect. |
 
 Use HTTP assertions for negotiation and browser assertions for mutations, focus, and request count. Offline browser tests should load hash-verified bytes for the selected release. Mock the model service to make chat tests deterministic.
@@ -33,7 +34,8 @@ python scripts/htmx4_upgrade_check.py . --check docs/audits/htmx4-default-invent
 
 | Matches | Scope and disposition |
 | ---: | --- |
-| 138 | Standalone examples with their own htmx core and ChirpUI examples using unmanaged layouts. These keep the legacy client, its extensions, and the matching server dialect. They are examples of template-owned provisioning. |
+| 137 | Standalone examples with their own htmx core and ChirpUI examples using unmanaged layouts. These keep the legacy client, its extensions, and the matching server dialect. They are examples of template-owned provisioning. |
+| 1 | Contacts uses the native 4.0.2 `hx-disable` attribute to disable its Add button during submission. |
 | 5 | The explicit 2.0.10 managed rollback example uses the legacy SSE extension. Its browser test verifies the matching client, stream, and terminal event. |
 | 3 | The DevTools inheritance fixture intentionally demonstrates implicit inheritance. The Ollama composer has two inheritance matches on its nested form controls. The bundled compatibility extension supplies inheritance, and Chromium exercises submission during streaming. |
 | 22 | DevTools collectors and error diagnostics recognize both generations of lifecycle events and identify removed response headers. These occurrences enable inspection of legacy apps. |

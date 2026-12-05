@@ -9,16 +9,16 @@ Run:
 """
 
 import threading
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
-from chirp import OOB, App, AppConfig, Fragment, Page, Request, ValidationError
+from chirp import OOB, App, AppConfig, Fragment, Page, Request, Response, ValidationError
 from chirp.validation import email as email_rule
 from chirp.validation import max_length, required, validate
 
 TEMPLATES_DIR = Path(__file__).parent / "templates"
 
-config = AppConfig(template_dir=TEMPLATES_DIR)
+config = AppConfig(template_dir=TEMPLATES_DIR, htmx=True)
 app = App(config=config)
 
 # ---------------------------------------------------------------------------
@@ -31,13 +31,16 @@ class Contact:
     id: int
     name: str
     email: str
+    version: int = 0
+    can_undo: bool = False
 
 
 # ---------------------------------------------------------------------------
 # In-memory storage — thread-safe for free-threading
 # ---------------------------------------------------------------------------
 
-_contacts: list[Contact] = []
+_contacts: dict[int, Contact] = {}
+_undo: dict[int, Contact] = {}
 _lock = threading.Lock()
 _next_id = 1
 
@@ -53,7 +56,7 @@ def _seed() -> None:
     global _next_id
     with _lock:
         for name, email in _SEED:
-            _contacts.append(Contact(id=_next_id, name=name, email=email))
+            _contacts[_next_id] = Contact(id=_next_id, name=name, email=email)
             _next_id += 1
 
 
@@ -62,15 +65,12 @@ _seed()
 
 def _get_contacts() -> list[Contact]:
     with _lock:
-        return list(_contacts)
+        return list(_contacts.values())
 
 
 def _get_contact(contact_id: int) -> Contact | None:
     with _lock:
-        for c in _contacts:
-            if c.id == contact_id:
-                return c
-        return None
+        return _contacts.get(contact_id)
 
 
 def _add_contact(name: str, email: str) -> Contact:
@@ -78,25 +78,27 @@ def _add_contact(name: str, email: str) -> Contact:
     with _lock:
         contact = Contact(id=_next_id, name=name, email=email)
         _next_id += 1
-        _contacts.append(contact)
+        _contacts[contact.id] = contact
         return contact
 
 
 def _update_contact(contact_id: int, name: str, email: str) -> Contact | None:
     with _lock:
-        for i, c in enumerate(_contacts):
-            if c.id == contact_id:
-                updated = Contact(id=c.id, name=name, email=email)
-                _contacts[i] = updated
-                return updated
-        return None
+        current = _contacts.get(contact_id)
+        if current is None:
+            return None
+        updated = replace(
+            current, name=name, email=email, version=current.version + 1, can_undo=True
+        )
+        _undo[contact_id] = current
+        _contacts[contact_id] = updated
+        return updated
 
 
-def _delete_contact(contact_id: int) -> bool:
+def _delete_contact(contact_id: int) -> None:
     with _lock:
-        before = len(_contacts)
-        _contacts[:] = [c for c in _contacts if c.id != contact_id]
-        return len(_contacts) < before
+        _contacts.pop(contact_id, None)
+        _undo.pop(contact_id, None)
 
 
 # ---------------------------------------------------------------------------
@@ -178,20 +180,19 @@ def edit_contact(contact_id: int):
 async def save_contact(request: Request, contact_id: int):
     """Save an edited contact — returns OOB (row + count) or ValidationError."""
     form = await request.form()
+    name = form.get("name", "")
+    contact_email = form.get("email", "")
     result = validate(form, _CONTACT_RULES)
     if not result:
-        name = form.get("name", "")
-        contact_email = form.get("email", "")
-        contact = _get_contact(contact_id)
+        if _get_contact(contact_id) is None:
+            return ("Contact not found", 404)
         return ValidationError(
             "contacts.html",
             "edit_row",
             errors=result.errors,
-            contact=contact or Contact(id=contact_id, name=name, email=contact_email),
+            contact=Contact(id=contact_id, name=name, email=contact_email),
         )
 
-    name = form.get("name", "")
-    contact_email = form.get("email", "")
     updated = _update_contact(contact_id, name, contact_email)
     if updated is None:
         return ("Contact not found", 404)
@@ -212,13 +213,42 @@ async def save_contact(request: Request, contact_id: int):
     )
 
 
+@app.route("/contacts/{contact_id}/cancel", name="contacts.cancel")
+def cancel_edit(contact_id: int):
+    """Restore one display row without changing the saved contact."""
+    contact = _get_contact(contact_id)
+    if contact is None:
+        return ("Contact not found", 404)
+    return Fragment("contacts.html", "contact_row", contact=contact), 200, {"HX-Push-Url": "/"}
+
+
+@app.route("/contacts/{contact_id}/undo/{version}", methods=["POST"], name="contacts.undo")
+def undo_contact(contact_id: int, version: int):
+    """Consume the latest save's undo snapshot only if its version still matches."""
+    with _lock:
+        current = _contacts.get(contact_id)
+        if current is None:
+            return ("Contact not found", 404)
+        if not current.can_undo or current.version != version:
+            return Response(body="").with_status(204)
+
+        previous = _undo.pop(contact_id)
+        restored = replace(previous, version=current.version + 1, can_undo=False)
+        _contacts[contact_id] = restored
+
+    return Fragment("contacts.html", "contact_row", contact=restored)
+
+
 @app.route("/contacts/{contact_id}", methods=["DELETE"], name="contacts.delete")
 def delete_contact_route(contact_id: int):
     """Delete a contact — returns updated table with HX-Trigger event."""
     _delete_contact(contact_id)
     contacts = _get_contacts()
     return (
-        Fragment("contacts.html", "contact_table", contacts=contacts),
+        OOB(
+            Fragment("contacts.html", "contact_table", contacts=contacts),
+            Fragment("contacts.html", "contact_count", target="contact-count", count=len(contacts)),
+        ),
         200,
         {"HX-Trigger": "contactDeleted"},
     )

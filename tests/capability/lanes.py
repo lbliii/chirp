@@ -123,6 +123,7 @@ LANE_REGISTRY: dict[str, CapabilityLane] = {
         install_hint="uv sync --group dev --group browser; uv run playwright install chromium",
         required_selectors=(
             "htmx_managed/test_browser_smoke.py",
+            "contacts/test_browser_smoke.py",
             "test_generated_sse_scaffold_uses_one_active_connection[4.0.2]",
             "test_generated_sse_scaffold_uses_one_active_connection[2.0.10]",
             "test_scaffold_htmx_browser.py",
