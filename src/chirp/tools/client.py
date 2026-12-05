@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+from copy import deepcopy
+from threading import Lock
 from typing import Any
 
 from chirp.errors import ProviderNotInstalledError
@@ -16,7 +18,7 @@ class MCPClient:
     `ProviderNotInstalledError` if the transport is missing.
     """
 
-    __slots__ = ("_headers", "_registry", "_url")
+    __slots__ = ("_discovery_lock", "_headers", "_remote_tools", "_url")
 
     def __init__(
         self,
@@ -31,7 +33,8 @@ class MCPClient:
         if auth_token:
             self._headers.setdefault("Authorization", f"Bearer {auth_token}")
         self._headers.setdefault("Content-Type", "application/json")
-        self._registry: ToolRegistry | None = None
+        self._discovery_lock = Lock()
+        self._remote_tools: tuple[McpToolInfo, ...] | None = None
 
     async def list_tools(self) -> list[McpToolInfo]:
         result = await self._rpc("tools/list", {})
@@ -63,20 +66,28 @@ class MCPClient:
         return result
 
     def merge_into(self, registry: ToolRegistry, *, prefix: str = "remote") -> ToolRegistry:
-        """Return a new registry with remote tools as namespaced proxies."""
-        if self._registry is None:
+        """Merge tools from the last successful connection into the supplied registry."""
+        with self._discovery_lock:
+            remote_tools = self._remote_tools
+        if remote_tools is None:
             msg = "Call connect() before merge_into()"
             raise RuntimeError(msg)
-        return self._registry
+        return self._merge_tools(registry, prefix, remote_tools)
 
     async def connect(self, registry: ToolRegistry, *, prefix: str = "remote") -> ToolRegistry:
         """Fetch remote tools and build a merged registry."""
-        remote_tools = await self.list_tools()
-        client = self
+        remote_tools = tuple(await self.list_tools())
+        merged = self._merge_tools(registry, prefix, remote_tools)
+        with self._discovery_lock:
+            self._remote_tools = remote_tools
+        return merged
 
+    def _merge_tools(
+        self, registry: ToolRegistry, prefix: str, remote_tools: tuple[McpToolInfo, ...]
+    ) -> ToolRegistry:
         def _make_handler(name: str):
             async def handler(**kwargs: Any) -> Any:
-                return await client.call_tool(name, kwargs)
+                return await self.call_tool(name, kwargs)
 
             return handler
 
@@ -89,13 +100,11 @@ class MCPClient:
                     name=local_name,
                     description=info["description"],
                     handler=_make_handler(remote_name),
-                    schema=info["inputSchema"],
+                    schema=deepcopy(info["inputSchema"]),
                 )
             )
 
-        merged = registry.with_tools(extras)
-        self._registry = merged
-        return merged
+        return registry.with_tools(extras)
 
     async def _rpc(self, method: str, params: dict[str, Any]) -> dict[str, Any]:
         try:
