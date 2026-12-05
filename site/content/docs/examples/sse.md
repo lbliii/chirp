@@ -40,7 +40,7 @@ config = AppConfig(
     template_dir=Path(__file__).parent / "templates",
     worker_mode="async",
     htmx=True,
-    sse_close_event="close",
+    sse_close_event="done",
 )
 app = App(config=config)
 
