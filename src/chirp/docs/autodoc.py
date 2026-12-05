@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING, Any
 
 from kida.template import Markup
 
-from chirp.app.inspection import route_table
+from chirp.app.diagnostics import route_table
 from chirp.docs.models import (
     DocMetadata,
     DocPage,

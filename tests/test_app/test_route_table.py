@@ -5,7 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 
 from chirp import App, AppConfig
-from chirp.app.inspection import route_table
+from chirp.app.diagnostics import route_table
 from chirp.errors import ConsumedAppError
 from chirp.settings import SettingSpec
 

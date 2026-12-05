@@ -26,7 +26,7 @@ from unittest.mock import patch
 import pytest
 
 from chirp import App
-from chirp.app.inspection import route_table
+from chirp.app.diagnostics import route_table
 from chirp.cli._freeze import run_freeze
 from chirp.cli._routes import collect_routes_result, run_routes
 from chirp.config import AppConfig

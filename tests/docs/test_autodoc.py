@@ -268,7 +268,7 @@ class TestGenerateAutodoc:
 
         app = App(AppConfig(template_dir="tests/templates"))
 
-        from chirp.app.inspection import route_table
+        from chirp.app.diagnostics import route_table
 
         spy = Mock(wraps=route_table)
         monkeypatch.setattr("chirp.docs.autodoc.route_table", spy)

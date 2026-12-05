@@ -22,6 +22,7 @@ from pathlib import Path
 import pytest
 
 from chirp.contracts import check_hypermedia_surface
+from tests.helpers.example_modules import purge_example_modules
 from tests.helpers.shape_registry import isolated_shape_registry
 
 _EXAMPLES_ROOT = Path(__file__).resolve().parent.parent / "examples"
@@ -51,17 +52,7 @@ def _load_isolated(app_path: Path):
     state, then purge anything newly imported from under ``examples/`` so each
     example loads against a clean slate.
     """
-    examples_root = str(_EXAMPLES_ROOT)
-    # Drop any example-local module left cached by an earlier test/example so a
-    # different example's identically-named ``store``/``models`` can't shadow
-    # this one (Python caches modules by name, not by path).
-    for name in [
-        n
-        for n, mod in list(sys.modules.items())
-        if (f := getattr(mod, "__file__", None)) and f.startswith(examples_root)
-    ]:
-        sys.modules.pop(name, None)
-
+    purge_example_modules()
     before_modules = set(sys.modules)
     before_path = sys.path[:]
     sys.path.insert(0, str(app_path.parent))
@@ -78,11 +69,8 @@ def _load_isolated(app_path: Path):
         return getattr(module, "app", None)
     finally:
         sys.path[:] = before_path
-        for name in set(sys.modules) - before_modules:
-            mod = sys.modules.get(name)
-            mod_file = getattr(mod, "__file__", None)
-            if name == spec.name or (mod_file and mod_file.startswith(examples_root)):
-                sys.modules.pop(name, None)
+        sys.modules.pop(spec.name, None)
+        purge_example_modules(set(sys.modules) - before_modules)
 
 
 @pytest.mark.parametrize("app_path", _APP_FILES, ids=_IDS)

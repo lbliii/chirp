@@ -7,7 +7,7 @@ routes with method, path, QUERY media ranges, and handler info.
 import argparse
 from typing import Any
 
-from chirp.app.inspection import route_table
+from chirp.app.diagnostics import route_table
 from chirp.cli._inspection import (
     InspectionResult,
     emit_terminal_result,

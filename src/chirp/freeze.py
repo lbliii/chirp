@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from chirp.app.inspection import route_table
+from chirp.app.diagnostics import route_table
 from chirp.server.fragment_dispatch import fragment_url
 
 if TYPE_CHECKING:
