@@ -12,8 +12,6 @@
 <html>
 <head>
   <title>Chat Room</title>
-  <script src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.10/dist/htmx.min.js"></script>
-  <script src="https://unpkg.com/htmx-ext-sse@2.2.2/sse.js"></script>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
@@ -65,29 +63,42 @@
   </form>
 </div>
 
-<div id="messages">
-  <div hx-ext="sse" sse-connect="/chat/events" hx-disinherit="hx-target hx-swap" style="display: contents">
-    {% unless messages %}
-    <p class="empty-chat">No messages yet. Say something!</p>
-    {% else %}
-    {% for msg in messages %}
-    {{ chat_message(msg) }}
-    {% end %}
-    {% end %}
-    <div sse-swap="message" hx-swap="beforeend"></div>
-  </div>
+<div hx-sse:connect="/chat/events" hx-config="sse: {pauseOnBackground: false}" hidden></div>
+<div id="messages" role="log" aria-label="Chat messages">
+  {% unless messages %}
+  <p class="empty-chat">No messages yet. Say something!</p>
+  {% else %}
+  {% for msg in messages %}
+  {{ chat_message(msg) }}
+  {% end %}
+  {% end %}
 </div>
 
 <form id="send-form"
       hx-post="{{ url_for('chat.send') }}"
       hx-swap="none"
-      hx-disabled-elt="#send-btn"
-      hx-on::after-request="this.reset()">
-  <input type="text" name="message" placeholder="Type a message..." autocomplete="off" autofocus>
+      hx-disable="#send-btn">
+  <input type="text" name="message" placeholder="Type a message..." aria-label="Message" autocomplete="off" autofocus>
   <button id="send-btn" type="submit">Send</button>
 </form>
 
 <script>
+  const form = document.getElementById("send-form");
+  const draft = form.elements.message;
+  const submitted = new WeakMap();
+  let draftRevision = 0;
+
+  draft.addEventListener("input", () => draftRevision++);
+  form.addEventListener("htmx:config:request", ({detail: {ctx}}) => {
+    submitted.set(ctx, {revision: draftRevision, value: draft.value});
+  });
+  form.addEventListener("htmx:after:request", ({detail: {ctx}}) => {
+    const sent = submitted.get(ctx);
+    if (ctx.response?.status === 204 && sent?.revision === draftRevision && sent.value === draft.value) {
+      draft.value = "";
+    }
+  });
+
   // Mirrors chirp timeago filter — server HTML is static until this runs.
   function formatTimeAgo(ts) {
     const delta = Math.floor(Date.now() / 1000 - Number(ts));
@@ -119,6 +130,7 @@
     if (empty) empty.remove();
     el.scrollTop = el.scrollHeight;
   }).observe(el, { childList: true });
+  el.scrollTop = el.scrollHeight;
 </script>
 {% block message %}
 {% if (msg ?? none) %}

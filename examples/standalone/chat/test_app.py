@@ -94,7 +94,9 @@ class TestChatPage:
         async with TestClient(example_app) as client:
             auth = await _login(client)
             response = await client.get("/chat", headers=auth)
-            assert 'sse-connect="/chat/events"' in response.text
+            assert 'hx-sse:connect="/chat/events"' in response.text
+            assert "htmx.org@4.0.2" in response.text
+            assert "htmx-ext-sse" not in response.text
 
 
 class TestSendMessage:
@@ -163,7 +165,9 @@ class TestSSEStream:
         async with TestClient(example_app) as client:
             auth = await _login(client)
 
-            sse_task = asyncio.create_task(client.sse("/chat/events", max_events=1))
+            sse_task = asyncio.create_task(
+                client.sse("/chat/events", max_events=1, request_type="partial")
+            )
             await asyncio.sleep(0.2)
 
             await client.post(
@@ -174,5 +178,8 @@ class TestSSEStream:
 
             result = await asyncio.wait_for(sse_task, timeout=3.0)
             assert len(result.events) == 1
-            assert (result.events[0].event or "message") == "message"
+            assert result.events[0].event is None
+            assert result.events[0].data.startswith(
+                '<hx-partial hx-target="#messages" hx-swap="beforeend">'
+            )
             assert "hello world" in result.events[0].data
