@@ -12,9 +12,8 @@ Flags at ``app.check()``:
   → always **ERROR**
 
 Registered from :func:`chirp.skill.mount.use_skill` via
-``app.register_contract_check`` (chirp_ui pattern). Middleware / env are read
-from the live app because :class:`~chirp.app.state.ContractCheckSnapshot`
-does not expose them to plugin checks.
+``app.register_contract_check`` (chirp_ui pattern). The auth rule uses the
+middleware registrations captured for the current check.
 """
 
 from __future__ import annotations
@@ -232,7 +231,7 @@ def _enrich_from_live_skills(
 
 @dataclass(slots=True)
 class SkillContractCheck:
-    """Plugin check registered by ``use_skill`` — holds the app for env/middleware."""
+    """Plugin check registered by ``use_skill`` with access to finalized manifests and env."""
 
     _app: Any
 
@@ -242,14 +241,14 @@ class SkillContractCheck:
             return
         domains = getattr(getattr(self._app, "_mutable_state", None), "pending_domains", ())
         records = _enrich_from_live_skills(records, domains)
-        middleware = getattr(getattr(self._app, "_mutable_state", None), "middleware_list", [])
+        middleware_names = _middleware_class_names(snapshot._user_middleware)
         env = getattr(getattr(self._app, "config", None), "env", "development")
         result.issues.extend(
             check_skill_contract(
                 records,
                 scope_registry=snapshot.scope_registry,
                 env=env,
-                has_auth_middleware=_AUTH_MIDDLEWARE in _middleware_class_names(middleware),
+                has_auth_middleware=_AUTH_MIDDLEWARE in middleware_names,
             )
         )
 

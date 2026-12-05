@@ -165,18 +165,24 @@ class TestSkillContractIssue972:
         result = check_hypermedia_surface(app)
         assert [i for i in result.issues if i.category == "skill_contract"] == []
 
-    @pytest.mark.parametrize("install_auth", [False, True])
+    @pytest.mark.parametrize("captured_auth", [False, True])
+    @pytest.mark.parametrize("change_live_registry", [False, True], ids=["normal", "after-capture"])
     def test_scoped_skill_checks_registered_middleware(
-        self, tmp_path: Path, install_auth: bool
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        captured_auth: bool,
+        change_live_registry: bool,
     ) -> None:
         app = _app(tmp_path, env="production")
         app.register_scope("webhook:write")
-        if install_auth:
 
-            async def verify_token(token: str) -> None:
-                return None
+        async def verify_token(token: str) -> None:
+            return None
 
-            app.add_middleware(AuthMiddleware(AuthConfig(verify_token=verify_token)))
+        auth = AuthMiddleware(AuthConfig(verify_token=verify_token))
+        if captured_auth:
+            app.add_middleware(auth)
 
         skill = Skill(
             "hooks", version="1.0.0", private_key=Ed25519PrivateKey.generate(), key_id="hooks-1"
@@ -188,9 +194,16 @@ class TestSkillContractIssue972:
 
         use_skill(app, skill)
         app.freeze()
+        if change_live_registry:
+            snapshot = app._contract_check_snapshot()
+            app._mutable_state.middleware_list[:] = [] if captured_auth else [auth]
+            app._mutable_state.middleware_priorities[:] = [] if captured_auth else [0]
+            monkeypatch.setattr(App, "_contract_check_snapshot", lambda self: snapshot)
+
         result = check_hypermedia_surface(app)
+        assert not any(issue.category == "plugin_check_error" for issue in result.issues)
         errors = [i for i in result.errors if i.category == "skill_contract"]
-        if install_auth:
+        if captured_auth:
             assert errors == []
         else:
             assert len(errors) == 1

@@ -136,10 +136,11 @@ def no_todos(snapshot, result):
 app.register_contract_check(no_todos)
 ```
 
-Register during setup, before freeze — registering after freeze raises
-`RuntimeError`. Exceptions inside a check are isolated: they become ERROR issues,
-and the other checks still run. Both plain functions and callable class instances
-satisfy the `ContractCheck` protocol.
+Register during setup, before freeze. After the built-in rules finish, Chirp
+runs the custom checks captured for this run in registration order. If a
+check raises an exception, Chirp records a `plugin_check_error` and runs the
+next check. Both plain functions and callable class instances satisfy the
+`ContractCheck` protocol. Registering after freeze raises `RuntimeError`.
 
 ### Passing data to a check
 
@@ -152,9 +153,9 @@ def component_check(snapshot, result):
 
 ### Overriding a category's severity
 
-Promote or demote a whole category as a post-processing step after every check
-runs. This is your CI policy lever — apply it to built-in or custom categories
-alike.
+Chirp captures your category overrides together with your registered checks.
+Checks see findings at their original severities. After the last check, Chirp
+applies the overrides to all findings, including errors from a failed plugin.
 
 ```python
 from chirp import Severity

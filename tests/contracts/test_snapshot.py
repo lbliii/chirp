@@ -106,18 +106,25 @@ def test_plugins_and_severities_come_from_captured_registrations(tmp_path, monke
     (tmp_path / "unused.html").write_text("<p>Unused</p>")
     app = App(AppConfig(template_dir=tmp_path, skip_contract_checks=True))
     app.route("/")(lambda: "ok")
+    seen_by_following = []
 
     def failing(snapshot, result):
         result.issues.append(ContractIssue(Severity.INFO, "plugin", "Before failure"))
         raise ValueError("private message")
 
     def following(snapshot, result):
+        seen_by_following.extend(
+            (issue.category, issue.severity)
+            for issue in result.issues
+            if issue.category in {"plugin", "plugin_check_error"}
+        )
         result.issues.append(ContractIssue(Severity.INFO, "plugin", "After failure"))
 
     if registered:
         app.register_contract_check(failing)
         app.register_contract_check(following)
         app.override_contract_severity("plugin", Severity.WARNING)
+        app.override_contract_severity("plugin_check_error", Severity.INFO)
         app.override_contract_severity("dead", Severity.ERROR)
 
     snapshot = app._contract_check_snapshot()
@@ -135,9 +142,13 @@ def test_plugins_and_severities_come_from_captured_registrations(tmp_path, monke
     ]
     plugins = [i for i in issues if i.category in {"plugin", "plugin_check_error", "late"}]
     if registered:
+        assert seen_by_following == [
+            ("plugin", Severity.INFO),
+            ("plugin_check_error", Severity.ERROR),
+        ]
         assert [(i.category, i.severity) for i in plugins] == [
             ("plugin", Severity.WARNING),
-            ("plugin_check_error", Severity.ERROR),
+            ("plugin_check_error", Severity.INFO),
             ("plugin", Severity.WARNING),
         ]
         assert [plugins[0].message, plugins[2].message] == ["Before failure", "After failure"]
