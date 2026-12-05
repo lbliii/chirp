@@ -193,15 +193,7 @@ class TestToolCalls:
 
 
 class TestActivityFeedSSE:
-    """The /feed SSE stream pushes an activity row when a tool is called.
-
-    The page wires ``sse-connect="/feed"`` with a default ``sse-swap="message"``
-    listener (see notes.html). Calling a tool emits a tool event that the feed
-    re-renders as the ``activity_row`` fragment and streams over SSE. This
-    asserts both the rendered fragment *body* (tool name + arguments) and that
-    it arrives on the default ``message`` event the page listens for — not just
-    the response headers.
-    """
+    """Tool calls prepend native targeted HTML to the live activity feed."""
 
     async def test_tool_call_pushes_activity_row_over_sse(self, example_app) -> None:
         async with TestClient(example_app) as client:
@@ -221,7 +213,7 @@ class TestActivityFeedSSE:
                 await asyncio.sleep(0.15)
 
             task = asyncio.create_task(call_tool_after_delay())
-            result = await client.sse("/feed", max_events=1, timeout=2.0)
+            result = await client.sse("/feed", max_events=1, timeout=2.0, request_type="partial")
             await task
 
             assert result.status == 200
@@ -229,8 +221,8 @@ class TestActivityFeedSSE:
             assert result.events, "expected an activity_row event after the tool call"
 
             event = result.events[0]
-            # Default SSE event — matches the page's sse-swap="message" listener.
-            assert (event.event or "message") == "message"
+            assert event.event is None
+            assert event.data.startswith('<hx-partial hx-target="#activity" hx-swap="afterbegin">')
             # The rendered activity_row fragment carries the tool name + args.
             assert "add_note" in event.data
             assert 'class="tool-name"' in event.data
