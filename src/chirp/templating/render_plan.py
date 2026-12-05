@@ -28,18 +28,6 @@ if TYPE_CHECKING:
     from chirp.templating.adapter import TemplateAdapter
 
 
-def _capture_render(template_name: str, context: dict[str, Any]) -> None:
-    """Record (template, context) for ``chirp freeze`` live-block rewriting.
-
-    Outside of freeze the capture ContextVar is ``None`` and this is a no-op.
-    """
-    from chirp.templating.integration import _render_capture
-
-    capture = _render_capture.get(None)
-    if capture is not None:
-        capture.append((template_name, dict(context)))
-
-
 type RenderIntent = str  # "full_page" | "page_fragment" | "local_fragment"
 
 
@@ -512,7 +500,6 @@ def execute_render_plan(
     try:
         # Render main content
         if plan.render_full_template:
-            _capture_render(plan.main_view.template, plan.main_view.context)
             main_html = adapter.render_template(
                 plan.main_view.template,
                 plan.main_view.context,
@@ -523,6 +510,11 @@ def execute_render_plan(
                 plan.main_view.block,
                 plan.main_view.context,
             )
+
+        from chirp.templating.integration import _render_capture
+
+        capture = _render_capture.get() if plan.intent == "full_page" else None
+        leaf_html = main_html if capture is not None else ""
 
         # Apply layout chain if needed
         if plan.apply_layouts and plan.layout_chain is not None:
@@ -550,6 +542,14 @@ def execute_render_plan(
                     plan.layout_context,
                 )
 
+        if capture is not None:
+            capture(
+                plan.main_view.template,
+                plan.main_view.context,
+                leaf_html,
+                main_html,
+                None if plan.render_full_template else plan.main_view.block,
+            )
         main_html = apply_signal_connect(main_html)
 
         # Augment region_updates with shell OOB blocks discovered via AST

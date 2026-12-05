@@ -18,12 +18,9 @@ from chirp.templating.filters import BUILTIN_FILTERS, BUILTIN_GLOBALS
 from chirp.templating.returns import Fragment, Template
 from chirp.templating.suspense import DEFERRED
 
-#: Capture (template_name, context) from every full-page render.
-#: ``chirp.freeze`` sets this ContextVar so it can re-render pages with
-#: live-block placeholders. Outside of freeze this is ``None`` and
-#: ``render_template`` skips the capture entirely.
-_render_capture: ContextVar[list[tuple[str, dict[str, Any]]] | None] = ContextVar(
-    "chirp_render_capture", default=None
+# Export-only callback for the actual leaf and composed HTML, in the render context.
+_render_capture: ContextVar[Callable[[str, dict[str, Any], str, str, str | None], None] | None] = (
+    ContextVar("chirp_render_capture", default=None)
 )
 
 #: The active app's kida ``Environment`` for the current request.
@@ -149,10 +146,11 @@ def create_environment(
 def render_template(env: Environment, tpl: Template) -> str:
     """Render a full template to string."""
     template = env.get_template(tpl.template_name)
-    capture = _render_capture.get(None)
+    html = render_with_signal_finalize(lambda: template.render(tpl.context))
+    capture = _render_capture.get()
     if capture is not None:
-        capture.append((tpl.template_name, dict(tpl.context)))
-    return render_with_signal_finalize(lambda: template.render(tpl.context))
+        capture(tpl.template_name, tpl.context, html, html, None)
+    return html
 
 
 def render_fragment(env: Environment, frag: Fragment) -> str:

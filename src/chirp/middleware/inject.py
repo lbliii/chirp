@@ -12,6 +12,7 @@ import logging
 import os
 import re
 from collections.abc import Callable
+from contextvars import ContextVar
 from dataclasses import replace
 from email.utils import formatdate
 
@@ -25,6 +26,11 @@ from chirp.middleware.protocol import AnyResponse, Next
 from chirp.middleware.streaming_html import async_stream_inject_before_body
 
 _LOG = logging.getLogger("chirp.middleware.inject")
+
+# Capture exact buffered insertions only while exporting a page with live blocks.
+_html_insertions: ContextVar[list[tuple[str, int, str]] | None] = ContextVar(
+    "chirp_html_insertions", default=None
+)
 
 _SCRIPT_CHIRP_MARKER = re.compile(
     r"""<script\b[^>]*\bdata-chirp=["']([^"']+)["']""",
@@ -221,6 +227,21 @@ class HTMLInject:
         """
         return self._snippet_factory("\x00chirp-a") == self._snippet_factory("\x00chirp-b")
 
+    def _inject_buffered(self, response: Response, body: str, mtime: float | None) -> Response:
+        snippet = self._render_snippet()
+        offset = body.find(self._target)
+        if offset < 0:
+            if self._full_page_only:
+                return _finalize_html(response, mtime=mtime, stable=True)
+            offset = len(body)
+        changed = body[:offset] + snippet + body[offset:]
+        insertions = _html_insertions.get()
+        if insertions is not None and snippet:
+            insertions.append((body, offset, changed))
+        return _finalize_html(
+            replace(response, body=changed), mtime=mtime, stable=self._snippet_is_stable()
+        )
+
     async def __call__(self, request: Request, next: Next) -> AnyResponse:
         """Inject the snippet into HTML responses."""
         response = await next(request)
@@ -248,18 +269,7 @@ class HTMLInject:
         if isinstance(body, bytes):
             body = body.decode("utf-8", errors="replace")
 
-        snippet = self._render_snippet()
-        if self._target in body:
-            body = body.replace(self._target, snippet + self._target, 1)
-            stable = self._snippet_is_stable()
-        elif self._full_page_only:
-            # No injection performed: served bytes equal the file bytes (stable).
-            return _finalize_html(response, mtime=mtime, stable=True)
-        else:
-            body = body + snippet
-            stable = self._snippet_is_stable()
-
-        return _finalize_html(replace(response, body=body), mtime=mtime, stable=stable)
+        return self._inject_buffered(response, body, mtime)
 
 
 class StreamingHTMLInject(HTMLInject):
@@ -311,16 +321,7 @@ class StreamingHTMLInject(HTMLInject):
             body = body.decode("utf-8", errors="replace")
         if self._dedup_marker and self._dedup_marker in body:
             return _finalize_html(response, mtime=mtime, stable=True)
-        snippet = self._render_snippet()
-        if self._target in body:
-            body = body.replace(self._target, snippet + self._target, 1)
-            stable = self._snippet_is_stable()
-        elif self._full_page_only:
-            return _finalize_html(response, mtime=mtime, stable=True)
-        else:
-            body = body + snippet
-            stable = self._snippet_is_stable()
-        return _finalize_html(replace(response, body=body), mtime=mtime, stable=stable)
+        return self._inject_buffered(response, body, mtime)
 
     def _streaming(self, response: StreamingResponse, request: Request) -> StreamingResponse:
         if "text/html" not in response.content_type:
@@ -388,17 +389,7 @@ class AlpineInject(HTMLInject):
         if _html_has_script_chirp_marker(body, "alpine"):
             return _finalize_html(response, mtime=mtime, stable=True)
         # Reuse the fetched response — do not call ``next`` again via super().
-        target = self._target
-        snippet = self._render_snippet()
-        if target in body:
-            body = body.replace(target, snippet + target, 1)
-            stable = self._snippet_is_stable()
-        elif self._full_page_only:
-            return _finalize_html(response, mtime=mtime, stable=True)
-        else:
-            body = body + snippet
-            stable = self._snippet_is_stable()
-        return _finalize_html(replace(response, body=body), mtime=mtime, stable=stable)
+        return self._inject_buffered(response, body, mtime)
 
     def _alpine_streaming(self, response: StreamingResponse, request: Request) -> StreamingResponse:
         if "text/html" not in response.content_type:
