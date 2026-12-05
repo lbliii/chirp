@@ -2,40 +2,45 @@
 
 from contacts_shell_store import CONTACT_RULES, normalize_query, page_context, store
 
-from chirp import Page, ValidationError
+from chirp import Fragment, Request, Template, ValidationError
 from chirp.pages.actions import action
 from chirp.validation import validate
 
 
 @action("create")
 def create_contact(
-    name="", email="", group="Engineering", role="", phone="", q="", group_filter=""
+    request: Request,
+    name="",
+    email="",
+    group="Engineering",
+    role="",
+    phone="",
+    q="",
+    group_filter="",
+    shell_actions=None,
 ):
     query = normalize_query(q)
     gf = normalize_query(group_filter)
     form = {"name": name, "email": email}
     result = validate(form, CONTACT_RULES)
     if not result:
+        context = page_context(
+            query,
+            gf,
+            add_form={"name": name, "email": email, "group": group, "role": role, "phone": phone},
+            add_errors=result.errors,
+        )
+        if not request.is_htmx:
+            return Template("contacts/directory.html", shell_actions=shell_actions, **context), 422
         return ValidationError(
-            "contacts/page.html",
-            "contacts_page",
-            retarget="#contacts-page",
-            **page_context(
-                query,
-                gf,
-                add_form={"name": name, "email": email},
-                add_errors=result.errors,
-            ),
+            "contacts/page.html", "contacts_page", retarget="#contacts-page", **context
         )
 
     store.add(name=name, email=email, group=group, role=role, phone=phone)
-    return (
-        Page(
-            "contacts/page.html",
-            "page_content",
-            page_block_name="page_root",
-            **page_context(query, gf),
-        ),
-        200,
-        {"HX-Trigger": "contactCreated"},
+    context = {"status_message": "Contact created.", **page_context(query, gf)}
+    response = (
+        Fragment("contacts/page.html", "contacts_page", **context)
+        if request.is_htmx
+        else Template("contacts/directory.html", shell_actions=shell_actions, **context)
     )
+    return response, 200, {"HX-Trigger": "contactCreated"}

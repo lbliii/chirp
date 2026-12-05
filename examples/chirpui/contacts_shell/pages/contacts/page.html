@@ -4,7 +4,6 @@
   {% from "chirpui/confirm.html" import confirm_dialog, confirm_trigger %}
   {% from "chirpui/empty.html" import empty_state %}
   {% from "chirpui/forms.html" import text_field, select_field, hidden_field, form_actions %}
-  {% from "chirpui/fragment_island.html" import fragment_island %}
   {% from "chirpui/layout.html" import container, stack, cluster, section_header %}
   {% from "chirpui/modal.html" import modal %}
   {% from "chirpui/search_header.html" import search_header %}
@@ -17,21 +16,22 @@
 {% block page_root_inner %}
 {% block page_content %}
 {% block contacts_page %}
-{% call fragment_island("contacts-page") %}
+{# Keep local requests off the shell's inherited selector and boost. #}
+<div id="contacts-page" class="chirpui-fragment-island" hx-select="" hx-boost="false">
 {% call container(max_width="84rem") %}
 {% call stack(gap="lg") %}
-<div id="contacts-status" class="chirpui-visually-hidden" aria-live="polite"></div>
-<input id="contacts-query-state" type="hidden" name="q" value="{{ query }}">
-<input id="contacts-group-state" type="hidden" name="group" value="{{ active_group }}">
+<div id="contacts-status" class="chirpui-visually-hidden" role="status" aria-live="polite">{% block contacts_status %}{{ status_message ?? "" }}{% endblock %}</div>
 
 {% set contacts_url = url_for("contacts") %}
+<div id="contacts-summary">
+{% block contacts_summary %}
 {% call search_header(
   active_group ~ " Team" if active_group else "Team Directory",
-  form_action=contacts_url,
+  form_action=url_for("contacts"),
   query=query,
   subtitle=visible_count ~ " contacts" ~ (" in " ~ active_group if active_group else ""),
   search_placeholder="Search by name, email, or role...",
-  form_attrs_map={"hx-get": contacts_url, "hx-target": "#contacts-page", "hx-swap": "outerHTML", "hx-push-url": "true"}
+  form_attrs_map={"hx-get": url_for("contacts"), "hx-target": "#contacts-page", "hx-swap": "outerHTML", "hx-push-url": "true"}
 ) %}
 {% slot actions %}
 {{ hidden_field("group", active_group) }}
@@ -43,14 +43,18 @@
 {% end %}
 {% end %}
 {% end %}
+{% endblock %}
+</div>
 
+<div id="contacts-filters">
+{% block contacts_filters %}
 {% call cluster(gap="sm") %}
   {% set tabs = [
-    ("All", url_for("contacts")),
-    ("Engineering", url_for("contacts", group="Engineering")),
-    ("Design", url_for("contacts", group="Design")),
-    ("Marketing", url_for("contacts", group="Marketing")),
-    ("Leadership", url_for("contacts", group="Leadership")),
+    ("All", url_for("contacts", q=query or none)),
+    ("Engineering", url_for("contacts", group="Engineering", q=query or none)),
+    ("Design", url_for("contacts", group="Design", q=query or none)),
+    ("Marketing", url_for("contacts", group="Marketing", q=query or none)),
+    ("Leadership", url_for("contacts", group="Leadership", q=query or none)),
   ] %}
   {% for tab_label, tab_href in tabs %}
   {% set is_active = (tab_label == active_group) or (tab_label == "All" and not active_group) %}
@@ -59,11 +63,13 @@
     tab_label ~ " (" ~ tab_count ~ ")",
     variant="primary" if is_active else "ghost", size="sm",
     href=tab_href,
-    hx_get=tab_href, hx_target="#contacts-page", hx_swap="outerHTML",
+    hx_get=tab_href, hx_target="#contacts-page", hx_swap="outerHTML", hx_select="#contacts-page",
     attrs_map={"hx-push-url": "true"}
   ) }}
   {% end %}
 {% end %}
+{% endblock %}
+</div>
 
   {% block contacts_table %}
   <div id="contacts-table-region">
@@ -106,32 +112,32 @@
                   aria-label="Group for {{ contact.name }}"
                   form="contact-edit-{{ contact.id }}">
             {% for g in groups %}
-            <option value="{{ g }}" {{ "selected" if g == contact.group else "" }}>{{ g }}</option>
+            <option value="{{ g }}" {{ "selected" if g == (edit_form?.group ?? contact.group) else "" }}>{{ g }}</option>
             {% end %}
           </select>
         </td>
         <td class="chirpui-table__td">
           {% set contact_url = url_for("contacts.contact_id", contact_id=contact.id) %}
           <form id="contact-edit-{{ contact.id }}"
-                action="{{ contact_url }}" method="post"
-                hx-post="{{ contact_url }}"
+                action="{{ contact_url }}" method="post" novalidate
+                hx-post="{{ contact_url }}" hx-status:422="swap:outerHTML"
                 hx-target="#contacts-page" hx-swap="outerHTML">
             {{ csrf_field() }}
             {{ hidden_field("_action", "save") }}
             {{ hidden_field("q", query) }}
-            {{ hidden_field("group", active_group) }}
+            {{ hidden_field("group_filter", active_group) }}
             {% call button_group() %}
-            {{ btn("Save", variant="primary", size="sm", loading=true) }}
-            {{ btn("Cancel", variant="ghost", size="sm", type="button",
-                   hx_get=url_for("contacts.contact_id.cancel", contact_id=contact.id),
-                   hx_target="#contacts-page", hx_swap="outerHTML",
-                   hx_include="#contacts-query-state,#contacts-group-state") }}
+            {{ btn("Save", variant="primary", size="sm", type="submit") }}
+            {% set cancel_url = url_for("contacts.contact_id.cancel", contact_id=contact.id, q=query, group=active_group) %}
+            {{ btn("Cancel", variant="ghost", size="sm", href=cancel_url,
+                   hx_get=cancel_url, hx_target="#contacts-page", hx_swap="outerHTML", hx_select="#contacts-page") }}
             {% end %}
           </form>
         </td>
         {% else %}
         <td class="chirpui-table__td">
-          <a href="{{ url_for('contacts.contact_id', contact_id=contact.id) }}" class="chirpui-link">
+          <a href="{{ url_for('contacts.contact_id', contact_id=contact.id) }}" class="chirpui-link"
+             hx-boost="true" hx-target="#main" hx-select="#page-content">
             <strong>{{ contact.name }}</strong>
           </a>
         </td>
@@ -141,10 +147,9 @@
         <td class="chirpui-table__td">{{ badge(contact.group, color=contact.group) }}</td>
         <td class="chirpui-table__td">
           {% call button_group() %}
-          {{ btn("Edit", variant="ghost", size="sm",
-                 hx_get=url_for("contacts.contact_id.edit", contact_id=contact.id),
-                 hx_target="#contacts-page", hx_swap="outerHTML",
-                 hx_include="#contacts-query-state,#contacts-group-state") }}
+          {% set edit_url = url_for("contacts.contact_id.edit", contact_id=contact.id, q=query, group=active_group) %}
+          {{ btn("Edit", variant="ghost", size="sm", href=edit_url,
+                 hx_get=edit_url, hx_target="#contacts-page", hx_swap="outerHTML", hx_select="#contacts-page") }}
           {{ confirm_trigger("delete-contact-" ~ contact.id, label="Delete", cls="chirpui-btn chirpui-btn--danger chirpui-btn--sm") }}
           {% end %}
           {% call confirm_dialog(
@@ -157,51 +162,51 @@
             confirm_url=url_for("contacts.contact_id", contact_id=contact.id),
             confirm_method="POST",
             hx_target="#contacts-page",
-            hx_swap="outerHTML"
+            hx_swap="none"
           ) %}
             {% slot form_content %}
             {{ csrf_field() }}
             {{ hidden_field("_action", "delete") }}
             {{ hidden_field("q", query) }}
-            {{ hidden_field("group", active_group) }}
+            {{ hidden_field("group_filter", active_group) }}
             {% end %}
           {% end %}
         </td>
         {% end %}
       </tr>
       {% endfor %}
-      {% unless contacts %}
-      <tr class="chirpui-table__row">
-        <td class="chirpui-table__td" colspan="6">
-          {% call empty_state(icon="search", title="No contacts found") %}
-          <p>{% if query %}No contacts match "{{ query }}"{% elif active_group %}No contacts in {{ active_group }}{% else %}Add your first contact{% end %}.</p>
-          {% end %}
-        </td>
-      </tr>
-      {% end %}
     {% end %}
   </div>
   {% endblock %}
+<div id="contacts-empty">
+{% block contacts_empty %}
+{% unless contacts %}
+  {% call empty_state(icon="search", title="No contacts found") %}
+  <p>{% if query %}No contacts match "{{ query }}"{% elif active_group %}No contacts in {{ active_group }}{% else %}Add your first contact{% end %}.</p>
+  {% end %}
+{% end %}
+{% endblock %}
+</div>
 
 {% call modal("new-contact-modal", title="New Contact") %}
 <form id="contact-add-form" class="chirpui-stack chirpui-stack--sm"
       action="{{ contacts_url }}" method="post"
       hx-post="{{ contacts_url }}"
       hx-target="#contacts-page" hx-swap="outerHTML"
-      hx-disabled-elt="find button"
-      hx-on::after-request="if(event.detail.successful){this.closest('dialog').close();this.reset()}">
+      hx-disable="find button" hx-status:422="swap:outerHTML"
+      {% if add_errors %}data-validation-error{% end %}>
   {{ csrf_field() }}
   {{ hidden_field("_action", "create") }}
   {{ hidden_field("q", query) }}
   {{ hidden_field("group_filter", active_group) }}
-  {{ text_field("name", label="Name", placeholder="Ada Lovelace", required=true) }}
-  {{ text_field("email", label="Email", type="email", placeholder="ada@example.com", required=true) }}
-  {{ text_field("role", label="Role", placeholder="Software Engineer", required=false) }}
-  {{ select_field("group", group_options, selected=active_group, label="Group") }}
-  {{ text_field("phone", label="Phone", placeholder="555-0100", required=false) }}
+  {{ text_field("name", value=add_form?.name ?? "", errors=add_errors, label="Name", placeholder="Ada Lovelace", required=true) }}
+  {{ text_field("email", value=add_form?.email ?? "", errors=add_errors, label="Email", type="email", placeholder="ada@example.com", required=true) }}
+  {{ text_field("role", value=add_form?.role ?? "", label="Role", placeholder="Software Engineer", required=false) }}
+  {{ select_field("group", group_options, selected=add_form?.group ?? active_group, label="Group") }}
+  {{ text_field("phone", value=add_form?.phone ?? "", label="Phone", placeholder="555-0100", required=false) }}
   {% call form_actions(align="end") %}
     {{ btn("Cancel", variant="ghost", type="button", attrs_unsafe='onclick="this.closest(\'dialog\').close()"') }}
-    {{ btn("Add Contact", variant="primary") }}
+    {{ btn("Add Contact", variant="primary", type="submit") }}
   {% end %}
 </form>
 {% end %}
@@ -216,25 +221,23 @@
     if (el) { document.getElementById("new-contact-modal")?.showModal(); }
   });
 
-  var messages = {
-    contactCreated: "Contact created.",
-    contactSaved: "Contact saved.",
-    contactDeleted: "Contact deleted."
-  };
-  Object.entries(messages).forEach(function(entry) {
-    document.body.addEventListener(entry[0], function() {
-      var status = document.getElementById("contacts-status");
-      if (status) { status.textContent = entry[1]; }
-    });
+  document.addEventListener("htmx:after:swap", function() {
+    var invalidForm = document.querySelector("#contact-add-form[data-validation-error]");
+    var dialog = invalidForm?.closest("dialog");
+    if (dialog && !dialog.open) { dialog.showModal(); }
   });
 })();
 </script>
 
 {% end %}{# /stack #}
 {% end %}{# /container #}
-{% end %}{# /fragment_island #}
+</div>{# /contacts-page #}
 {% end %}{# /contacts_page #}
 {% endblock %}{# /page_content #}
 {% end %}{# /page_root_inner #}
 </div>
 {% end %}{# /page_root #}
+
+{% fragment delete_row %}
+<hx-partial hx-target="#contact-{{ deleted_contact_id }}" hx-swap="delete"></hx-partial>
+{% end %}

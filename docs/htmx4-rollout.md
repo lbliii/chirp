@@ -70,6 +70,14 @@ counter once per click. A direct visit with JavaScript disabled renders the
 shell and page content. Shell OOB and Pages Shell exercise the existing htmx 2
 layout and SSE controls. [Islands Shell browser test](../examples/chirpui/islands_shell/test_browser_smoke.py)
 
+In Contacts Shell on htmx 2.0.10, deleting a contact replaced the directory
+and discarded a different contact’s open editor. With managed 4.0.2, deleting
+Bob from the Engineering view updates the counts while Alice’s original input
+keeps its draft and text selection. Previously, clicking Save with JavaScript
+disabled sent no request. A native Save now displays validation errors or
+persists the edit and redirects to the filtered directory.
+[Contacts Shell browser test](../examples/chirpui/contacts_shell/test_browser_smoke.py)
+
 ## Pounce dependency
 
 Chirp requires `bengal-pounce>=0.9.3` from PyPI. Version 0.9.3 fixes the HTTP/1.1 stall when a browser reuses a stylesheet connection for a finite SSE stream. The generated SSE browser test checks the greeting and terminal event on one subscription with both htmx 4.0.2 and the 2.0.10 rollback. [Pounce 0.9.3](https://pypi.org/project/bengal-pounce/0.9.3/) · [Keep-alive fix](https://github.com/lbliii/pounce/pull/328)
@@ -84,7 +92,7 @@ uv run --locked python -c "from importlib.metadata import version; print(version
 
 ## Review the migration inventory
 
-The pinned 4.0.2 upgrade checker reports 136 matches across 33 of 232 scanned files. It consumes static HTML and JavaScript. Rendered-page tests also exercise Python-generated layouts, tool logs and conditional branches. Reproduce the inventory from the repository root:
+The pinned 4.0.2 upgrade checker reports 138 matches across 33 of 233 scanned files. It consumes static HTML and JavaScript. Rendered-page tests also exercise Python-generated layouts, tool logs and conditional branches. Reproduce the inventory from the repository root:
 
 ```sh
 python scripts/htmx4_upgrade_check.py . --check docs/audits/htmx4-default-inventory.json
@@ -92,8 +100,10 @@ python scripts/htmx4_upgrade_check.py . --check docs/audits/htmx4-default-invent
 
 | Matches | Scope and disposition |
 | ---: | --- |
-| 72 | ChirpUI examples using their existing shell and client integration. The layout-owned pins and their legacy wiring remain compatibility examples. |
-| 1 | Contacts uses the native 4.0.2 `hx-disable` attribute to disable its Add button during submission. |
+| 70 | ChirpUI examples using their existing shell and client integration. The layout-owned pins and their legacy wiring remain compatibility examples. |
+| 1 | Contacts Shell adapts the htmx 2 compatibility event for the CSRF listener in the chirp-ui 0.11.4 shell. |
+| 2 | Contacts Shell scopes directory requests inside the boosted shell. Its filters and inline editing controls select the directory fragment explicitly. |
+| 2 | Contacts and Contacts Shell use native 4.0.2 `hx-disable` to disable their Add controls during submission. |
 | 7 | Kanban uses native 4.0.2 `hx-disable` to disable Add and move controls during requests. |
 | 2 | Kanban’s edit form and its Cancel button each declare their own target and swap. Saving and canceling both replace the selected card. |
 | 1 | Chat Room uses the native 4.0.2 `hx-disable` attribute to disable controls during a request. |

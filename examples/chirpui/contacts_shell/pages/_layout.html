@@ -1,3 +1,4 @@
+{# domain: contacts-directory #}
 {# target: body #}
 {# outlet: main #}
 {% extends "chirpui/app_shell_layout.html" %}
@@ -16,6 +17,15 @@
     color: var(--chirpui-text);
   }
 </style>
+<script nonce="{{ csp_nonce() }}">
+  // ChirpUI 0.11's CSRF listener receives the compatibility event with a v4 context.
+  document.addEventListener("htmx:configRequest", function(event) {
+    const requestHeaders = event.detail.ctx?.request?.headers;
+    if (!event.detail.headers && requestHeaders) {
+      event.detail.headers = requestHeaders;
+    }
+  }, true);
+</script>
 {% end %}
 
 {% block title_oob %}

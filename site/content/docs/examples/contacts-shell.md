@@ -25,7 +25,8 @@ It demonstrates:
 - `chirpui/app_shell_layout.html` for the persistent shell
 - route-scoped [[docs/build-apps/ui-extensions/app-shell|shell actions]] from `_context.py`
 - query-backed search state
-- inline row editing without stale filtered results
+- inline editing that preserves an unsaved draft when another contact is deleted
+- native Edit and Save with JavaScript disabled, including server-side validation
 - typed repeated-field parsing with [[docs/build-apps/forms-data/forms-validation|`form_from()`]]
 
 ## When to Reach for It
@@ -75,7 +76,7 @@ class ContactSelectionForm:
     contact_ids: list[int]
 
 
-config = AppConfig(template_dir=PAGES_DIR, debug=True)
+config = AppConfig(template_dir=PAGES_DIR, debug=True, htmx=True)
 app = App(config=config)
 
 use_chirp_ui(app)
@@ -119,7 +120,9 @@ the two sessions colliding.
 ## Test It
 
 ```bash
-pytest examples/chirpui/contacts_shell/
+uv run --group dev pytest examples/chirpui/contacts_shell/test_app.py
+uv run --group browser playwright install chromium
+uv run --group dev --group browser pytest examples/chirpui/contacts_shell/test_browser_smoke.py
 ```
 
 ## Source

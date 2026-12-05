@@ -1,7 +1,7 @@
 # Contacts Shell
 
 A `chirp-ui` version of the contacts example built with mounted pages and a
-persistent app shell.
+persistent app shell and managed htmx 4.0.2.
 
 It demonstrates:
 
@@ -30,4 +30,6 @@ pytest examples/chirpui/contacts_shell/
 
 `contacts_shell/` shows the same domain in the current Chirp + `chirp-ui`
 app-shell style, where search state lives in the URL and mutations re-render the
-current filtered view from the server.
+current filtered view from the server. A confirmed deletion removes its row
+and refreshes counts, filter tabs, and the empty state without replacing an
+open editor on another row. Edit and Save also work with JavaScript disabled.

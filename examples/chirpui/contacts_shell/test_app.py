@@ -33,6 +33,7 @@ class TestContactsShell:
             assert "Team Directory" in response.text
             assert "New contact" in response.text
             assert 'id="contacts-page"' in response.text
+            assert 'data-chirp-htmx-version="4.0.2"' in response.text
 
     async def test_boosted_contacts_page_renders_selectable_shell_outlet(self, example_app) -> None:
         async with TestClient(example_app) as client:
@@ -98,7 +99,7 @@ class TestContactsShell:
             response = await client.post(
                 "/contacts/1",
                 body=b"_action=save&name=Betty+Jones&email=betty%40example.com&q=&group=Engineering",
-                headers=headers,
+                headers={**headers, "HX-Request": "true", "HX-Request-Type": "partial"},
             )
             assert response.status == 200
             assert_hx_trigger(response, "contactSaved")
@@ -115,6 +116,74 @@ class TestContactsShell:
             assert response.status == 200
             assert_hx_trigger(response, "contactDeleted")
             assert "Alice Chen" not in response.text
+
+    async def test_managed_delete_updates_only_the_deleted_row_and_directory_regions(
+        self, example_app
+    ) -> None:
+        async with TestClient(example_app) as client:
+            headers = await _csrf_headers(client, "/contacts?group=Engineering&q=Bob")
+            response = await client.post(
+                "/contacts/2",
+                body=b"_action=delete&q=Bob&group_filter=Engineering",
+                headers={**headers, "HX-Request": "true", "HX-Request-Type": "partial"},
+            )
+            assert response.status == 200
+            assert_hx_trigger(response, "contactDeleted")
+            assert_no_full_document(response)
+            assert 'hx-target="#contact-2" hx-swap="delete"' in response.text
+            for target in ("contacts-summary", "contacts-filters", "contacts-empty"):
+                assert f'id="{target}" hx-swap-oob="innerHTML"' in response.text
+            assert "No contacts found" in response.text
+            assert "Engineering (3)" in response.text
+            assert "All (11)" in response.text
+            assert 'id="contact-1"' not in response.text
+
+    async def test_native_invalid_edit_keeps_its_filter_and_correction_updates_the_group(
+        self, example_app
+    ) -> None:
+        async with TestClient(example_app) as client:
+            headers = await _csrf_headers(client, "/contacts/1/edit?q=Alice&group=Engineering")
+            invalid = await client.post(
+                "/contacts/1",
+                data={
+                    "_action": "save",
+                    "name": " ",
+                    "email": "alice@example.com",
+                    "group": "Design",
+                    "role": "Draft role",
+                    "q": "Alice",
+                    "group_filter": "Engineering",
+                },
+                headers=headers,
+            )
+            assert invalid.status == 422
+            assert "<html" in invalid.text
+            assert "Engineering Team" in invalid.text
+            assert 'value="Draft role"' in invalid.text
+            assert 'value="Design" selected' in invalid.text
+            assert "This field is required" in invalid.text
+
+            saved = await client.post(
+                "/contacts/1",
+                data={
+                    "_action": "save",
+                    "name": "Alice Updated",
+                    "email": "alice@example.com",
+                    "group": "Design",
+                    "role": "Draft role",
+                    "q": "Alice",
+                    "group_filter": "Engineering",
+                },
+                headers=headers,
+            )
+            assert saved.status == 303
+            assert saved.header("location") == "/contacts?q=Alice&group=Engineering"
+            filtered = await client.get(saved.header("location"))
+            assert "Engineering Team" in filtered.text
+            assert "No contacts found" in filtered.text
+            design = await client.get("/contacts?group=Design&q=Alice")
+            assert "Alice Updated" in design.text
+            assert "Draft role" in design.text
 
     async def test_contact_detail_page(self, example_app) -> None:
         async with TestClient(example_app) as client:

@@ -18,7 +18,7 @@ async def post(request: Request) -> Page:
     """Fallback POST handler — actions in _actions.py handle create via _action field."""
     form = await request.form()
     query = normalize_query(form.get("q"))
-    group = normalize_query(form.get("group") or form.get("group_filter"))
+    group = normalize_query(form.get("group_filter", form.get("group")))
     return Page(
         "contacts/page.html",
         "page_content",

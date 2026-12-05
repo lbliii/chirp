@@ -33,7 +33,7 @@ class ContactSelectionForm:
     contact_ids: list[int]
 
 
-config = AppConfig(template_dir=PAGES_DIR, debug=True)
+config = AppConfig(template_dir=PAGES_DIR, debug=True, htmx=True)
 app = App(config=config)
 
 use_chirp_ui(app)
