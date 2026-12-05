@@ -35,6 +35,65 @@ async def test_emit_without_sink_is_noop() -> None:
     emit_security_event("auth.test")
 
 
+@pytest.mark.parametrize("implicit_debug", [False, True])
+@pytest.mark.parametrize("probe_sink", ["none", "log"])
+async def test_cold_contract_probe_keeps_the_serving_audit_sink(
+    monkeypatch, caplog, implicit_debug, probe_sink
+):
+    import asyncio
+    import logging
+    import sys
+    from threading import Event
+    from types import SimpleNamespace
+
+    ready, finish = Event(), Event()
+    caplog.set_level(logging.INFO, logger="chirp")
+    events: list[SecurityEvent] = []
+    serving = App(AppConfig(template_dir=None, audit_sink="custom"))
+    inspected = App(AppConfig(template_dir=None, debug=implicit_debug, audit_sink=probe_sink))
+    inspected.set_contract_check_data("chirpui_components", ("menu",))
+    monkeypatch.setitem(
+        sys.modules,
+        "chirp_ui",
+        SimpleNamespace(
+            check_alpine_runtime=lambda _: SimpleNamespace(
+                factories_used=("menu",), ok=True, problems=()
+            )
+        ),
+    )
+
+    @serving.route("/audit/{stage}")
+    def observe(stage: str):
+        emit_security_event(stage)
+        return "ok"
+
+    @inspected.route("/")
+    def inspect_page():
+        emit_security_event("probe")
+        ready.set()
+        assert finish.wait(5)
+        return "ok"
+
+    set_security_event_sink(events.append)
+    try:
+        async with TestClient(serving) as client:
+            assert (await client.get("/audit/before")).status == 200
+            check = asyncio.create_task(
+                asyncio.to_thread(inspected.freeze if implicit_debug else inspected.check)
+            )
+            try:
+                assert await asyncio.to_thread(ready.wait, 5)
+                assert (await client.get("/audit/during")).status == 200
+            finally:
+                finish.set()
+                await check
+            assert (await client.get("/audit/after")).status == 200
+    finally:
+        set_security_event_sink(None)
+    assert [event.name for event in events] == ["before", "during", "after"]
+    assert ("security:probe" in caplog.text) == (probe_sink == "log")
+
+
 @pytest.mark.anyio
 async def test_login_logout_emit_security_events() -> None:
     events: list[SecurityEvent] = []

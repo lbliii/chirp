@@ -85,12 +85,14 @@ def probe_page(app: App, path: str) -> Coroutine[Any, Any, tuple[int, str]]:
 async def _fetch_probe_page(app: App, path: str, *, validating: bool) -> tuple[int, str]:
     from chirp.app.lifecycle import single_worker_lifespan
     from chirp.context import _app_runtime
+    from chirp.security.audit import _isolated_security_event_sink
     from chirp.testing import TestClient
 
     client = TestClient(app)
     if not validating and app._mutable_state.ready:
         response = await client.get(path)
-    else:
+        return response.status, response.text
+    with _isolated_security_event_sink():
         try:
             if validating:
                 with _validation_probe.set(app), _app_runtime.set(app._runtime_state):

@@ -36,6 +36,8 @@ Entering the client runs application startup, including the configured migration
 
 Application startup also applies `AppConfig.audit_sink` to the process-wide security audit sink. If your test installs its own sink, configure each participating app with `AppConfig(audit_sink="custom")` so startup preserves it.
 
+A cold chirp-ui contract probe applies its audit configuration only while checking the page. An application already serving requests in the same process continues to use its configured sink.
+
 ## HTTP Methods
 
 Every method accepts a `headers=` dict. `post()` takes `data=` (form-encoded),
