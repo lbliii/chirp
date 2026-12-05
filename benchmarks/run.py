@@ -81,6 +81,14 @@ class BenchResult:
     p50_ms: float
     p99_ms: float
     rounds: int = 1
+    dispatch_rounds: tuple[dict[str, int], ...] = ()
+
+    @property
+    def observed_dispatch(self) -> str | None:
+        if not self.dispatch_rounds:
+            return None
+        paths = {path for counts in self.dispatch_rounds for path, n in counts.items() if n}
+        return "+".join(sorted(paths))
 
 
 def python_runtime_metadata() -> dict[str, str | bool]:
@@ -174,7 +182,7 @@ def build_network_report(
             "targets": targets,
             "workloads": [name for name, _path in NETWORKED_WORKLOADS],
         },
-        "results": [asdict(result) for result in results],
+        "results": [{**asdict(r), "observed_dispatch": r.observed_dispatch} for r in results],
     }
 
 
@@ -233,7 +241,9 @@ def render_baseline_table(report: dict[str, object], *, artifact_link: str) -> s
             if item is None:
                 cells.append("not measured")
                 continue
-            cells.append(f"{item['req_per_sec']:.1f} ({item['p50_ms']:.1f} ms)")
+            dispatch = item.get("observed_dispatch")
+            label = f" [{dispatch}]" if dispatch else ""
+            cells.append(f"{item['req_per_sec']:.1f} ({item['p50_ms']:.1f} ms){label}")
             failed += int(item["failed"])
         lines.append(f"| {target} | {' | '.join(cells)} | {failed} |")
     lines.extend(
@@ -284,6 +294,7 @@ def run_load_test(
     concurrency: int,
     *,
     client_strategy: str = "shared-limits",
+    observe_dispatch: bool = False,
 ) -> BenchResult:
     """Run load test and return stats.
 
@@ -295,57 +306,41 @@ def run_load_test(
     latencies: list[float] = []
     ok = 0
 
-    if client_strategy == "per-request":
+    path_counts = {"fused": 0, "asgi": 0, "unattributed": 0}
 
-        def worker() -> tuple[bool, float]:
-            with httpx.Client(timeout=30.0) as client:
-                start = time.perf_counter()
-                try:
-                    r = client.get(url)
-                    elapsed = (time.perf_counter() - start) * 1000
-                    return r.status_code == 200, elapsed
-                except Exception:
-                    elapsed = (time.perf_counter() - start) * 1000
-                    return False, elapsed
+    def request(client: httpx.Client) -> tuple[bool, float, str]:
+        started = time.perf_counter()
+        try:
+            response = client.get(url)
+        except httpx.HTTPError:
+            return False, time.perf_counter() - started, "unattributed"
+        latency = time.perf_counter() - started
+        path = response.headers.get("x-chirp-bench-path", "") if observe_dispatch else ""
+        if path not in ("fused", "asgi"):
+            path = "unattributed"
+        return response.status_code == 200, latency, path
 
-        start = time.perf_counter()
-        with ThreadPoolExecutor(max_workers=concurrency) as ex:
-            futures = [ex.submit(worker) for _ in range(num_requests)]
-            for f in as_completed(futures):
-                success, lat = f.result()
-                latencies.append(lat)
-                if success:
-                    ok += 1
-        elapsed = time.perf_counter() - start
-    else:
-        # shared-limits
-        limits = httpx.Limits(
-            max_connections=concurrency,
-            max_keepalive_connections=concurrency,
-        )
+    def request_with_own_client() -> tuple[bool, float, str]:
+        with httpx.Client(timeout=30.0) as client:
+            return request(client)
 
-        def worker(client: httpx.Client) -> tuple[bool, float]:
-            start = time.perf_counter()
-            try:
-                r = client.get(url)
-                elapsed = (time.perf_counter() - start) * 1000
-                return r.status_code == 200, elapsed
-            except Exception:
-                elapsed = (time.perf_counter() - start) * 1000
-                return False, elapsed
-
-        start = time.perf_counter()
-        with (
-            httpx.Client(timeout=30.0, limits=limits) as client,
-            ThreadPoolExecutor(max_workers=concurrency) as ex,
-        ):
-            futures = [ex.submit(worker, client) for _ in range(num_requests)]
-            for f in as_completed(futures):
-                success, lat = f.result()
-                latencies.append(lat)
-                if success:
-                    ok += 1
-        elapsed = time.perf_counter() - start
+    limits = httpx.Limits(max_connections=concurrency, max_keepalive_connections=concurrency)
+    start = time.perf_counter()
+    with contextlib.ExitStack() as stack:
+        if client_strategy != "per-request":
+            shared = stack.enter_context(httpx.Client(timeout=30.0, limits=limits))
+        executor = stack.enter_context(ThreadPoolExecutor(max_workers=concurrency))
+        if client_strategy == "per-request":
+            futures = [executor.submit(request_with_own_client) for _ in range(num_requests)]
+        else:
+            futures = [executor.submit(request, shared) for _ in range(num_requests)]
+        for future in as_completed(futures):
+            success, latency, path = future.result()
+            latencies.append(latency)
+            ok += success
+            if observe_dispatch:
+                path_counts[path] += 1
+    elapsed = time.perf_counter() - start
 
     latencies.sort()
     n = len(latencies)
@@ -355,6 +350,7 @@ def run_load_test(
         workload="",
         ok=ok,
         failed=num_requests - ok,
+        dispatch_rounds=(path_counts,) if observe_dispatch else (),
         total=num_requests,
         req_per_sec=req_per_sec,
         avg_ms=sum(latencies) / n,
@@ -386,6 +382,7 @@ def aggregate_rounds(rounds: list[BenchResult]) -> BenchResult:
         p50_ms=statistics.median(r.p50_ms for r in rounds),
         p99_ms=statistics.median(r.p99_ms for r in rounds),
         rounds=len(rounds),
+        dispatch_rounds=tuple(counts for r in rounds for counts in r.dispatch_rounds),
     )
 
 
@@ -394,10 +391,12 @@ def run_chirp(
     *,
     profile: bool = False,
     worker_mode: str | None = None,
+    observe_dispatch: bool = False,
 ) -> subprocess.Popen[bytes]:
     """Start Chirp server. worker_mode: sync | async | None (auto)."""
     env = os.environ.copy()
     env["BENCH_PORT"] = str(port)
+    env["CHIRP_BENCH_OBSERVE_PATH"] = "1" if observe_dispatch else "0"
     if worker_mode is not None:
         env["CHIRP_WORKER_MODE"] = worker_mode
     if profile:
@@ -560,10 +559,8 @@ def run_framework(
     """Start server, run benchmark rounds, stop server."""
     if name == "chirp":
         proc = run_chirp(port, profile=profile)
-    elif name == "chirp-sync":
-        proc = run_chirp(port, worker_mode="sync")  # Force sync workers
-    elif name == "chirp-fused":
-        proc = run_chirp(port, worker_mode="sync")  # Fused path auto-activates in sync mode
+    elif name in ("chirp-sync", "chirp-fused"):
+        proc = run_chirp(port, worker_mode="sync", observe_dispatch=True)
     elif name == "chirp-async":
         proc = run_chirp(port, worker_mode="async")  # Force async workers
     elif name == "chirp-uvicorn":
@@ -599,6 +596,7 @@ def run_framework(
                     NUM_REQUESTS,
                     concurrency,
                     client_strategy=client_strategy,
+                    observe_dispatch=name in ("chirp-sync", "chirp-fused"),
                 )
                 r.framework = name
                 r.workload = workload
@@ -654,6 +652,8 @@ def print_report(
                 f"  {fw.capitalize():12} {r.ok}/{r.total} ok, "
                 f"{r.failed} failed, {r.req_per_sec:.1f} req/s"
             )
+            if r.observed_dispatch:
+                print(f"               served by {r.observed_dispatch}: {r.dispatch_rounds}")
             print(
                 f"               latency(all attempts): avg={r.avg_ms:.1f}ms "
                 f"p50={r.p50_ms:.1f}ms p99={r.p99_ms:.1f}ms{pct_str}"

@@ -263,3 +263,105 @@ def test_networked_db_workload_returns_stable_rows() -> None:
     assert len(rows) == _WORKLOADS.DB_QUERY_LIMIT
     assert rows[0] == {"id": 100, "name": "Row 100", "score": 700}
     assert rows[-1]["score"] < rows[0]["score"]
+
+
+def _dispatch_from_worker(synthetic_fused: bool) -> tuple[int, str, str, int]:
+    """Exercise one delivery in a child with its own App and invocation count."""
+    import asyncio
+    from unittest.mock import patch
+
+    from pounce.sync_protocol import RawRequest
+
+    from benchmarks.apps.chirp_app import ObservedApp
+    from chirp import App, AppConfig
+    from chirp.server.sync_handler import handle_sync
+    from chirp.testing import TestClient
+
+    app = ObservedApp(AppConfig(allowed_hosts=("testclient",)))
+    calls = 0
+
+    @app.route("/")
+    def counted() -> str:
+        nonlocal calls
+        calls += 1
+        return "counted"
+
+    app.freeze()
+    raw = RawRequest(
+        method=b"GET",
+        path=b"/",
+        query_string=b"",
+        headers=((b"host", b"testclient"),),
+        body=b"",
+        client=("127.0.0.1", 1),
+        server=("testclient", 80),
+        http_version="1.1",
+    )
+    if synthetic_fused:
+        # A controlled, middleware-free router exercises a genuine raw response.
+        # The configured benchmark app always retains its production middleware.
+        def synthetic(self, raw):
+            return handle_sync(raw, self._router, (), None)
+
+        with patch.object(App, "handle_sync", synthetic):
+            response = app.handle_sync(raw)
+        return (
+            response.status,
+            dict(response.headers)[b"x-chirp-bench-path"].decode(),
+            response.body.decode(),
+            calls,
+        )
+
+    assert app.handle_sync(raw) is None
+    assert calls == 0
+
+    async def through_asgi():
+        async with TestClient(app) as client:
+            denied = await client.get("/", headers={"host": "other.test"})
+            assert denied.status == 400
+            assert calls == 0
+            asset = await client.get("/_chirp/handoff.js", headers={"host": "testclient"})
+            assert asset.status == 200
+            assert calls == 0
+            return await client.get("/", headers={"host": "testclient"})
+
+    response = asyncio.run(through_asgi())
+    return response.status, dict(response.headers)["x-chirp-bench-path"], response.text, calls
+
+
+def test_benchmark_attributes_each_worker_response_and_calls_handler_once():
+    from concurrent.futures import ProcessPoolExecutor
+    from multiprocessing import get_context
+
+    with ProcessPoolExecutor(2, mp_context=get_context("spawn")) as workers:
+        results = list(workers.map(_dispatch_from_worker, (False, True)))
+    assert results == [(200, "asgi", "counted", 1), (200, "fused", "counted", 1)]
+
+
+@pytest.mark.parametrize("strategy", ["per-request", "shared-limits"])
+def test_dispatch_counted_only_for_measured_attempts(strategy, monkeypatch):
+    import httpx
+
+    client_class = httpx.Client
+    responses = iter(["asgi"] * 4 + ["fused", "asgi", None])
+
+    def handle(request):
+        path = next(responses)
+        headers = {"x-chirp-bench-path": path} if path else {}
+        return httpx.Response(200, headers=headers, text="ok")
+
+    def make_client(**options):
+        return client_class(transport=httpx.MockTransport(handle), **options)
+
+    monkeypatch.setattr(httpx, "Client", make_client)
+    monkeypatch.setattr(_RUN.time, "sleep", lambda _seconds: None)
+    assert _RUN.wait_for_server("http://bench/json")
+    _RUN.warmup_endpoint("http://bench/json", attempts=1)
+    result = _RUN.run_load_test(
+        "http://bench/json", 3, 1, client_strategy=strategy, observe_dispatch=True
+    )
+    assert result.ok == 3
+    assert result.dispatch_rounds == ({"asgi": 1, "fused": 1, "unattributed": 1},)
+    assert result.observed_dispatch == "asgi+fused+unattributed"
+    result = _RUN.aggregate_rounds([result, result])
+    assert len(result.dispatch_rounds) == result.rounds == 2

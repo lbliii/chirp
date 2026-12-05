@@ -54,7 +54,7 @@ python -m benchmarks.run_experiments
 python -m benchmarks.run chirp-sync
 python -m benchmarks.run chirp-async
 
-# Fused path — Chirp + Pounce with no middleware (fastest JSON/CPU)
+# Inspect the serving path for Chirp + Pounce sync workers
 python -m benchmarks.run chirp-fused
 
 # Mixed workload — JSON + SSE (Phase 4b, verifies adaptive handoff)
@@ -280,7 +280,7 @@ benchmarks/
 ## Phase 4 (Adaptive Workers)
 
 - **chirp-sync** / **chirp-async** — Compare sync vs async worker mode
-- **chirp-fused** — Fused sync path: no middleware, no ASGI; bypasses protocol layer for simple JSON/CPU handlers
+- **chirp-fused** and **chirp-sync** request the same sync worker configuration. Both report the actual serving path per workload. The client counts worker response headers for each measured round, excluding readiness checks and warmup. The compiled benchmark app currently serves these routes through ASGI because host validation and framework asset middleware are installed. A missing header or failed connection counts as unattributed. Older artifacts predate these measurements.
 - **benchmark-mixed** — JSON + SSE in same app; verifies adaptive handoff
 
 ### Target numbers (Python 3.14t, 10 workers)
