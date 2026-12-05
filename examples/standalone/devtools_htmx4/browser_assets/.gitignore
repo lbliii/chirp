@@ -1,0 +1,2 @@
+# Keep the upstream package layout for these Playwright fixtures.
+!4.0.2/dist/

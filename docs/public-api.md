@@ -41,17 +41,15 @@ from chirp import App, AppConfig, Page, Fragment, Template
 | Auth and session wiring | `SessionMiddleware`, `SessionConfig`, `SessionSignalMiddleware`, `SessionSignalConfig`, `get_session`, `regenerate_session`, `AuthMiddleware`, `AuthConfig` |
 | Markdown | `MarkdownRenderer` |
 
-### Managed htmx preview
+### Managed htmx versions
 
-`AppConfig` keeps htmx 2.0.10 as its verified default. The provisional htmx 4
-preview reuses the existing <code>htmx</code> and <code>htmx_version</code>
-fields: select exactly <code>AppConfig(htmx=True,
-htmx_version="4.0.0-beta5")</code>. Chirp then owns one ordered core,
-<code>htmx-2-compat</code>, and <code>hx-sse</code> bundle. Other htmx 4 pins
-fail during freeze; rollback selects <code>"2.0.10"</code>. The compiled
-manifest and its asset records are internal, not new public exports.
-For that preview pin, managed injection also emits an internal frozen client
-policy before core: 4xx responses swap, broad 5xx responses do not, timeout is
+Select htmx 4.0.2 with <code>AppConfig(htmx=True, htmx_version="4.0.2")</code>.
+Chirp injects matching core, <code>htmx-2-compat</code>, and <code>hx-sse</code>
+scripts in order. The earlier exact <code>4.0.0-beta5</code> pin remains
+available. Unsupported v4 pins fail during freeze. Managed htmx defaults to
+<code>2.0.10</code>, which also serves as the rollback pin.
+
+Both v4 pins emit a policy before core. Under this policy, 4xx responses swap, broad 5xx responses do not, timeout is
 60 seconds, history refetches, OOB is main-first, DELETE data is explicit, and
 request queueing uses `hx-sync`. No `AppConfig` field or public policy type is
 added.

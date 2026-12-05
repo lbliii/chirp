@@ -54,7 +54,10 @@ async def index(request: Request) -> Template:
 @app.route("/stream", referenced=True)
 async def stream(request: Request) -> EventStream:
     async def events():
-        yield Fragment("index.html", "stream_block", text="Hello from SSE!")
+        # A browser may reconnect when this one-message stream closes.
+        yield Fragment(
+            "index.html", "stream_block", target="stream_block", text="Hello from SSE!"
+        )
 
     return EventStream(events())
 
@@ -73,10 +76,10 @@ SSE_INDEX_HTML = """\
 
 {% block sse_scope %}
 {% from "chirp/sse.html" import sse_scope %}
-{{ sse_scope("/stream", swap="stream_block") }}
+{{ sse_scope("/stream", swap="stream_block", sink_class="sse-output") }}
 {% end %}
 
 {% block stream_block %}
-<p>{{ text }}</p>
+<p>{{ text | default("") }}</p>
 {% end %}
 """

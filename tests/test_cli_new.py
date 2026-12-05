@@ -326,6 +326,75 @@ class TestChirpNewSSE:
         assert (project / "static" / "style.css").is_file()
         assert (project / "tests" / "test_app.py").is_file()
 
+    @pytest.mark.parametrize("managed", [False, True], ids=["default-2", "managed-4"])
+    async def test_generated_sse_app_renders_layout_and_stream(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, managed: bool
+    ) -> None:
+        import runpy
+        import sys
+
+        from chirp.testing import TestClient
+
+        monkeypatch.chdir(tmp_path)
+        main(["new", "sseapp", "--sse"])
+
+        project = tmp_path / "sseapp"
+        app_path = project / "app.py"
+        if managed:
+            # Opt in through the real scaffold's AppConfig.from_env call.
+            source = app_path.read_text()
+            config_arg = 'worker_mode="async"'
+            assert config_arg in source
+            app_path.write_text(
+                source.replace(
+                    config_arg,
+                    f'{config_arg}, htmx=True, htmx_version="4.0.2"',
+                    1,
+                )
+            )
+        monkeypatch.setenv("CHIRP_SECRET_KEY", "sse-scaffold-test-secret-key")
+        monkeypatch.chdir(project)
+        monkeypatch.syspath_prepend(str(project))
+        monkeypatch.delitem(sys.modules, "project_paths", raising=False)
+        try:
+            app = runpy.run_path(str(app_path))["app"]
+        finally:
+            sys.modules.pop("project_paths", None)
+
+        async with TestClient(app) as client:
+            page = await client.get("/")
+            stream = await client.sse(
+                "/stream", request_type="partial" if managed else None, max_events=1
+            )
+
+        assert page.status == 200
+        assert "<h1>Hello, world!</h1>" in page.text
+        assert stream.status == 200
+        assert stream.headers["content-type"].startswith("text/event-stream")
+        assert 'class="sse-output"' in page.text
+        assert len(stream.events) == 1
+        update = stream.events[0]
+        if managed:
+            assert update.event is None
+            assert update.data == (
+                '<hx-partial hx-target="#stream_block"><p>Hello from SSE!</p></hx-partial>'
+            )
+            assert page.text.count("htmx.org@4.0.2/dist/htmx.min.js") == 1
+            assert page.text.count("htmx-2-compat.min.js") == 1
+            assert page.text.count("hx-sse.min.js") == 1
+            assert 'hx-sse:connect="/stream" hx-target="#stream_block"' in page.text
+            assert 'id="stream_block"' in page.text
+            assert "htmx-ext-sse@" not in page.text
+            assert "htmx.org@2." not in page.text
+        else:
+            assert update.event == "stream_block"
+            assert update.data == "<p>Hello from SSE!</p>"
+            assert page.text.count("htmx.org@2.0.10/dist/htmx.min.js") == 1
+            assert "htmx-ext-sse@" in page.text
+            assert 'sse-connect="/stream"' in page.text
+            assert 'sse-swap="stream_block"' in page.text
+            assert "htmx.org@4." not in page.text
+
 
 class TestChirpNewShell:
     def test_creates_shell_tree(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

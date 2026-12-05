@@ -304,9 +304,11 @@ function collectHtmxCompatibility() {
     }
     if (!role) return;
     counts[role] = (counts[role] || 0) + 1;
+    var packageVersion = src.match(/(?:^|\/)htmx\.org@([^/?#]+)(?:[/?#]|$)/);
     assets.push({
       role: role,
       src: src,
+      sourceVersion: packageVersion ? packageVersion[1] : null,
       marker: marker || null,
       tier: script.getAttribute("data-chirp-htmx-tier"),
       version: script.getAttribute("data-chirp-htmx-version"),
@@ -331,21 +333,57 @@ function collectHtmxCompatibility() {
     noSwap: window.htmx.config.noSwap || null,
     defaultTimeout: window.htmx.config.defaultTimeout,
     implicitInheritance: window.htmx.config.implicitInheritance,
+    compat: window.htmx.config.compat || null,
     history: "refetch",
     oobOrder: "main-first",
     deleteFormData: "explicit",
     queue: "hx-sync",
   } : null;
+  var mismatches = [];
+  if (configuredVersion && liveVersion && configuredVersion !== liveVersion) {
+    mismatches.push("core.version");
+  }
+  if (configuredTier === "4-preview") {
+    assets.forEach(function(asset) {
+      if (asset.tier !== configuredTier ||
+          asset.version !== configuredVersion ||
+          (asset.sourceVersion && asset.sourceVersion !== configuredVersion)) {
+        mismatches.push(asset.role + ".pin");
+      }
+    });
+    if (!policyMeta ||
+        policyMeta.getAttribute("data-chirp-htmx-tier") !== configuredTier ||
+        policyMeta.getAttribute("data-chirp-htmx-version") !== configuredVersion) {
+      mismatches.push("policy.pin");
+    }
+    if (!declaredPolicy || declaredPolicy.parseError) {
+      mismatches.push("policy.content");
+    } else if (livePolicy) {
+      if (!Array.isArray(declaredPolicy.noSwap) || !Array.isArray(livePolicy.noSwap) ||
+          JSON.stringify(declaredPolicy.noSwap.slice().sort()) !==
+          JSON.stringify(livePolicy.noSwap.slice().sort())) {
+        mismatches.push("policy.noSwap");
+      }
+      if (declaredPolicy.defaultTimeout !== livePolicy.defaultTimeout) {
+        mismatches.push("policy.defaultTimeout");
+      }
+      if (!declaredPolicy.compat || !livePolicy.compat ||
+          declaredPolicy.compat.swapErrorResponseCodes !== livePolicy.compat.swapErrorResponseCodes ||
+          livePolicy.implicitInheritance !== true) {
+        mismatches.push("policy.compat");
+      }
+    }
+  }
   var compatibilityState = "unmanaged";
   if (configuredTier || configuredVersion) {
     compatibilityState = "matched";
     if (!liveVersion) compatibilityState = "not-loaded";
-    else if (configuredVersion && configuredVersion !== liveVersion) compatibilityState = "mismatch";
+    else if (mismatches.indexOf("core.version") !== -1) compatibilityState = "mismatch";
     else if (duplicates.length) compatibilityState = "duplicate";
     else if (configuredTier === "4-preview" &&
              (counts.core !== 1 || counts.compat !== 1 || counts.sse !== 1)) {
       compatibilityState = "incomplete";
-    }
+    } else if (mismatches.length) compatibilityState = "mismatch";
   }
   return {
     configuredTier: configuredTier || null,
@@ -355,6 +393,7 @@ function collectHtmxCompatibility() {
     sources: assets,
     roleCounts: counts,
     duplicates: duplicates,
+    mismatches: mismatches,
     compatibilityState: compatibilityState,
     clientPolicy: {
       declared: declaredPolicy,

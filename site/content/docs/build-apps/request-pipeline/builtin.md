@@ -726,9 +726,9 @@ deduplication) for you.
 - **htmx** — set `AppConfig(htmx=True)`. **Opt-in, default off.** Chirp injects the
   exact managed htmx bundle (explicit jsDelivr `/dist` paths, per-request CSP
   nonce), dedups the complete bundle on `data-chirp="htmx"`, and mirrors the
-  Alpine injector. The default `2.0.10` bundle is core-only. Exact pin
-  `4.0.0-beta5` selects the provisional core → `htmx-2-compat` → `hx-sse`
-  preview; other htmx 4 pins fail during freeze.
+  Alpine injector. The default `2.0.10` bundle is core-only. Select `4.0.2` for htmx 4
+  core followed by `htmx-2-compat` and `hx-sse`. The earlier exact pin
+  `4.0.0-beta5` remains available. Unsupported v4 pins fail during freeze.
   `use_chirp_ui(app)` does not auto-enable it because the chirp-ui layouts already
   ship their own htmx tag.
 

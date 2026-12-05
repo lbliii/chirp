@@ -5,7 +5,11 @@ from pathlib import Path
 import pytest
 
 from chirp import App, AppConfig, Template
-from chirp.app.htmx_manifest import HTMX4_PREVIEW_VERSION, compile_htmx_manifest
+from chirp.app.htmx_manifest import (
+    HTMX4_GA_VERSION,
+    HTMX4_PREVIEW_VERSION,
+    compile_htmx_manifest,
+)
 from chirp.contracts import check_hypermedia_surface
 from chirp.contracts.rules_htmx_compatibility import check_htmx_compatibility
 from chirp.contracts.types import Severity
@@ -13,7 +17,11 @@ from chirp.contracts.types import Severity
 pytestmark = pytest.mark.issue(545)
 
 
-def _preview_bundle(*, order: tuple[str, ...] = ("core", "compat", "sse")) -> str:
+def _preview_bundle(
+    *,
+    version: str = HTMX4_PREVIEW_VERSION,
+    order: tuple[str, ...] = ("core", "compat", "sse"),
+) -> str:
     sources = {
         "core": "/assets/htmx.js",
         "compat": "/assets/htmx-2-compat.js",
@@ -24,7 +32,7 @@ def _preview_bundle(*, order: tuple[str, ...] = ("core", "compat", "sse")) -> st
         'content=\'{"noSwap":[204,304,"5xx"],"defaultTimeout":60000,'
         '"compat":{"swapErrorResponseCodes":true}}\' '
         'data-chirp="htmx-config" data-chirp-htmx-tier="4-preview" '
-        f'data-chirp-htmx-version="{HTMX4_PREVIEW_VERSION}">'
+        f'data-chirp-htmx-version="{version}">'
     )
     return policy + "".join(
         (
@@ -36,7 +44,7 @@ def _preview_bundle(*, order: tuple[str, ...] = ("core", "compat", "sse")) -> st
                 else f'data-chirp-htmx-extension="{role}" '
             )
             + 'data-chirp-htmx-tier="4-preview" '
-            + f'data-chirp-htmx-version="{HTMX4_PREVIEW_VERSION}"></script>'
+            + f'data-chirp-htmx-version="{version}"></script>'
         )
         for role in order
     )
@@ -46,9 +54,12 @@ def _preview_manifest():
     return compile_htmx_manifest(enabled=True, version=HTMX4_PREVIEW_VERSION)
 
 
-def test_complete_marked_self_hosted_preview_bundle_passes() -> None:
+@pytest.mark.parametrize("version", [HTMX4_PREVIEW_VERSION, HTMX4_GA_VERSION])
+def test_complete_marked_self_hosted_preview_bundle_passes(version: str) -> None:
     disabled = compile_htmx_manifest(enabled=False, version="2.0.10")
-    assert check_htmx_compatibility({"layout.html": _preview_bundle()}, disabled) == []
+    assert (
+        check_htmx_compatibility({"layout.html": _preview_bundle(version=version)}, disabled) == []
+    )
 
 
 def test_missing_duplicate_mismatched_and_misordered_assets_are_errors() -> None:
@@ -120,12 +131,18 @@ def test_version_specific_sse_markup_is_checked() -> None:
     assert any("'sse-connect'" in issue.message for issue in preview_issues)
 
 
-def _app(tmp_path: Path, template: str) -> App:
+def _app(
+    tmp_path: Path,
+    template: str,
+    *,
+    htmx: bool = True,
+    version: str = HTMX4_PREVIEW_VERSION,
+) -> App:
     (tmp_path / "page.html").write_text(template, encoding="utf-8")
     app = App(
         AppConfig(
-            htmx=True,
-            htmx_version=HTMX4_PREVIEW_VERSION,
+            htmx=htmx,
+            htmx_version=version,
             skip_contract_checks=True,
             template_dir=tmp_path,
         )
@@ -175,3 +192,124 @@ def test_managed_preview_without_manual_scripts_is_clean(tmp_path: Path) -> None
     app = _app(tmp_path, '<html><body><button hx-get="/">Load</button></body></html>')
     categories = {issue.category for issue in check_hypermedia_surface(app).issues}
     assert "htmx_compatibility" not in categories
+
+
+@pytest.mark.parametrize("managed", [False, True])
+def test_ga_manual_bundle_checks_exact_pin_at_real_app_entrypoint(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], managed: bool
+) -> None:
+    manifest = compile_htmx_manifest(enabled=True, version=HTMX4_GA_VERSION)
+    bundle = _preview_bundle(version=HTMX4_GA_VERSION)
+    for asset, local in zip(
+        manifest.assets,
+        ("/assets/htmx.js", "/assets/htmx-2-compat.js", "/assets/hx-sse.js"),
+        strict=True,
+    ):
+        bundle = bundle.replace(local, asset.url)
+    page = f"<html><head>{bundle}</head><body></body></html>"
+
+    _app(tmp_path, page, htmx=managed, version=HTMX4_GA_VERSION).check()
+    capsys.readouterr()
+
+    mixed = page.replace(
+        f"htmx.org@{HTMX4_GA_VERSION}/dist/ext/hx-sse",
+        f"htmx.org@{HTMX4_PREVIEW_VERSION}/dist/ext/hx-sse",
+    )
+    with pytest.raises(SystemExit, match="1"):
+        _app(tmp_path, mixed, htmx=managed, version=HTMX4_GA_VERSION).check()
+    output = capsys.readouterr().out
+    assert "page.html" in output
+    assert "exact preview pin '4.0.2'" in output
+    assert "URL pin is '4.0.0-beta5'" in output
+
+
+def test_managed_ga_rejects_complete_beta_override(tmp_path: Path) -> None:
+    page = f"<html><head>{_preview_bundle()}</head><body></body></html>"
+    app = _app(tmp_path, page, version=HTMX4_GA_VERSION)
+
+    issues = [
+        issue
+        for issue in check_hypermedia_surface(app).issues
+        if issue.category == "htmx_compatibility"
+    ]
+    assert len(issues) == 4
+    assert all(issue.severity is Severity.ERROR and "4.0.2" in issue.message for issue in issues)
+
+
+def test_self_hosted_ga_requires_declared_pin_on_core_and_extensions() -> None:
+    disabled = compile_htmx_manifest(enabled=False, version="2.0.10")
+    bundle = _preview_bundle(version=HTMX4_GA_VERSION)
+    version_marker = f' data-chirp-htmx-version="{HTMX4_GA_VERSION}"'
+    missing_core_pin = bundle.replace(
+        "/assets/htmx.js", "https://cdn.jsdelivr.net/npm/htmx.org@4.0.2/dist/htmx.js"
+    )
+    missing_core_pin = missing_core_pin.replace(version_marker, "", 2)
+    missing_sse_pin = bundle.removesuffix(f"{version_marker}></script>") + "></script>"
+    unpinned_url = bundle.replace(
+        "/assets/hx-sse.js", "https://cdn.jsdelivr.net/npm/htmx.org/dist/ext/hx-sse.js"
+    )
+    issues = check_htmx_compatibility(
+        {"core.html": missing_core_pin, "sse.html": missing_sse_pin, "cdn.html": unpinned_url},
+        disabled,
+    )
+    assert any(
+        issue.template == "core.html" and "Set data-chirp-htmx-version on core" in issue.message
+        for issue in issues
+    )
+    assert any(
+        issue.template == "sse.html" and "marker is None" in issue.message for issue in issues
+    )
+    assert any(
+        issue.template == "cdn.html" and "needs a version-pinned CDN URL" in issue.message
+        for issue in issues
+    )
+
+
+@pytest.mark.parametrize(
+    ("version", "sse_event", "ws_event", "alternate_sse_event", "alternate_ws_event"),
+    [
+        (
+            HTMX4_PREVIEW_VERSION,
+            "htmx:after:sse:message",
+            "htmx:before:ws:request",
+            "htmx:sse:after:message",
+            "htmx:ws:before:message:outgoing",
+        ),
+        (
+            HTMX4_GA_VERSION,
+            "htmx:sse:after:message",
+            "htmx:ws:before:message:outgoing",
+            "htmx:after:sse:message",
+            "htmx:before:ws:request",
+        ),
+    ],
+)
+@pytest.mark.parametrize("managed", [False, True])
+def test_sse_and_websocket_remediation_uses_selected_event_dialect(
+    version: str,
+    sse_event: str,
+    ws_event: str,
+    alternate_sse_event: str,
+    alternate_ws_event: str,
+    managed: bool,
+) -> None:
+    manifest = compile_htmx_manifest(enabled=managed, version=version)
+    bundle = "" if managed else _preview_bundle(version=version)
+    legacy = """
+    <script>document.addEventListener("htmx:sseMessage", listener)</script>
+    <div hx-on:htmx:wsBeforeSend="listener(event)"></div>
+    """
+    alternate = f"""
+    <script>document.addEventListener("{alternate_sse_event}", listener)</script>
+    <div hx-on:{alternate_ws_event}="listener(event)"></div>
+    """
+    current = alternate.replace(alternate_sse_event, sse_event).replace(
+        alternate_ws_event, ws_event
+    )
+    for markup in (legacy, alternate):
+        issues = check_htmx_compatibility({"page.html": bundle + markup}, manifest)
+        assert len(issues) == 2
+        assert all(issue.severity is Severity.ERROR for issue in issues)
+        assert any(f"listen for '{sse_event}'" in issue.message for issue in issues)
+        assert any(f"listen for '{ws_event}'" in issue.message for issue in issues)
+    assert check_htmx_compatibility({"page.html": bundle + current}, manifest) == []

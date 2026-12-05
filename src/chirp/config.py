@@ -231,13 +231,13 @@ class AppConfig:
     # htmx — hypermedia transport. Opt-in injection mirroring ``alpine`` above:
     # when ``htmx=True`` Chirp compiles one exact managed bundle and injects it
     # before ``</body>`` (with a per-request CSP nonce). The verified 2.0.10
-    # baseline is core-only; exact pin 4.0.0-beta5 selects the provisional
-    # core -> htmx-2-compat -> hx-sse bundle. ``data-chirp="htmx"`` dedups the
+    # baseline is core-only; exact pins 4.0.2 and 4.0.0-beta5 select the
+    # provisional core -> htmx-2-compat -> hx-sse bundle. ``data-chirp="htmx"`` dedups the
     # complete bundle when a template explicitly owns it.
     # Default off — never global default-on; templates that hardcode htmx
     # (chirp-ui shell/boost, the v2 scaffold) keep working unchanged.
     htmx: bool = False
-    htmx_version: str = "2.0.10"  # Exact pin; 4.0.0-beta5 is the preview allowlist
+    htmx_version: str = "2.0.10"
 
     # Islands runtime — framework-agnostic high-state mount lifecycle
     islands: bool = False

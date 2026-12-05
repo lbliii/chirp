@@ -1,6 +1,7 @@
 """Chirp DevTools lifecycle compatibility proof for htmx 2 and htmx 4."""
 
 import asyncio
+import os
 import threading
 from pathlib import Path
 
@@ -20,6 +21,7 @@ from chirp.middleware.csp_nonce import CSPNonceMiddleware
 TEMPLATES_DIR = Path(__file__).parent / "templates"
 PREVIEW_TEMPLATES_DIR = Path(__file__).parent / "preview_templates"
 SIGNAL_PREVIEW_TEMPLATES_DIR = Path(__file__).parent / "signal_preview_templates"
+MANAGED_HTMX_VERSION = os.environ.get("CHIRP_DEVTOOLS_HTMX_VERSION", "4.0.2")
 
 TIMING_LISTENER_JS = b"""window.__timingEvents = [];
 function timingMarker(event, attribute) {
@@ -69,7 +71,7 @@ preview_app = App(
     config=AppConfig(
         template_dir=PREVIEW_TEMPLATES_DIR,
         htmx=True,
-        htmx_version="4.0.0-beta5",
+        htmx_version=MANAGED_HTMX_VERSION,
         debug=True,
         sse_retry_ms=100,
     )
@@ -80,8 +82,9 @@ signal_preview_app = App(
     config=AppConfig(
         template_dir=SIGNAL_PREVIEW_TEMPLATES_DIR,
         htmx=True,
-        htmx_version="4.0.0-beta5",
+        htmx_version=MANAGED_HTMX_VERSION,
         debug=True,
+        sse_heartbeat_interval=1.0,
     )
 )
 
