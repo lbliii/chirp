@@ -12,7 +12,7 @@ category: guide
 
 ## Enable managed htmx
 
-Enable managed loading to use the fork’s default htmx 4.0.2 bundle.
+Enable managed loading to use Chirp’s default htmx 4.0.2 bundle.
 
 ```python
 from chirp import App, AppConfig
@@ -150,7 +150,7 @@ app = App(AppConfig(htmx=True, htmx_version="2.0.10"))
 If a layout serves a marked 2.x core, select this pin before upgrading Chirp.
 For a legacy SSE page, load the htmx 2 SSE extension and restore its
 `hx-ext="sse"`, `sse-connect`, and `sse-swap` attributes. Run `app.check()`
-and exercise the rendered page in a browser. The fork supports the explicit
+and exercise the rendered page in a browser. Chirp supports the explicit
 2.0.10 pin through the first minor release series that ships this default,
 including its patch releases. Later removal requires a migration notice and a
 separate maintainer decision.

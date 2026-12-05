@@ -1,6 +1,6 @@
 # Shipping htmx 4 in Chirp
 
-`AppConfig(htmx=True)` selects the exact 4.0.2 bundle on this fork. Managed injection stays opt-in. Generated applications that use managed htmx inherit the same default.
+`AppConfig(htmx=True)` selects the exact htmx 4.0.2 bundle. Managed injection stays opt-in. Generated applications that use managed htmx inherit the same default.
 
 ## Provision one browser runtime
 
@@ -67,10 +67,10 @@ The [per-file inventory](audits/htmx4-default-inventory.json) records each locat
 
 ## Compatibility window and release evidence
 
-The fork supports the explicit 2.0.10 rollback through the first minor release series that ships the new default, including patch releases. Chirp's runtime and scaffold maintainers own the legacy markup, wire framing, and browser checks during that window. Retiring the pin requires a subsequent release decision, a migration notice, and a passing migration of every first-party consumer that still depends on the legacy dialect.
+Chirp supports the explicit 2.0.10 rollback through the first minor release series that ships the new default, including patch releases. Chirp's runtime and scaffold maintainers own the legacy markup, wire framing, and browser checks during that window. Retiring the pin requires a subsequent release decision, a migration notice, and a passing migration of every first-party consumer that still depends on the legacy dialect.
 
 A marked core suppresses the whole injected bundle. An existing app that sets `htmx=True` and serves its own htmx 2 core must specify `htmx_version="2.0.10"` before taking this upgrade, even if the URL of its core does not include a version. To migrate, remove the manual core and old SSE extension or supply the matched 4.0.2 bundle. Convert `sse-connect` and `sse-swap` together with their server event framing, run `app.check()`, and exercise a real swap. For rollback, restore the old pin and the corresponding templates together.
 
 The pinned downstream release canary exercises eleven cases against an installed Chirp wheel. Its unmodified constructor requests managed htmx and its layout supplies a legacy core. Four cases encounter startup contract errors with the new default. All eleven pass when the consumer explicitly selects 2.0.10. Keep the raw result visible until the consumer adopts the pin or migrates. [Canary workflow and ownership](release-policy.md#furatena-compatibility-canary)
 
-Upstream published alpha and beta packages followed by 4.0.0, 4.0.1, and 4.0.2. Its package history and Git tags contain no 4.0.0 release candidate. The fork uses browser evidence for its supported beta and the released 4.0.2 bundle. The original release-candidate soak criterion is inapplicable to this release sequence. [Published package history](https://registry.npmjs.org/htmx.org) · [Upstream release checklist](https://github.com/lbliii/chirp/issues/551)
+htmx published alpha and beta packages followed by 4.0.0, 4.0.1, and 4.0.2. Its package history and Git tags contain no 4.0.0 release candidate. Chirp uses browser evidence for its supported beta and the released 4.0.2 bundle. The original release-candidate soak criterion is inapplicable to this release sequence. [Published package history](https://registry.npmjs.org/htmx.org) · [Upstream release checklist](https://github.com/lbliii/chirp/issues/551)
