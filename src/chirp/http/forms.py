@@ -16,14 +16,16 @@ URL-encoded forms use stdlib ``urllib.parse`` — no extra dependency.
 """
 
 import contextlib
+import shutil
 from collections.abc import Callable, Iterator, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from dataclasses import fields as dc_fields
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from enum import Enum
 from pathlib import Path
 from tempfile import SpooledTemporaryFile
+from threading import Lock
 from typing import (
     IO,
     Annotated,
@@ -35,6 +37,8 @@ from typing import (
     overload,
 )
 from uuid import UUID
+
+from anyio.to_thread import run_sync
 
 from chirp.templating.returns import ValidationError
 from chirp.validation import Validator, validate
@@ -86,6 +90,7 @@ class UploadFile:
     content_type: str
     size: int
     _spool: IO[bytes]
+    _io_lock: Lock = field(default_factory=Lock, init=False, repr=False, compare=False)
 
     @classmethod
     def from_bytes(
@@ -112,8 +117,12 @@ class UploadFile:
 
     async def read(self) -> bytes:
         """Return the full file content as bytes."""
-        self._spool.seek(0)
-        return self._spool.read()
+        return await run_sync(self._read)
+
+    def _read(self) -> bytes:
+        with self._io_lock:
+            self._spool.seek(0)
+            return self._spool.read()
 
     async def save(self, path: Path) -> None:
         """Write the file content to ``path``, streaming in fixed-size chunks.
@@ -142,13 +151,13 @@ class UploadFile:
             raise ValueError(msg)
         safe_name = _sanitize_upload_filename(path.name)
         dest = path.with_name(safe_name)
-        self._spool.seek(0)
-        with open(dest, "wb") as out:
-            while True:
-                chunk = self._spool.read(_SAVE_CHUNK_SIZE)
-                if not chunk:
-                    break
-                out.write(chunk)
+        await run_sync(self._copy_to, dest)
+
+    def _copy_to(self, dest: Path) -> None:
+        with self._io_lock:
+            self._spool.seek(0)
+            with open(dest, "wb") as out:
+                shutil.copyfileobj(self._spool, out, length=_SAVE_CHUNK_SIZE)
 
     @property
     def spilled_to_disk(self) -> bool:
@@ -176,7 +185,7 @@ class UploadFile:
         Idempotent and exception-safe — called by the request teardown to
         avoid leaking file descriptors / temp files after the response.
         """
-        with contextlib.suppress(Exception):
+        with self._io_lock, contextlib.suppress(Exception):
             self._spool.close()
 
     def __repr__(self) -> str:

@@ -1534,3 +1534,35 @@ def _make_receive(chunks: list[bytes]):
         return {"type": "http.request", "body": b"", "more_body": False}
 
     return receive
+
+
+async def test_upload_save_yields_and_serializes_access_to_the_spool(tmp_path):
+    import asyncio
+    import io
+    import threading
+
+    entered = threading.Event()
+    resume = threading.Event()
+    loop_thread = threading.get_ident()
+    payload = b"data" * 65536
+
+    class SlowSpool(io.BytesIO):
+        def read(self, size=-1):
+            assert threading.get_ident() != loop_thread
+            entered.set()
+            assert resume.wait(timeout=3)
+            return super().read(size)
+
+    upload = UploadFile("doc", "application/octet-stream", len(payload), SlowSpool(payload))
+    save = asyncio.create_task(upload.save(tmp_path / "doc"))
+    try:
+        assert await asyncio.to_thread(entered.wait, 3)
+        read = asyncio.create_task(upload.read())
+        save_again = asyncio.create_task(upload.save(tmp_path / "copy"))
+    finally:
+        resume.set()
+    await asyncio.gather(save, save_again)
+    assert await read == payload
+    assert (tmp_path / "doc").read_bytes() == payload
+    assert (tmp_path / "copy").read_bytes() == payload
+    upload.close()
