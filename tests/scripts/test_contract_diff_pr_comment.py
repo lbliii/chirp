@@ -22,7 +22,10 @@ main = _MOD.main
 
 
 @pytest.mark.issue(344)
-def test_fail_on_new_errors_exits_nonzero() -> None:
+def test_fail_on_new_errors_exits_nonzero(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    summary = tmp_path / "summary.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    monkeypatch.delenv("GITHUB_TOKEN", raising=False)
     added = (
         {
             "severity": "error",
@@ -51,6 +54,7 @@ def test_fail_on_new_errors_exits_nonzero() -> None:
             ]
         )
     assert code == 1
+    assert "no signal() binding" in summary.read_text()
 
 
 @pytest.mark.issue(344)
