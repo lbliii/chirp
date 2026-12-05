@@ -243,8 +243,6 @@ def _reactive_app(tmp_path, *, register_index: bool) -> App:
         index = DependencyIndex()
         # Typo: the template defines "task_list", not "taks_list".
         index.register("tasks", BlockRef(template_name="board.html", block_name="taks_list"))
-        # The orchestrator reads the index from extras when the app has no
-        # private _reactive_index attribute (see checker.py).
         app.set_contract_check_data("reactive_index", index)
 
     return app
@@ -266,6 +264,21 @@ def test_reactive_block_silent_without_index(tmp_path) -> None:
     are gated off (``if reactive_index is not None``) and nothing fires."""
     app = _reactive_app(tmp_path, register_index=False)
     assert "reactive_block" not in _categories(app)
+
+
+def test_reactive_checks_ignore_obsolete_private_override(tmp_path, monkeypatch) -> None:
+    """The documented snapshot extra remains authoritative over old private state."""
+    from chirp.pages.reactive.events import BlockRef
+    from chirp.pages.reactive.index import DependencyIndex
+
+    app = _reactive_app(tmp_path, register_index=True)
+    private_index = DependencyIndex()
+    private_index.register("obsolete", BlockRef("board.html", "private_only"))
+    monkeypatch.setattr(App, "_reactive_index", private_index, raising=False)
+
+    messages = [i.message for i in _issues(app) if i.category == "reactive_block"]
+    assert any("taks_list" in message for message in messages)
+    assert all("private_only" not in message for message in messages)
 
 
 # ---------------------------------------------------------------------------

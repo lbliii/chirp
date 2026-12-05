@@ -625,7 +625,7 @@ async def freeze(
     from chirp.testing.client import TestClient
 
     t0 = time.monotonic()
-    app._ensure_frozen()
+    app.freeze()
 
     urls, skipped, warnings = _enumerate_urls(app)
     for w in warnings:

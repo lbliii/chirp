@@ -537,7 +537,9 @@ class AppCompiler:
         )
 
         _reject_reserved_prefix_collisions(self._mutable.pending_routes, FRAGMENT_ROUTE_PREFIX)
-        self._mutable.pending_routes.append(make_fragment_dispatch_pending_route(cast("App", app)))
+        self._mutable.pending_routes.append(
+            make_fragment_dispatch_pending_route(self._runtime, self._mutable.providers)
+        )
 
         settings_registry = self._mutable.settings_registry
         if settings_registry is not None and not settings_registry.empty:

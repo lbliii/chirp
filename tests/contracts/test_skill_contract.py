@@ -14,6 +14,7 @@ from chirp.contracts.rules_skill_contract import (
     check_skill_contract,
 )
 from chirp.contracts.types import Severity
+from chirp.middleware.auth import AuthConfig, AuthMiddleware
 from chirp.skill import Skill, use_skill
 
 
@@ -163,3 +164,34 @@ class TestSkillContractIssue972:
         app.freeze()
         result = check_hypermedia_surface(app)
         assert [i for i in result.issues if i.category == "skill_contract"] == []
+
+    @pytest.mark.parametrize("install_auth", [False, True])
+    def test_scoped_skill_checks_registered_middleware(
+        self, tmp_path: Path, install_auth: bool
+    ) -> None:
+        app = _app(tmp_path, env="production")
+        app.register_scope("webhook:write")
+        if install_auth:
+
+            async def verify_token(token: str) -> None:
+                return None
+
+            app.add_middleware(AuthMiddleware(AuthConfig(verify_token=verify_token)))
+
+        skill = Skill(
+            "hooks", version="1.0.0", private_key=Ed25519PrivateKey.generate(), key_id="hooks-1"
+        )
+
+        @skill.tool("hook", scopes=("webhook:write",))
+        def hook() -> str:
+            return "ok"
+
+        use_skill(app, skill)
+        app.freeze()
+        result = check_hypermedia_surface(app)
+        errors = [i for i in result.errors if i.category == "skill_contract"]
+        if install_auth:
+            assert errors == []
+        else:
+            assert len(errors) == 1
+            assert "AuthMiddleware" in errors[0].message

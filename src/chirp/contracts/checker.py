@@ -880,9 +880,7 @@ def check_hypermedia_surface(app: App, *, deploy: bool = False) -> CheckResult:
         result.issues.extend(check_template_privacy(kida_env, template_sources))
 
         # Reactive bus contract checks (if a DependencyIndex is registered)
-        reactive_index = getattr(app, "_reactive_index", None) or snapshot.extras.get(
-            "reactive_index"
-        )
+        reactive_index = snapshot.extras.get("reactive_index")
         if reactive_index is not None:
             result.issues.extend(check_reactive_block_existence(reactive_index, kida_env))
             result.issues.extend(check_reactive_derivation_dag(reactive_index))

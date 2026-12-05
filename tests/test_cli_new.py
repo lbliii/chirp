@@ -248,6 +248,8 @@ class TestChirpNewAI:
         assert "AgentRun" in source
         assert "InMemoryConversationStore" in source
         assert "secure_stack" in source
+        assert "app.freeze()" in source
+        assert "app.tools" in source
         compile(source, "app.py", "exec")
 
 

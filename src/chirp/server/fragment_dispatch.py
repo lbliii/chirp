@@ -29,11 +29,12 @@ freeze-time rewriting that turns a regular block into a true live block.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from chirp._internal.invoke import invoke
-from chirp.app.state import PendingRoute
+from chirp.app.state import PendingRoute, RuntimeAppState
 from chirp.context import g
 from chirp.errors import HTTPError, NotFound
 from chirp.http.request import Request
@@ -41,9 +42,6 @@ from chirp.routing.route import RouteMatch
 from chirp.routing.router import Router
 from chirp.server.handler_kwargs import build_handler_kwargs
 from chirp.templating.returns import Fragment, LayoutPage, Page, Template
-
-if TYPE_CHECKING:
-    from chirp.app import App
 
 FRAGMENT_ROUTE_PREFIX = "/_frag"
 """Reserved URL prefix for block-fetch dispatching. User routes cannot start here."""
@@ -179,10 +177,12 @@ def _coerce_to_fragment(result: Any, block_name: str) -> Fragment:
     )
 
 
-async def _dispatch_fragment(app: App, request: Request) -> Fragment:
+async def _dispatch_fragment(
+    router: Router | None,
+    providers: dict[type, Callable[..., Any]],
+    request: Request,
+) -> Fragment:
     """Match the underlying route, invoke its handler, re-pack as a Fragment."""
-    runtime = app._runtime_state
-    router = runtime.router
     if router is None:
         raise _BadFragmentRequest("router not compiled")
 
@@ -197,7 +197,7 @@ async def _dispatch_fragment(app: App, request: Request) -> Fragment:
         target.match.route.handler,
         target.request,
         target.match.path_params,
-        app._mutable_state.providers,
+        providers,
         body_data=None,
         invoke_plan=plan,
     )
@@ -211,15 +211,19 @@ async def _dispatch_fragment(app: App, request: Request) -> Fragment:
     return _coerce_to_fragment(result, target.block_name)
 
 
-def make_fragment_dispatch_pending_route(app: App) -> PendingRoute:
+def make_fragment_dispatch_pending_route(
+    runtime: RuntimeAppState,
+    providers: dict[type, Callable[..., Any]],
+) -> PendingRoute:
     """Return a ``PendingRoute`` that dispatches ``/_frag{path}?_b=block``.
 
-    The closure captures *app* so the handler can reach the compiled router
-    and provider registry at request time.
+    The closure captures the compiler-owned runtime state and provider
+    registry. The runtime router is resolved at request time because route
+    compilation has not completed when this pending route is registered.
     """
 
     async def _handler(request: Request) -> Fragment:
-        return await _dispatch_fragment(app, request)
+        return await _dispatch_fragment(runtime.router, providers, request)
 
     return PendingRoute(
         FRAGMENT_ROUTE_PATH,

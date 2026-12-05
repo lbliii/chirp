@@ -45,18 +45,17 @@ def generate_autodoc(app: App) -> tuple[DocPage, ...]:
     """
     pages: list[DocPage] = []
 
-    # Routes
-    router = app._runtime_state.router
-    if router is not None:
-        route_docs = introspect_routes(router.routes)
-        for i, rd in enumerate(route_docs):
-            pages.append(_route_doc_to_page(rd, order=i))
+    runtime = app._runtime_state
+    router = runtime.router
+    if router is None:
+        return ()
+    route_docs = introspect_routes(router.routes)
+    for i, rd in enumerate(route_docs):
+        pages.append(_route_doc_to_page(rd, order=i))
 
-    # Tools
-    tool_registry = app._runtime_state.tool_registry
-    if tool_registry is not None and len(tool_registry) > 0:
-        tool_infos = tool_registry.list_tools()
-        tool_docs = introspect_tools(tool_infos)
+    # The compiler publishes the router before it finishes compiling tools.
+    if runtime.frozen:
+        tool_docs = introspect_tools(app.tools.list_tools())
         for i, td in enumerate(tool_docs):
             pages.append(_tool_doc_to_page(td, order=i))
 

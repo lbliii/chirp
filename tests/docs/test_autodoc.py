@@ -260,6 +260,43 @@ class TestDocPageGeneration:
 
 
 class TestGenerateAutodoc:
+    def test_prefreeze_returns_empty_without_reading_tools(self) -> None:
+        from chirp.docs.autodoc import generate_autodoc
+
+        app = App(AppConfig(template_dir="tests/templates"))
+
+        assert generate_autodoc(app) == ()
+
+    def test_uses_supported_frozen_tools_interface(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        from chirp.docs.autodoc import generate_autodoc
+
+        app = App(AppConfig(template_dir="tests/templates"))
+        app.freeze()
+        tool_info = {
+            "name": "public_tools",
+            "description": "Provided by App.tools",
+            "inputSchema": {"type": "object", "properties": {}},
+        }
+        monkeypatch.setattr(App, "tools", property(lambda _app: _ToolView([tool_info])))
+
+        pages = generate_autodoc(app)
+
+        assert "api/tools/public-tools" in {page.slug for page in pages}
+
+    def test_tool_snapshot_errors_are_not_hidden(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        from chirp.docs.autodoc import generate_autodoc
+
+        app = App(AppConfig(template_dir="tests/templates"))
+        app.freeze()
+
+        class BrokenTools:
+            def list_tools(self) -> list[dict[str, object]]:
+                raise RuntimeError("published tool snapshot failed")
+
+        monkeypatch.setattr(App, "tools", property(lambda _app: BrokenTools()))
+        with pytest.raises(RuntimeError, match="published tool snapshot failed"):
+            generate_autodoc(app)
+
     def test_generates_from_app(self) -> None:
         from chirp.docs.autodoc import generate_autodoc
 
@@ -299,6 +336,14 @@ class TestGenerateAutodoc:
         pages = generate_autodoc(app)
         # Should at least not crash; may have 0 routes if none registered
         assert isinstance(pages, tuple)
+
+
+class _ToolView:
+    def __init__(self, tools: list[dict[str, object]]) -> None:
+        self._tools = tools
+
+    def list_tools(self) -> list[dict[str, object]]:
+        return self._tools
 
 
 # ── Plugin integration with autodoc ──────────────────────────────────────

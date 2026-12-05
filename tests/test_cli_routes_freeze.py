@@ -21,6 +21,7 @@ import sys
 import types
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import pytest
 
@@ -61,8 +62,9 @@ class TestChirpRoutes:
             return "ok"
 
         import_string = _register_app_module(monkeypatch, app)
-        run_routes(SimpleNamespace(app=import_string))
-
+        with patch.object(App, "freeze", autospec=True, side_effect=App.freeze) as freeze:
+            run_routes(SimpleNamespace(app=import_string))
+        freeze.assert_called_once_with(app)
         out = capsys.readouterr().out
         # Header row.
         assert "METHOD" in out
@@ -91,8 +93,8 @@ class TestChirpRoutes:
 
         # Force the degenerate state the guard defends against: a frozen app
         # whose router resolved to None. ``run_routes`` freezes first, so patch
-        # _ensure_frozen to a no-op and null out the router alias.
-        monkeypatch.setattr(App, "_ensure_frozen", lambda self: None)
+        # the public freeze seam to a no-op and null out the router alias.
+        monkeypatch.setattr(App, "freeze", lambda self: None)
         app._router = None
 
         with pytest.raises(SystemExit) as exc_info:
@@ -164,8 +166,19 @@ class TestChirpFreeze:
         import_string = _register_app_module(monkeypatch, app)
         output = tmp_path / "dist"
 
-        run_freeze(SimpleNamespace(app=import_string, output=str(output), exclude=None))
+        # The export must compile through App.freeze() before enumerating URLs.
+        # The TestClient lifespan also calls it later on the already-frozen app.
+        frozen_at_call = []
+        real_freeze = App.freeze
 
+        def observe_freeze(target: App) -> None:
+            frozen_at_call.append(target._runtime_state.frozen)
+            real_freeze(target)
+
+        monkeypatch.setattr(App, "freeze", observe_freeze)
+        run_freeze(SimpleNamespace(app=import_string, output=str(output), exclude=None))
+        assert frozen_at_call
+        assert not frozen_at_call[0]
         # Both pages rendered to disk.
         assert (output / "index.html").exists()
         assert (output / "about" / "index.html").exists()

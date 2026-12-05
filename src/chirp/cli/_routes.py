@@ -31,7 +31,7 @@ def collect_routes_result(app_import: str) -> InspectionResult:
     except (ModuleNotFoundError, AttributeError, TypeError) as exc:
         return resolution_error(app_import, exc)
 
-    app._ensure_frozen()
+    app.freeze()
     router = app._router
     if router is None:
         return InspectionResult(

@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from chirp import App, AppConfig
+from chirp.http.request import Request
 from chirp.http.response import Response
 from chirp.realtime.events import EventStream
 from chirp.templating.returns import Fragment, Template
@@ -43,6 +44,57 @@ def app_with_blocks(tmp_path: Path) -> App:
 
 
 class TestFragmentDispatch:
+    async def test_registered_handler_uses_path_and_provider_dependencies(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        tmpl_dir = tmp_path / "templates"
+        tmpl_dir.mkdir()
+        (tmpl_dir / "page.html").write_text("{% block main %}<p>{{ value }}</p>{% end %}")
+
+        class Prefix:
+            value = "from-provider"
+
+        app = App(config=AppConfig(template_dir=str(tmpl_dir), debug=False))
+        app.provide(Prefix, Prefix)
+
+        @app.route("/hello/{name}/{count:int}")
+        def hello(name: str, count: int, service: Prefix, request: Request) -> Template:
+            return Template(
+                "page.html",
+                value=f"{service.value}:{request.path}:{name}:{count + 1}",
+            )
+
+        app.freeze()
+        dispatcher = next(
+            route
+            for route in app._runtime_state.router.routes
+            if route.name == "chirp_fragment_dispatch"
+        )
+
+        async def receive() -> dict[str, object]:
+            return {"type": "http.request", "body": b"", "more_body": False}
+
+        direct_request = Request.from_asgi(
+            {"method": "GET", "path": "/_frag/hello/alice/7", "query_string": b"_b=main"},
+            receive,
+        )
+        # HTTP dispatch intercepts /_frag early. Call the registered handler as well.
+        with monkeypatch.context() as patch:
+            patch.delattr(app, "_runtime_state")
+            patch.delattr(app, "_mutable_state")
+            direct_result = await dispatcher.handler(direct_request)
+
+        assert direct_result.block_name == "main"
+        assert direct_result.context == {
+            "value": "from-provider:/hello/alice/7:alice:8",
+        }
+
+        async with TestClient(app) as client:
+            response = await client.get("/_frag/hello/alice/7?_b=main")
+
+        assert response.status == 200
+        assert "from-provider:/hello/alice/7:alice:8" in response.text
+
     async def test_returns_named_block_only(self, app_with_blocks: App) -> None:
         async with TestClient(app_with_blocks) as client:
             response = await client.get("/_frag/hello/alice?_b=main")

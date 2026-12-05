@@ -89,15 +89,13 @@ async def _visible_history() -> list[dict[str, Any]]:
 def _get_agent() -> AgentRun:
     """Return (and cache) an AgentRun wired to the current Ollama model."""
     global _agent, _agent_model
-    app._ensure_frozen()
-    registry = app._tool_registry
-    assert registry is not None
+    app.freeze()
     model = _get_model()
     if _agent is None or _agent_model != model:
         llm = LLM(f"ollama:{model}")
         _agent = AgentRun(
             llm,
-            registry,
+            app.tools,
             store=_store,
             system=SYSTEM_PROMPT,
             thread_id=_THREAD_ID,

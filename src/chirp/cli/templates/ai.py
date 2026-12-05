@@ -35,10 +35,8 @@ def echo(message: str) -> str:
 
 
 def _agent() -> AgentRun:
-    app._ensure_frozen()
-    registry = app._tool_registry
-    assert registry is not None
-    return AgentRun(_llm, registry, store=_store, system=\"You are a helpful assistant.\")
+    app.freeze()
+    return AgentRun(_llm, app.tools, store=_store, system=\"You are a helpful assistant.\")
 
 
 @app.route(\"/\")

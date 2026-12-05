@@ -242,7 +242,7 @@ class SkillContractCheck:
             return
         domains = getattr(getattr(self._app, "_mutable_state", None), "pending_domains", ())
         records = _enrich_from_live_skills(records, domains)
-        middleware = getattr(getattr(self._app, "_mutable_state", None), "middleware", [])
+        middleware = getattr(getattr(self._app, "_mutable_state", None), "middleware_list", [])
         env = getattr(getattr(self._app, "config", None), "env", "development")
         result.issues.extend(
             check_skill_contract(
