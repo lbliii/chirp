@@ -32,26 +32,22 @@
   <title>Kanban Board</title>
   <link rel="stylesheet" href="/static/board.css">
   <meta name="csrf-token" content="{{ csrf_token() }}">
-  <script src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.10/dist/htmx.min.js"></script>
-  <script src="https://unpkg.com/htmx-ext-sse@2.2.2/sse.js"></script>
 </head>
 <body>
-<div class="app-layout">
+<div class="app-layout" hx-headers:inherited:append='{"X-CSRF-Token":"{{ csrf_token() }}"}'>
 
   {# ================================================================
      Header with stats
      ================================================================ #}
   <header class="app-header">
     <h1>Kanban Board</h1>
-    <img id="board-spinner" class="htmx-indicator" src="/static/spinner.svg" alt="" style="width:1.2rem;height:1.2rem;">
+    <span id="board-spinner" class="htmx-indicator" role="status">Updating board…</span>
     {% block header_stats %}
     <div id="board-stats" class="stats" hx-swap-oob="outerHTML">
-      {% cache "board-stats", ttl=30 %}
       <span><strong>{{ all_tasks | length }}</strong> tasks</span>
       <span><strong>{{ all_tasks | selectattr("priority", "equalto", "high") | list | length }}</strong> high priority</span>
       {% set assignees = all_tasks | map(attribute="assignee") | compact | unique | list %}
       <span><strong>{{ assignees | length }}</strong> people</span>
-      {% end %}
     </div>
     {% end %}
     {% block header_user %}
@@ -119,11 +115,11 @@
   {# ================================================================
      Main content — board + add form
      ================================================================ #}
-  <div class="main-content">
-
-    {# --- Full board: 4 columns via {% call column() %} --- #}
-    {% block board %}
-    <div id="board" class="board">
+  {% block board %}
+  <div id="board" class="main-content"
+       hx-headers:inherited:append='{"X-Board-Filters":"{{ filter_query }}"}'>
+    <div hx-sse:connect="{{ events_url }}" hx-config="sse: {pauseOnBackground: false}" hidden></div>
+    <div class="board">
       {% for col_id, col_name in columns %}
         {% set col_tasks = board.get(col_id, []) %}
         {% call column(col_id, col_name, col_tasks | length, oob=false) %}
@@ -131,20 +127,17 @@
             <p class="empty">No tasks in {{ col_name | lower }}.</p>
           {% end %}
           {% for task in col_tasks | sort(attribute="created_at") %}
-            <div class="card-wrapper">
-              {{ task_card(task) }}
-            </div>
+            {{ task_card(task) }}
           {% end %}
         {% end %}
       {% end %}
     </div>
-    {% end %}
 
     {# --- Quick-add form --- #}
     {% block add_form %}
     {% set errors = errors ?? {} %}
     <form class="add-form" hx-post="{{ url_for('tasks.add') }}" hx-swap="none"
-          hx-indicator="#board-spinner" hx-disabled-elt="find button">
+          hx-indicator="#board-spinner" hx-disable="find button">
       {{ field("title", "Task", placeholder="What needs doing?") }}
       <div class="form-field">
         <label for="field-status">Column</label>
@@ -180,47 +173,27 @@
     {% end %}
 
   </div>
+  {% end %}
 
 </div>
 
-{# SSE connection for live updates #}
-<div hx-ext="sse" sse-connect="/events" hx-disinherit="hx-target hx-swap">
-  <div sse-swap="message" style="display:none;"></div>
-</div>
-
-{# Toast for delete notifications — uses htmx.process() to activate any
-   hx-* attributes on dynamically inserted toast content (e.g. an "Undo" button). #}
-<div id="toast" class="toast"></div>
+<div id="toast" class="toast" role="status"></div>
 
 {# Undo area — listens for taskDeleted event via hx-trigger (htmx-native bridging) #}
 <div id="undo-area"
      hx-get="/tasks/last-deleted"
-     hx-trigger="taskDeleted from:body"
+     hx-trigger="taskDeleted from:document"
      hx-target="this"
      hx-swap="innerHTML">
 </div>
 
 <script>
-  {# Send CSRF token with every htmx request via X-CSRF-Token header #}
-  document.body.addEventListener("htmx:configRequest", function(event) {
-    var meta = document.querySelector('meta[name="csrf-token"]');
-    if (meta) { event.detail.headers["X-CSRF-Token"] = meta.content; }
+  document.addEventListener("taskDeleted", function() {
+    var toast = document.getElementById("toast");
+    toast.textContent = "Task deleted.";
+    toast.classList.add("show");
+    setTimeout(function() { toast.classList.remove("show"); }, 2000);
   });
-
-  document.body.addEventListener("taskDeleted", function() {
-    var t = document.getElementById("toast");
-    t.textContent = "Task deleted.";
-    t.classList.add("show");
-    setTimeout(function() { t.classList.remove("show"); }, 2000);
-
-    {# htmx.process() — activate htmx on any hx-* attributed elements
-       that were injected into the toast via innerHTML (outside htmx's swap). #}
-    htmx.process(t);
-  });
-
-  {# htmx.trigger() — bridge JS events to htmx declarative listeners.
-     Instead of: document.dispatchEvent(new CustomEvent('taskDeleted', ...))
-     Use htmx native: htmx.trigger(document.body, 'taskDeleted', {}) #}
 </script>
 
 {# ==================================================================
@@ -237,9 +210,7 @@
     <p class="empty">No tasks.</p>
   {% end %}
   {% for task in tasks | sort(attribute="created_at") %}
-    <div class="card-wrapper">
-      {{ task_card(task) }}
-    </div>
+    {{ task_card(task) }}
   {% end %}
 {% end %}
 {% end %}
@@ -248,9 +219,7 @@
 {# Single task card — rendered for OOB swap after edit #}
 {% fragment task_card_block %}
 {% if (task ?? none) %}
-<div id="task-{{ task.id }}" hx-swap-oob="outerHTML">
-  {{ task_card(task) }}
-</div>
+{{ task_card(task, oob=oob ?? false) }}
 {% end %}
 {% endfragment %}
 

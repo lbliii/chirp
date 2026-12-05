@@ -543,5 +543,13 @@ class TestSSE:
             auth = await _login(client)
             result = await client.sse("/events", max_events=3, headers=auth)
         fragment_events = [e for e in result.events if (e.event or "message") == "message"]
-        oob_events = [e for e in fragment_events if "hx-swap-oob" in e.data]
-        assert len(oob_events) >= 1
+        touched_columns = {
+            match[1]
+            for event in fragment_events
+            if (match := re.search(r'id="column-([^"]+)" hx-swap-oob="outerMorph"', event.data))
+        }
+        assert len(touched_columns) == 2
+        assert any(
+            'id="board-stats" class="stats" hx-swap-oob="outerHTML"' in e.data
+            for e in fragment_events
+        )

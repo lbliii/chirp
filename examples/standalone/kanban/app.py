@@ -4,7 +4,7 @@ Demonstrates Chirp's htmx ergonomics (OOB multi-fragment swaps, SSE
 live updates, inline editing) alongside Kida template features that
 aren't showcased in the other examples: pattern matching, optional
 chaining, null coalescing, embed, component imports, scoped variables,
-fragment caching, and a dozen+ built-in filters.
+and a dozen+ built-in filters.
 
 Auth layer shows how ``SessionMiddleware`` + ``AuthMiddleware`` compose
 with everything else.  Three demo accounts (Alice, Bob, Carol) share a
@@ -33,6 +33,7 @@ import threading
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
+from urllib.parse import parse_qs, urlencode
 
 from chirp import (
     OOB,
@@ -112,7 +113,7 @@ async def load_user(user_id: str) -> User | None:
 # App setup
 # ---------------------------------------------------------------------------
 
-config = AppConfig(template_dir=TEMPLATES_DIR, worker_mode="async")
+config = AppConfig(template_dir=TEMPLATES_DIR, worker_mode="async", htmx=True)
 app = App(config=config)
 
 app.add_middleware(StaticFiles(directory=STATIC_DIR, prefix="/static"))
@@ -411,15 +412,40 @@ def _validate_task(title: str, status: str, priority: str) -> dict[str, list[str
 # ---------------------------------------------------------------------------
 
 
-def _board_context(tasks: list[Task] | None = None) -> dict:
+def _filters(request: Request) -> dict[str, list[str]]:
+    return {name: request.query.get_list(name) for name in ("priority", "assignee", "tag")}
+
+
+def _request_filters(request: Request) -> dict[str, list[str]]:
+    return parse_qs(request.headers.get("x-board-filters", ""))
+
+
+def _filtered_tasks(tasks: list[Task], filters: dict[str, list[str]]) -> list[Task]:
+    priority = filters.get("priority", [])
+    assignees = filters.get("assignee", [])
+    tags = set(filters.get("tag", []))
+    return [
+        task
+        for task in tasks
+        if (not priority or task.priority in priority)
+        and (not assignees or task.assignee in assignees)
+        and (not tags or tags.intersection(task.tags))
+    ]
+
+
+def _board_context(filters: dict[str, list[str]] | None = None) -> dict:
     """Build the standard context for board rendering."""
-    if tasks is None:
-        tasks = _get_tasks()
+    tasks = _get_tasks()
+    if filters is None:
+        filters = {"priority": [], "assignee": [], "tag": []}
+    query = urlencode(filters, doseq=True)
     return {
-        "board": _tasks_by_column(tasks),
+        "board": _tasks_by_column(_filtered_tasks(tasks, filters)),
         "columns": COLUMNS,
         "all_tasks": tasks,
-        "active_filters": {"priority": [], "assignee": [], "tag": []},
+        "active_filters": filters,
+        "filter_query": query,
+        "events_url": f"/events?{query}" if query else "/events",
     }
 
 
@@ -526,10 +552,21 @@ async def add_task(request: Request):
 
     _add_task(f.title, f.description, f.status, f.priority, assignee, tags)
     tasks = _get_tasks()
+    visible_tasks = _filtered_tasks(tasks, _request_filters(request))
     return OOB(
-        _column_fragment(f.status, tasks),
+        _column_fragment(f.status, visible_tasks),
         _stats_fragment(tasks),
     )
+
+
+@app.route("/tasks/{task_id}", name="tasks.card")
+@login_required
+def view_task(task_id: int):
+    """Restore a single task card when an editor is canceled."""
+    task = _get_task(task_id)
+    if task is None:
+        return ("Task not found", 404)
+    return Fragment("board.html", "task_card_block", task=task)
 
 
 @app.route("/tasks/{task_id}/edit", name="tasks.edit")
@@ -585,15 +622,16 @@ async def save_task(request: Request, task_id: int):
         return ("Task not found", 404)
 
     tasks = _get_tasks()
-    return OOB(
-        Fragment("board.html", "task_card_block", task=updated),
-        _stats_fragment(tasks),
-    )
+    visible_tasks = _filtered_tasks(tasks, _request_filters(request))
+    card_update = Fragment("board.html", "task_card_block", task=updated, oob=True)
+    if updated not in visible_tasks:
+        card_update = _column_fragment(updated.status, visible_tasks)
+    return OOB(card_update, _stats_fragment(tasks))
 
 
 @app.route("/tasks/{task_id}/move/{new_status}", methods=["POST"], name="tasks.move")
 @login_required
-def move_task(task_id: int, new_status: str):
+def move_task(request: Request, task_id: int, new_status: str):
     """Move a task to a different column — returns OOB for both columns + stats."""
     if new_status not in COLUMN_IDS:
         return ("Invalid status", 400)
@@ -609,9 +647,10 @@ def move_task(task_id: int, new_status: str):
     _update_task(task_id, status=new_status)
     tasks = _get_tasks()
 
+    visible_tasks = _filtered_tasks(tasks, _request_filters(request))
     return OOB(
-        _column_fragment(old_status, tasks),
-        _column_fragment(new_status, tasks),
+        _column_fragment(old_status, visible_tasks),
+        _column_fragment(new_status, visible_tasks),
         _stats_fragment(tasks),
     )
 
@@ -629,7 +668,7 @@ def last_deleted_task():
 
 @app.route("/tasks/{task_id}", methods=["DELETE"], name="tasks.delete")
 @login_required
-def delete_task_route(task_id: int):
+def delete_task_route(request: Request, task_id: int):
     """Delete a task — returns updated column + stats with HX-Trigger."""
     task = _get_task(task_id)
     if task is None:
@@ -639,9 +678,10 @@ def delete_task_route(task_id: int):
     _delete_task(task_id)
     tasks = _get_tasks()
 
+    visible_tasks = _filtered_tasks(tasks, _request_filters(request))
     return (
         OOB(
-            _column_fragment(column, tasks),
+            _column_fragment(column, visible_tasks),
             _stats_fragment(tasks),
         ),
         200,
@@ -653,43 +693,20 @@ def delete_task_route(task_id: int):
 @login_required
 def filter_board(request: Request):
     """Filter the board by priority, assignee, or tag."""
-    priority_filter = request.query.get_list("priority")
-    assignee_filter = request.query.get_list("assignee")
-    tag_filter = request.query.get_list("tag")
-
-    tasks = _get_tasks()
-
-    if priority_filter:
-        tasks = [t for t in tasks if t.priority in priority_filter]
-    if assignee_filter:
-        tasks = [t for t in tasks if t.assignee in assignee_filter]
-    if tag_filter:
-        tag_set = set(tag_filter)
-        tasks = [t for t in tasks if tag_set & set(t.tags)]
-
-    return Fragment(
-        "board.html",
-        "board",
-        board=_tasks_by_column(tasks),
-        columns=COLUMNS,
-        all_tasks=_get_tasks(),
-        active_filters={
-            "priority": priority_filter,
-            "assignee": assignee_filter,
-            "tag": tag_filter,
-        },
-    )
+    return Fragment("board.html", "board", **_board_context(_filters(request)))
 
 
 @app.route("/events", referenced=True)
 @login_required
-def events():
+def events(request: Request):
     """SSE endpoint — simulates live task movement from other users.
 
     Every few seconds, picks a random task and moves it to an adjacent
     column. Pushes OOB fragments for both affected columns and the
     stats bar, just like user-initiated moves.
     """
+
+    filters = _filters(request)
 
     async def generate():
         while True:
@@ -698,8 +715,9 @@ def events():
                 moved_task, old_status = result
                 tasks = _get_tasks()
 
-                yield _column_fragment(old_status, tasks)
-                yield _column_fragment(moved_task.status, tasks)
+                visible_tasks = _filtered_tasks(tasks, filters)
+                yield _column_fragment(old_status, visible_tasks)
+                yield _column_fragment(moved_task.status, visible_tasks)
                 yield _stats_fragment(tasks)
 
             # Staggered updates: 1-4s between ticks

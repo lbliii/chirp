@@ -44,17 +44,17 @@
   "root": ".",
   "scanned_files": 232,
   "files_with_findings": 38,
-  "total_findings": 168,
+  "total_findings": 163,
   "categories": {
-    "ext": 53,
+    "ext": 51,
     "inheritance": 7,
-    "old-event": 36,
-    "removed-attr": 47,
+    "old-event": 35,
+    "removed-attr": 45,
     "removed-header": 2,
     "renamed-attr": 23
   },
   "surfaces": {
-    "examples": 127,
+    "examples": 122,
     "framework": 36,
     "tests": 5
   },
@@ -649,100 +649,65 @@
     },
     {
       "path": "examples/standalone/kanban/templates/board.html",
-      "line": 146,
+      "line": 139,
       "category": "renamed-attr",
-      "message": "hx-disabled-elt \u2192 rename to hx-disable",
-      "surface": "examples"
-    },
-    {
-      "path": "examples/standalone/kanban/templates/board.html",
-      "line": 187,
-      "category": "removed-attr",
-      "message": "hx-ext is removed \u2192 include extension scripts directly (no attribute needed in v4)",
-      "surface": "examples"
-    },
-    {
-      "path": "examples/standalone/kanban/templates/board.html",
-      "line": 187,
-      "category": "ext",
-      "message": "sse-connect \u2192 removed \u2014 use hx-sse:connect",
-      "surface": "examples"
-    },
-    {
-      "path": "examples/standalone/kanban/templates/board.html",
-      "line": 187,
-      "category": "removed-attr",
-      "message": "hx-disinherit is removed \u2192 not needed (inheritance is explicit in v4)",
-      "surface": "examples"
-    },
-    {
-      "path": "examples/standalone/kanban/templates/board.html",
-      "line": 188,
-      "category": "ext",
-      "message": "sse-swap \u2192 removed \u2014 SSE now integrates with standard htmx request pipeline",
-      "surface": "examples"
-    },
-    {
-      "path": "examples/standalone/kanban/templates/board.html",
-      "line": 205,
-      "category": "old-event",
-      "message": "old event name \"htmx:configRequest\" \u2192 \"htmx:config:request\"",
+      "message": "hx-disable \u2192 rename to hx-ignore (hx-disable now means 'disable during request')",
       "surface": "examples"
     },
     {
       "path": "examples/standalone/kanban/templates/components/_card.html",
-      "line": 42,
+      "line": 43,
       "category": "renamed-attr",
-      "message": "hx-disabled-elt \u2192 rename to hx-disable",
+      "message": "hx-disable \u2192 rename to hx-ignore (hx-disable now means 'disable during request')",
       "surface": "examples"
     },
     {
       "path": "examples/standalone/kanban/templates/components/_card.html",
-      "line": 46,
+      "line": 47,
       "category": "renamed-attr",
-      "message": "hx-disabled-elt \u2192 rename to hx-disable",
+      "message": "hx-disable \u2192 rename to hx-ignore (hx-disable now means 'disable during request')",
       "surface": "examples"
     },
     {
       "path": "examples/standalone/kanban/templates/components/_card.html",
-      "line": 49,
+      "line": 50,
       "category": "renamed-attr",
-      "message": "hx-disabled-elt \u2192 rename to hx-disable",
+      "message": "hx-disable \u2192 rename to hx-ignore (hx-disable now means 'disable during request')",
       "surface": "examples"
     },
     {
       "path": "examples/standalone/kanban/templates/components/_card.html",
-      "line": 53,
+      "line": 54,
       "category": "renamed-attr",
-      "message": "hx-disabled-elt \u2192 rename to hx-disable",
+      "message": "hx-disable \u2192 rename to hx-ignore (hx-disable now means 'disable during request')",
       "surface": "examples"
     },
     {
       "path": "examples/standalone/kanban/templates/components/_card.html",
-      "line": 56,
+      "line": 57,
       "category": "renamed-attr",
-      "message": "hx-disabled-elt \u2192 rename to hx-disable",
+      "message": "hx-disable \u2192 rename to hx-ignore (hx-disable now means 'disable during request')",
       "surface": "examples"
     },
     {
       "path": "examples/standalone/kanban/templates/components/_card.html",
-      "line": 60,
+      "line": 61,
       "category": "renamed-attr",
-      "message": "hx-disabled-elt \u2192 rename to hx-disable",
+      "message": "hx-disable \u2192 rename to hx-ignore (hx-disable now means 'disable during request')",
       "surface": "examples"
     },
     {
       "path": "examples/standalone/kanban/templates/task_form.html",
-      "line": 8,
+      "line": 9,
       "category": "inheritance",
-      "message": "hx-target needs :inherited suffix (descendant on line 40 has hx-get)",
+      "message": "hx-target needs :inherited suffix (descendant on line 41 has hx-get)",
       "surface": "examples"
     },
     {
       "path": "examples/standalone/kanban/templates/task_form.html",
-      "line": 8,
+      "line": 9,
       "category": "inheritance",
-      "message": "hx-swap needs :inherited suffix (descendant on line 40 has hx-get)",
+      "message": "hx-swap needs :inherited suffix (descendant on line 41 has hx-get)",
       "surface": "examples"
     },
     {

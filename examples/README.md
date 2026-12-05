@@ -69,6 +69,7 @@ Use `examples/chirpui` when you want to learn or validate:
   [MutationResult](standalone/mutation_result/),
   [Book Search](standalone/search/),
   [Checkout Wizard](standalone/wizard/),
+  [Kanban](standalone/kanban/),
   and [Ollama](standalone/ollama/) inherit htmx 4.0.2 through `AppConfig(htmx=True)`.
 - [DevTools](standalone/devtools_htmx4/) exercises the managed default alongside
   explicitly pinned 2.x and beta browser fixtures. The managed counter also
