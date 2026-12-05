@@ -196,13 +196,15 @@ jobs:
   query-interop:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      PYTHON_GIL: "0"
     steps:
       - uses: actions/checkout@v7
 
       - name: Install uv
         uses: astral-sh/setup-uv@v7
         with:
-          python-version: "3.14"
+          python-version: "3.14t"
 
       - name: Cache uv dependencies
         uses: actions/cache@v6
@@ -216,7 +218,7 @@ jobs:
       - name: Install project and protocol clients
         run: |
           uv sync --no-sources --group dev
-          uv pip install "bengal-pounce[h2,h3]==0.8.2" "httpx[http2]>=0.27.0" "uvicorn==0.32.0"
+          uv pip install "bengal-pounce[h2,h3]==0.9.3" "httpx[http2]>=0.27.0" "uvicorn==0.32.0"
 
       - name: Install Nginx interoperability proxy
         run: |
@@ -225,7 +227,21 @@ jobs:
 
       - name: Record interoperability environment
         run: |
-          uv run --no-sync python -c "import importlib.metadata as m, platform; print(platform.platform()); print(platform.python_version()); print('pounce', m.version('bengal-pounce')); print('httpx', m.version('httpx')); print('uvicorn', m.version('uvicorn')); print('zoomies', m.version('bengal-zoomies'))"
+          uv run --no-sync python - <<'PY'
+          import importlib.metadata as metadata
+          import platform
+          import sys
+          import sysconfig
+
+          print(platform.platform())
+          print(sys.version)
+          print("GIL enabled:", sys._is_gil_enabled())
+          for package in ("bengal-pounce", "httpx", "httpcore", "uvicorn", "bengal-zoomies"):
+              print(package, metadata.version(package))
+          assert sysconfig.get_config_var("Py_GIL_DISABLED") == 1
+          assert not sys._is_gil_enabled()
+          assert metadata.version("bengal-pounce") == "0.9.3"
+          PY
           nginx -v
 
       - name: QUERY wire, retry, redirect, limit, log, and proxy proof
@@ -236,6 +252,17 @@ jobs:
           uv run --no-sync pytest
           tests/interop/test_query_wire.py
           -q --tb=short --timeout=120
+
+      - name: Repeat HTTP/1.1 redirect exchanges
+        env:
+          CHIRP_QUERY_TRACE_ASGI: "1"
+        run: |
+          for attempt in {1..12}; do
+            echo "QUERY redirect exchange ${attempt}/12"
+            uv run --no-sync pytest \
+              tests/interop/test_query_wire.py::test_query_redirects_preserve_or_switch_method_per_status \
+              -q --tb=short --timeout=60
+          done
 
   # Argon2 authentication capability proof (issue #909). Default installs keep
   # chirp[auth] optional (stdlib scrypt fallback); this specialized lane

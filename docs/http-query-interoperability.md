@@ -27,18 +27,22 @@ It does not promote QUERY to a stable or universally deployable feature.
 | Metrics | Live Pounce `PrometheusCollector` | `http_requests_total` records `method="QUERY"` without the body. |
 | Tracing | Live Pounce span-manager boundary | Span attributes receive method, path, protocol metadata, and headers—not body bytes. |
 
-The dedicated `query-interop` CI job installs
-`bengal-pounce[h2,h3]==0.8.2`, `httpx[http2]`, Uvicorn 0.32.0, and the Ubuntu
-runner's Nginx package. The job prints the OS, Python, Pounce, HTTP client,
-Uvicorn, Zoomies, and Nginx versions before running the matrix. The browser job
-installs Chromium through Playwright and runs the CORS proof.
+The dedicated `query-interop` CI job uses Linux CPython 3.14t with the GIL
+disabled. It installs `bengal-pounce[h2,h3]==0.9.3`, `httpx[http2]`, Uvicorn
+0.32.0, and the Ubuntu runner's Nginx package. The job verifies the Pounce
+version and GIL state before running the matrix. It then runs 12 more
+independent HTTP/1.1 redirect exchanges and fails on any failed exchange.
+Transport errors show which redirect hops HTTPX attempted and which response
+statuses it received. The repeat step also records the ASGI request method,
+path, and response start. Neither diagnostic captures request contents.
+The browser job installs Chromium through Playwright and runs the CORS proof.
 
 Run the non-browser matrix locally with:
 
 ```bash
-uv sync --group dev
-uv pip install "bengal-pounce[h2,h3]==0.8.2" "httpx[http2]>=0.27.0" "uvicorn==0.32.0"
-uv run pytest tests/interop/test_query_wire.py -q
+uv sync --python 3.14t --no-sources --group dev
+uv pip install "bengal-pounce[h2,h3]==0.9.3" "httpx[http2]>=0.27.0" "uvicorn==0.32.0"
+PYTHON_GIL=0 uv run --no-sync pytest tests/interop/test_query_wire.py -q
 ```
 
 Nginx is optional locally; that test skips when the executable is absent. Run
