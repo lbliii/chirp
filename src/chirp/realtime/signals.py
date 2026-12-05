@@ -166,6 +166,8 @@ class SignalRegistry:
     _dependents: dict[str, dict[str, int]] = field(default_factory=dict)
     #: (audience_key, name) -> last value. ``audience_key`` is ``""`` for global.
     _values: dict[tuple[str, str], Any] = field(default_factory=dict, repr=False)
+    #: Last good values remain visible, but failed branches cannot feed new computations.
+    _invalid: set[tuple[str, str]] = field(default_factory=set, repr=False)
     #: Emitter-rendered payloads used by the memory stream without re-rendering.
     _rendered_values: dict[tuple[str, str], str] = field(default_factory=dict, repr=False)
     #: Longest-prefix URL map for proactive topic activation (#317).
@@ -426,7 +428,7 @@ class SignalRegistry:
         if not present:
             if not isinstance(renderer, DerivedSpec):
                 return None
-            value = self._initial_derived_value(renderer, aud)
+            value = self._computed_value(renderer, aud)
             if value is _UNSEEDED:
                 return None
         try:
@@ -435,18 +437,20 @@ class SignalRegistry:
             logger.exception("signal %r render failed for SSR seed", name)
             return None
 
-    def _initial_derived_value(self, target: DerivedSpec, audience_key: str) -> Any:
-        """Resolve a first paint from cached inputs without changing or publishing them."""
+    def _computed_value(self, target: DerivedSpec, audience_key: str) -> Any:
+        """Compute from current inputs, including cold derived branches, without publishing."""
         values: dict[str, Any] = {}
         needed: set[str] = set()
         with self._lock:
-            pending = [target.name]
+            pending = list(target.deps)
             while pending:
                 name = pending.pop()
                 if name in values or name in needed:
                     continue
                 spec = self._specs.get(name) or self._derived[name]
                 key = _value_key(name, audience_key if spec.audience == "session" else "")
+                if key in self._invalid:
+                    return _UNSEEDED
                 if key in self._values:
                     values[name] = self._values[key]
                 elif isinstance(spec, DerivedSpec):
@@ -454,15 +458,17 @@ class SignalRegistry:
                     pending.extend(spec.deps)
                 else:
                     return _UNSEEDED
-            ordered = tuple(spec for name, spec in self._derived.items() if name in needed)
-        for spec in ordered:
+            cold = (
+                [spec for name, spec in self._derived.items() if name in needed] if needed else []
+            )
+        for spec in (*cold, target):
             inputs = [values[dep] for dep in spec.deps]
             if any(value is None for value in inputs):
                 return _UNSEEDED
             try:
                 values[spec.name] = spec.compute(*inputs)
             except Exception:
-                logger.exception("derived signal %r compute() failed for SSR seed", spec.name)
+                logger.exception("derived signal %r compute() failed", spec.name)
                 return _UNSEEDED
         return values[target.name]
 
@@ -514,7 +520,8 @@ class SignalRegistry:
                     "durable append delivery. Use coalesce=True or a single-worker "
                     "memory backplane."
                 )
-            prev_present = key in self._values
+            prev_present = key in self._values and key not in self._invalid
+            self._invalid.discard(key)
             prev = self._values.get(key)
             self._values[key] = value
 
@@ -538,6 +545,7 @@ class SignalRegistry:
                 msg = f"signal {name!r} is not registered"
                 raise KeyError(msg)
             self._values[key] = value
+            self._invalid.discard(key)
         # Derived SSR seeds may depend on this — recompute derived cache quietly.
         self._propagate(name, aud, publish=False, local_only=True)
 
@@ -557,39 +565,26 @@ class SignalRegistry:
             ordered = tuple(self._derived[n] for n in sorted(positions, key=positions.__getitem__))
 
         changed = {name}
-        failed: set[str] = set()
         for spec in ordered:
-            if not failed.isdisjoint(spec.deps):
-                failed.add(spec.name)
-                continue
             if changed.isdisjoint(spec.deps) or (spec.audience == "session" and not audience_key):
-                continue
-            with self._lock:
-                inputs = []
-                for dep in spec.deps:
-                    dep_audience = _dep_audience(self._specs.get(dep), self._derived.get(dep))
-                    key = _value_key(dep, audience_key if dep_audience == "session" else "")
-                    inputs.append(self._values.get(key))
-            if any(value is None for value in inputs):
-                failed.add(spec.name)
-                continue
-            try:
-                value = spec.compute(*inputs)
-            except Exception:
-                logger.exception(
-                    "derived signal %r compute() failed on update of %r", spec.name, name
-                )
-                failed.add(spec.name)
                 continue
             audience = audience_key if spec.audience == "session" else ""
             key = _value_key(spec.name, audience)
+            value = self._computed_value(spec, audience)
             with self._lock:
+                if value is _UNSEEDED:
+                    self._invalid.add(key)
+                    changed.add(spec.name)
+                    continue
+                recovered = key in self._invalid
+                self._invalid.discard(key)
                 previous = self._values.get(key, _UNSEEDED)
                 self._values[key] = value
             if publish:
-                if previous is not _UNSEEDED and _values_equal(previous, value):
+                if previous is _UNSEEDED or not _values_equal(previous, value):
+                    self._publish(spec.name, value, audience, local_only=local_only)
+                elif not recovered:
                     continue
-                self._publish(spec.name, value, audience, local_only=local_only)
             changed.add(spec.name)
 
     def _publish(self, name: str, value: Any, audience_key: str, *, local_only: bool) -> None:
@@ -666,15 +661,6 @@ def _bus_scope(name: str, audience_key: str) -> str:
 
 def _value_key(name: str, audience_key: str) -> tuple[str, str]:
     return (audience_key, name)
-
-
-def _dep_audience(spec: SignalSpec | None, derived: DerivedSpec | None) -> SignalAudience:
-    """Return the audience of a registered dependency."""
-    if spec is not None:
-        return spec.audience
-    if derived is not None:
-        return derived.audience
-    return "global"
 
 
 def _values_equal(a: Any, b: Any) -> bool:
