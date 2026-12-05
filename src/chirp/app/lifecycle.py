@@ -190,14 +190,22 @@ class LifecycleCoordinator:
                 await _run_hook(hook)
 
 
-async def _dispatch_worker_event(app: App, event_type: str) -> None:
+async def _dispatch_worker_event(
+    app: App, event_type: str, *, validation_probe: bool = False
+) -> None:
     async def receive() -> Scope:
         return {"type": "http.disconnect"}
 
     async def send(message: Scope) -> None:
         pass
 
-    await app({"type": event_type, "worker_id": 0}, receive, send)
+    scope = {"type": event_type, "worker_id": 0}
+    if validation_probe:
+        from .diagnostics import dispatch_probe_scope
+
+        await dispatch_probe_scope(app, scope, receive, send)
+    else:
+        await app(scope, receive, send)
 
 
 @contextlib.asynccontextmanager
@@ -217,11 +225,9 @@ async def single_worker_lifespan(
         with _app_runtime.set(app._runtime_state):
             await lifecycle._on_startup(bindings, publish_readiness=not validation_probe)
         async with _shutdown_on_exit(shutdown):
-            if validation_probe:
-                with _app_runtime.set(app._runtime_state):
-                    await lifecycle._on_worker_startup()
-            else:
-                await _dispatch_worker_event(app, "pounce.worker.startup")
+            await _dispatch_worker_event(
+                app, "pounce.worker.startup", validation_probe=validation_probe
+            )
             async with _shutdown_on_exit(
                 partial(_dispatch_worker_event, app, "pounce.worker.shutdown")
             ):

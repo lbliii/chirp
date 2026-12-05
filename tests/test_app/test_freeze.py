@@ -179,12 +179,36 @@ async def test_debug_probe_uses_one_bounded_lifespan_before_rejecting_ingress(
     import asyncio
     import threading
     from concurrent.futures import ThreadPoolExecutor
-    from contextvars import copy_context
+    from contextvars import ContextVar, copy_context
 
     from chirp import Response
     from chirp.testing import TestClient
 
-    app = App(AppConfig(debug=True, template_dir=str(tmp_path)))
+    page = ContextVar("validation_page", default="offline")
+
+    completed_scopes = []
+
+    class WrappedApp(App):
+        async def __call__(self, scope, receive, send):
+            protected = scope["type"] == "pounce.worker.startup" or scope.get("path") == "/"
+            if protected:
+                with pytest.raises(RuntimeError, match="Cannot re-enter"):
+                    await asyncio.create_task(super().__call__(dict(scope), receive, send))
+                changed_target = (
+                    {"worker_id": 1}
+                    if scope["type"] == "pounce.worker.startup"
+                    else {"path": "/other", "raw_path": b"/other"}
+                )
+                with pytest.raises(RuntimeError, match="Cannot re-enter"):
+                    await super().__call__({**scope, **changed_target}, receive, send)
+            with page.set("interactive"):
+                await super().__call__(dict(scope), receive, send)
+            if protected:
+                with pytest.raises(RuntimeError, match="Cannot re-enter"):
+                    await super().__call__(dict(scope), receive, send)
+            completed_scopes.append(scope["type"])
+
+    app = WrappedApp(AppConfig(debug=True, template_dir=str(tmp_path)))
     app.set_contract_check_data("chirpui_components", ("menu",))
     calls = []
     resources = set()
@@ -223,7 +247,7 @@ async def test_debug_probe_uses_one_bounded_lifespan_before_rejecting_ingress(
             await asyncio.to_thread(app.freeze)
         with pytest.raises(RuntimeError, match="Cannot re-enter"):
             await app._handle_worker_startup()
-        return "interactive"
+        return page.get()
 
     @app.route("/other")
     def other():
@@ -257,6 +281,7 @@ async def test_debug_probe_uses_one_bounded_lifespan_before_rejecting_ingress(
 
     await asyncio.create_task(rejected_get(), context=copied[0])
     assert calls == ["start app", "start worker", "probe", "close worker", "close app"]
+    assert completed_scopes == ["pounce.worker.startup", "http", "pounce.worker.shutdown"]
     assert not resources
     assert not app._mutable_state.ready
     assert "missing registration script for: menu" in capsys.readouterr().err

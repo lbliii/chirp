@@ -2,23 +2,72 @@
 
 import threading
 import time
+from asyncio import Task, current_task
 from collections.abc import Coroutine
 from contextvars import ContextVar
+from dataclasses import dataclass
+from functools import partial
 from typing import TYPE_CHECKING, Any
 
+from chirp._internal.asgi import Receive, Scope, Send
 from chirp.config import AppConfig
 from chirp.server.terminal_checks import format_check_result
 
 if TYPE_CHECKING:
     from chirp.app import App
+    from chirp.app.state import RuntimeAppState
     from chirp.contracts.types import CheckResult
     from chirp.routing.route import Route
     from chirp.templating.fragment_target_registry import FragmentTargetRegistry
 
 
-# Probe handlers and hooks may inspect compiled routes. Inherited contexts never
-# authorize startup or request dispatch; the rule calls the compiled handler directly.
+# Probe handlers and hooks may inspect compiled routes. Entering the ASGI stack
+# also requires the designated single-use scope on the task which dispatched it.
 _validation_probe: ContextVar[App | None] = ContextVar("chirp_validation_probe", default=None)
+
+
+@dataclass(slots=True)
+class _ProbeScope:
+    runtime: RuntimeAppState
+    target: tuple[object, ...]
+    owner: Task[Any] | None
+    key: object
+
+
+_probe_scope: ContextVar[_ProbeScope | None] = ContextVar("chirp_probe_scope", default=None)
+
+
+def _probe_target(scope: Scope) -> tuple[object, ...]:
+    return tuple(
+        scope.get(name)
+        for name in ("type", "method", "path", "raw_path", "query_string", "worker_id")
+    )
+
+
+async def dispatch_probe_scope(app: App, scope: Scope, receive: Receive, send: Send) -> None:
+    marker = _ProbeScope(app._runtime_state, _probe_target(scope), current_task(), object())
+    scope["chirp.validation_scope"] = marker.key
+    with _probe_scope.set(marker):
+        try:
+            await app(scope, receive, send)
+        finally:
+            marker.owner = None
+
+
+def consume_probe_scope(runtime: RuntimeAppState, scope: Scope) -> bool:
+    marker = _probe_scope.get()
+    if (
+        marker is not None
+        and marker.runtime is runtime
+        and marker.key is scope.get("chirp.validation_scope")
+        and marker.target == _probe_target(scope)
+        and marker.owner is not None
+        and marker.owner is current_task()
+    ):
+        marker.owner = None
+        del scope["chirp.validation_scope"]
+        return True
+    return False
 
 
 def probe_page(app: App, path: str) -> Coroutine[Any, Any, tuple[int, str]]:
@@ -42,7 +91,7 @@ async def _fetch_probe_page(app: App, path: str, *, validating: bool) -> tuple[i
     if validating:
         with _validation_probe.set(app), _app_runtime.set(app._runtime_state):
             async with single_worker_lifespan(app, validation_probe=True):
-                response = await client._request(app._runtime.handle_http, "GET", path)
+                response = await client._request(partial(dispatch_probe_scope, app), "GET", path)
     elif app._mutable_state.ready:
         response = await client.get(path)
     else:
