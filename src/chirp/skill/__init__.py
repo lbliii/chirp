@@ -4,6 +4,7 @@ Import qualified names from this package; nothing here is re-exported from
 top-level ``chirp``. See ``docs/public-api.md`` (Provisional Submodule APIs).
 """
 
+from chirp._internal.skill_contract import SkillContractRecord
 from chirp.skill.console import (
     DEFAULT_CONSOLE_PATH,
     ReliabilityScore,
@@ -37,6 +38,7 @@ __all__ = [
     "ReliabilityStore",
     "SecretLeakError",
     "Skill",
+    "SkillContractRecord",
     "SkillRegistry",
     "assemble_manifest",
     "assert_no_secret_leak",

@@ -310,6 +310,16 @@ def test_import_skill_does_not_import_cryptography() -> None:
     assert not any(name.startswith("cryptography.") for name in mods)
 
 
+def test_reading_skill_description_keeps_checker_and_crypto_lazy() -> None:
+    mods = _modules_after(
+        "from chirp.skill import Skill, SkillContractRecord\n"
+        "assert isinstance(Skill('demo', version='1', key_id='key').description, SkillContractRecord)"
+    )
+    assert "chirp.contracts.rules_skill_contract" not in mods
+    assert "chirp.contracts.checker" not in mods
+    assert "cryptography" not in mods
+
+
 @pytest.mark.issue(973)
 def test_skill_names_are_not_top_level_exports() -> None:
     """Envelope / use_skill stay submodule-only (milo provisional posture)."""
@@ -318,6 +328,7 @@ def test_skill_names_are_not_top_level_exports() -> None:
         "sign_envelope",
         "verify_envelope",
         "Skill",
+        "SkillContractRecord",
         "use_skill",
         "Manifest",
         "assemble_manifest",
