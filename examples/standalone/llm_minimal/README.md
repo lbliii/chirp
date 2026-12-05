@@ -32,7 +32,7 @@ Pick the transport first, then wire the client to match:
 | | **Full-page client** | **htmx swap client** |
 |---|---|---|
 | **Chunked HTTP (`TemplateStream`)** | plain `<form method="post">` | not supported — use `EventStream` or `Fragment` |
-| **SSE (`EventStream`)** | rare | `Fragment` scaffold + parametric `sse-connect` |
+| **SSE (`EventStream`)** | rare | `Fragment` scaffold + parametric `hx-sse:connect` |
 
 This example shows both safe pairings side by side. Chirp's
 `template_stream_client_shape` contract warns if you htmx-swap a

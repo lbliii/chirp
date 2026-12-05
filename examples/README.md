@@ -78,8 +78,7 @@ Use `examples/chirpui` when you want to learn or validate:
   explicitly pinned 2.x and beta browser fixtures. The managed counter also
   ships a separate, runnable 2.0.10 rollback app.
 - Some examples own their browser assets. [Pokédex](standalone/pokedex/) pins htmx 2.0.10 in its template.
-  [LLM Minimal](standalone/llm_minimal/),
-  and other legacy SSE examples use that core with the standalone SSE extension.
+  Legacy SSE examples use that core with the standalone SSE extension.
   Their `sse-connect`, named `sse-swap` listeners, and `sse-close` use the legacy
   protocol. See the native wiring in [Live Feed](standalone/sse/) for managed apps.
 - The existing [ChirpUI shell examples](chirpui/) use their layout-owned pins.

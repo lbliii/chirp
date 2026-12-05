@@ -141,6 +141,7 @@ jobs:
         run: >-
           uv run --no-sync pytest
           examples/standalone/htmx_managed/test_browser_smoke.py
+          examples/standalone/llm_minimal/test_browser_smoke.py
           examples/standalone/contacts/test_browser_smoke.py
           examples/standalone/reactive_tasks/test_browser_smoke.py
           examples/standalone/mutation_result/test_browser_smoke.py

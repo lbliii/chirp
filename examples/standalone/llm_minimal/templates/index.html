@@ -4,8 +4,6 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>LLM Minimal — streaming tokens</title>
-  <script src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.10/dist/htmx.min.js"></script>
-  <script src="https://unpkg.com/htmx-ext-sse@2.2.2/sse.js"></script>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
@@ -48,10 +46,9 @@
 
   <h2>EventStream (SSE, one Fragment per token)</h2>
   <p class="hint">htmx POST returns a panel that connects to SSE with your prompt.</p>
-  <form hx-post="/stream/start"
+  <form id="sse-form" hx-post="/stream/start"
         hx-target="#sse-section"
         hx-swap="innerHTML"
-        hx-on::after-request="if(event.detail.successful) this.reset()"
         method="post">
     <input name="prompt" placeholder="What is Chirp?" autocomplete="off">
     <button type="submit">Stream SSE</button>
@@ -59,5 +56,22 @@
   <div id="sse-section">
     <p class="hint">Submit to connect and stream tokens here.</p>
   </div>
+<script>
+  const form = document.getElementById("sse-form");
+  const promptField = form.elements.prompt;
+  const submitted = new WeakMap();
+  let revision = 0;
+
+  promptField.addEventListener("input", () => revision++);
+  form.addEventListener("htmx:config:request", ({detail: {ctx}}) => {
+    submitted.set(ctx, {revision, value: promptField.value});
+  });
+  form.addEventListener("htmx:after:request", ({detail: {ctx}}) => {
+    const sent = submitted.get(ctx);
+    if (ctx.response?.raw.ok && sent?.revision === revision && sent.value === promptField.value) {
+      promptField.value = "";
+    }
+  });
+</script>
 </body>
 </html>
