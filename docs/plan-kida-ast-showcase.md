@@ -1,6 +1,6 @@
 # Plan: Showcase Chirp's Use of Kida's AST (Regions, OOB, Metadata)
 
-**Status**: Backlog
+**Status**: The [Kida integration guide](../site/content/docs/build-apps/html-fragments/kida-integration.md) and [fragment guide](../site/content/docs/build-apps/html-fragments/fragments.md) cover the documentation goal. The original example and cross-project proposals require a current owner before scheduling.
 **Created**: 2026-03-22
 **Owner**: Narrative Docs Steward
 

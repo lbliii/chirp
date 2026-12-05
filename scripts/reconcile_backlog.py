@@ -178,19 +178,20 @@ def _open_children(issue: dict) -> list[dict]:
     return [child for child in issue.get("subIssues", []) if _is_open(child)]
 
 
+def _has_open_blocker(issue: dict) -> bool:
+    return any(_is_open(blocker) for blocker in issue.get("blockedBy", []))
+
+
 def _leaf_state(issue: dict) -> str:
     labels = {label_name(label) for label in issue.get("labels", [])}
     ready = "ready" in labels
     blocked = bool(labels & _BLOCKED_LABELS)
-    open_blockers = [
-        blocker
-        for blocker in issue.get("blockedBy", [])
-        if str(blocker.get("state", "OPEN")).upper() == "OPEN"
-    ]
-    if ready and (blocked or open_blockers):
+    if ready and (blocked or _has_open_blocker(issue)):
         return "conflict"
     if ready:
         return "ready"
+    if "blocked" in labels and "blockedBy" in issue and not _has_open_blocker(issue):
+        return "missing-blocker"
     if blocked:
         return "blocked"
     return "missing"
@@ -256,9 +257,11 @@ def derive_workability_findings(open_issues: list[dict]) -> list[dict]:
             elif state == "conflict":
                 codes.append("work-state-conflict")
                 reasons.append("leaf is ready while a blocked state or open blocker remains")
-            if "blocked" in labels and not issue.get("blockedBy"):
+            if "blocked" in labels and not _has_open_blocker(issue):
                 codes.append("blocked-without-dependency")
-                reasons.append("internally blocked leaf has no native blocked-by relationship")
+                reasons.append(
+                    "internally blocked leaf has no open native blocker. Review its readiness."
+                )
 
         if codes:
             desired: set[str] = set()
@@ -548,7 +551,10 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
-    open_issues = fetch_open_issues(args.limit, include_dependencies=args.with_dependencies)
+    needs_dependencies = (
+        args.with_dependencies or args.report_workability or args.json or args.apply
+    )
+    open_issues = fetch_open_issues(args.limit, include_dependencies=needs_dependencies)
     merged_prs = fetch_merged_prs(args.limit)
     coverage = collect_issue_tests()
     findings = derive_findings(open_issues, merged_prs, coverage)

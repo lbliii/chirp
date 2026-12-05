@@ -1,11 +1,12 @@
 # RFC: Contract Validation Extensions
 
-**Status**: Mostly complete. Phase 4 remains blocked on typed component metadata.
+**Status**: Dead-template, form, SSE and local component-call checks are implemented. The [component tests](../../tests/contracts/test_component.py) compile real typed Kida definitions, report an unknown and a missing argument, reject a string literal passed to an integer parameter, and accept a valid call.
+
+The [checker](../../src/chirp/contracts/rules_kida_analysis.py) analyzes each template separately. At `f35d8ab9`, moving the same `badge(count: int)` definition to a second template and importing it left `badge(count="5")` without a component diagnostic. Validation against signatures supplied by independently distributed component packages remains unverified here.
 **Date**: 2026-02-10  
-**Updated**: 2026-05-09 - code/test audit shows dead-template, form, SSE, and component-call adapter coverage in place. True typed component-call validation remains dependency-blocked until stable Kida/chirp-ui metadata exists; do not mark that portion fully shipped based only on mocked adapter tests.  
 **Scope**: `src/chirp/contracts/`  
 **Related**: Gap Analysis — Kida/Chirp Strategic Plan  
-**Depends on**: Gap 1 RFC (Typed `{% def %}` in Kida) — Phase 4 only
+**Original dependency**: Kida typed `{% def %}` parameters for Phase 4.
 
 ---
 
@@ -273,10 +274,9 @@ Extend the existing fragment contract checking loop to also cover
 After `form_or_errors()` and `FormContract` are implemented, add the
 form field comparison pass.
 
-### Phase 4: Component Call Validation (requires Gap 1)
+### Phase 4: Component call validation
 
-After Kida's typed `{% def %}` and analysis pass are implemented, wire
-the results into Chirp's contract checker.
+The implementation wires Kida’s local signature and type analysis into Chirp’s checker. The cross-template call resolution described in the original design above remains a separate capability.
 
 ---
 

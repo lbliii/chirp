@@ -1,6 +1,6 @@
 # Decision — 2026-08-05
 
-**Status:** proposed (awaiting maintainer approval)
+**Status:** Decision completed in #908. The current profile definitions and their install checks are in the [maintained matrix](../../docs/dependency-resolution-profiles.md).
 
 **Issue:** [#908](https://github.com/lbliii/chirp/issues/908)
 

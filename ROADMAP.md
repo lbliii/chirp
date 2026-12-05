@@ -1,41 +1,32 @@
-# Chirp Release Roadmap
+# Chirp roadmap
 
-Status: release-gate reference and backlog index — not an active task list.
+Start with the [maintainer roadmap](plan/roadmap.md) for the recommended order
+of work and the [plan inventory](plan/inventory.md) to check whether an older
+proposal shipped, was superseded, or still needs proof. GitHub owns the
+execution state, including native dependencies, parent issues, and PR claims.
+[Issues](https://github.com/lbliii/chirp/issues) · [Pull requests](https://github.com/lbliii/chirp/pulls)
 
-**Authoritative backlog:** <https://github.com/lbliii/chirp/issues>  
-**Active maintainer batch:** `.context/todos.md` (links only)  
-**Historical synthesis:** `plan/roadmap.md`
+## Choosing work
 
-Read GitHub issues for what to build next, scope, and acceptance. Package
-version: `pyproject.toml` and `CHANGELOG.md`.
+From a synced development checkout, query the live backlog with the project
+interpreter. The first command ranks eligible maintainer leaves. The second
+explains a specific issue's selection, blockers, and required proof.
 
-## Backlog
-
-- Open issues: <https://github.com/lbliii/chirp/issues>
-- Open PRs: <https://github.com/lbliii/chirp/pulls>
-
-## Release Gates
-
-Before cutting a 0.7.x release:
-
-```bash
-uv run ruff check .
-uv run ruff format . --check
-uv run ty check src/chirp/
-uv run pytest tests/ -q --tb=short --timeout=60 -m "not slow"
-uv run pytest examples/ -q --tb=short --timeout=60 -m "not slow"
-uv run python -m benchmarks.core --iterations 250 --route-count 100 \
-  --output .benchmarks/core-latest.json
-uv run towncrier build --version <version> --draft
-uv build
+```sh
+uv run python scripts/backlog.py next --limit 5
+uv run python scripts/backlog.py explain 918
 ```
 
-Compile `CHANGELOG.md` only at release time.
+## Cutting a release
 
-## Not Now
+Use the current package metadata and the release policy's gate commands for
+lint, formatting, types, framework and example tests, benchmarks, changelog
+preview, and package build. Compile the changelog at release time.
+[Package metadata](pyproject.toml) · [Release gates](docs/release-policy.md#release-gates) · [Changelog](CHANGELOG.md)
 
-- New return types.
-- JSON/API side channels for product data.
-- Core dependency on `chirp-ui`.
-- Product schemas, workflows, moderation, or forum implementation in Chirp.
-- Contract severity promotions without maintainer review.
+## Product boundaries
+
+Keep HTML-first typed returns and named blocks at the public boundary.
+New return types, product-data JSON surfaces, and contract severity promotions
+need a separate maintainer decision. UI integrations stay optional. Downstream
+applications own their schemas, workflows, and moderation.

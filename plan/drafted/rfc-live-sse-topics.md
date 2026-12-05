@@ -1,6 +1,6 @@
 # RFC: `live()` — SSE Topic Primitive (Declare-Once, Bind-Many)
 
-**Status**: Historical, partially implemented design. The single-node primitive shipped as `signal()` (`@app.signal` / `@app.derived` / `app.emit` + `signal()` / `signal_block()` / `signal_connect()` globals + the `/_chirp/live` merge stream + `rules_signals` contract; `src/chirp/realtime/signals.py`, `signal_globals.py`, `signal_stream.py`), with Lucky Cat migrated onto one connection. The §1–11 design below predates that build and uses the pre-ship working name `live()`; it is retained as a receipt, not current API guidance. **The public/plugin/config proposal in §12 was not accepted.** [RFC 023](../../docs/rfcs/023-private-signal-backplane.md), accepted by issue #678, now owns the bounded private memory/Redis multi-worker design. No backplane runtime is shipped yet.
+**Status**: Historical, partially implemented design. The single-node primitive shipped as `signal()` (`@app.signal` / `@app.derived` / `app.emit` + `signal()` / `signal_block()` / `signal_connect()` globals + the `/_chirp/live` merge stream + `rules_signals` contract; `src/chirp/realtime/signals.py`, `signal_globals.py`, `signal_stream.py`), with Lucky Cat migrated onto one connection. The §1–11 design below predates that build and uses the pre-ship working name `live()`; it is retained as a receipt, not current API guidance. **The public/plugin/config proposal in §12 was not accepted.** [RFC 023](../../docs/rfcs/023-private-signal-backplane.md), accepted by issue #678, now owns the bounded private memory/Redis multi-worker design. The [private runtime](../../src/chirp/realtime/signal_backplane.py) shipped in [#699](https://github.com/lbliii/chirp/issues/699).
 **Date**: 2026-06-12
 **Scope**: `src/chirp/realtime/`, `src/chirp/app/` (registry + state + compiler), `src/chirp/contracts/rules_sse.py` (+ a new `rules_live_topics.py`), `src/chirp/templating/macros/chirp/sse.html`, `examples/chirpui/lucky_cat/`
 **Related**: `plan/drafted/rfc-shared-store.md` (Option C — SSE-broadcast store; this RFC supersedes that phase), `plan/drafted/epic-fragment-only-sse.md`, `plan/drafted/epic-reactive-phase2.md`, `pounce-0-7-adoption.md` (HTTP/2 transport), chirp issue **#238** (dead-ticker class)
@@ -653,15 +653,14 @@ to 4 to **1**; boosted navigation always has free sockets.
 > existing or accepted behavior.** Its public `SignalBus`, new `AppConfig`
 > field, setter, transparent reconnect, and durable-mode proposals were rejected
 > for the first implementation. [RFC 023](../../docs/rfcs/023-private-signal-backplane.md)
-> is the accepted design. No adapter runtime exists in the tree today. Do **not**
-> cite this section as a feature or scaffold against it.
+> documents the private adapter implemented in #699. Use RFC 023 for runtime behavior.
 >
 > | | |
 > |---|---|
 > | **Section status** | Superseded by RFC 023 — **not implemented** |
 > | **Folder** | `plan/drafted/` (historical pre-acceptance receipt) |
-> | **Shipped today** | Only the **single-node** `signal()` primitive (§1–11 + §12.1's "shipped" rows). The backplane below is the opt-in upgrade. |
-> | **Gate** | Runtime implementation child [#699](https://github.com/lbliii/chirp/issues/699), using RFC 023's proof and collateral |
+> | **At the time of this proposal** | The single-node `signal()` primitive had shipped. Section 12 records the alternatives considered. |
+> | **Implementation** | [#699](https://github.com/lbliii/chirp/issues/699) implemented the private RFC 023 design. |
 >
 > **Status carry-over.** Section 1–11 describe the single-node `signal()`
 > primitive. That primitive **shipped** in the build session that produced this

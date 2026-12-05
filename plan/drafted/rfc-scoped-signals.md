@@ -4,7 +4,7 @@
 audience-keyed values, derived inheritance, and the `signal_scope` checks shipped;
 per-connection scope remains not now. The single-node history lives in
 `rfc-live-sse-topics.md`; [RFC 023](../../docs/rfcs/023-private-signal-backplane.md)
-owns the accepted, not-yet-shipped multi-worker data plane.
+documents the private multi-worker data plane implemented in [#699](https://github.com/lbliii/chirp/issues/699).
 
 ## Problem
 

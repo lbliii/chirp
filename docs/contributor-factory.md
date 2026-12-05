@@ -29,8 +29,8 @@ A maintainer can paste this into a new personal-account session:
 Use a direct source lookup for a named symbol. When the question crosses files, build the optional local graph and query a specific symbol. On the first build, uv can download the pinned public Graphify extractor and a separate standard CPython 3.13 interpreter for its parsers. Queries use local files. It reads committed Python and JavaScript under `src/chirp`. The ignored index records HEAD. Rebuild after changing commits and inspect the working diff for pending edits. [Source map](../scripts/source_map.py) · [Graphify](https://github.com/Graphify-Labs/graphify)
 
 ```sh
-python3 scripts/source_map.py build
-python3 scripts/source_map.py neighbors src/chirp/templating/render_plan.py --symbol build_render_plan
+uv run python scripts/source_map.py build
+uv run python scripts/source_map.py neighbors src/chirp/templating/render_plan.py --symbol build_render_plan
 ```
 
 For example, the map leads from `build_render_plan` to its caller `_render_composition` in `src/chirp/server/negotiation.py` and to sibling calls for executing and serializing that plan. Read the caller to see where it attaches the plan's headers to the HTTP response. Template lookup, runtime dispatch and browser behavior require their own evidence. [Response negotiation](../src/chirp/server/negotiation.py)
@@ -39,10 +39,14 @@ Chirp has two different package-boundary questions:
 
 | Direction | Run | What it establishes |
 | --- | --- | --- |
-| Chirp imports a sibling dependency | `uv run poe check-dependency-imports` | Scans the working production Python tree for private modules and symbols in the governed dependency set. It checks static absolute imports and directly spelled `importlib.import_module` calls with literal names, including literal relative names with a literal package. Dunder metadata such as `__version__` is allowed. The same command runs in preflight and PR CI. Use the dependency’s documented facade, or ask its owner for the missing public capability. |
+| Chirp imports a sibling dependency | `uv run poe check-dependency-imports` | Scans the working production Python tree for private modules and symbols in the governed dependency set. It also flags Kida’s deprecated `kida.environment.exceptions` shim and names the canonical `kida.exceptions` module. It checks static absolute imports and directly spelled `importlib.import_module` calls with literal names, including literal relative names with a literal package. Dunder metadata such as `__version__` is allowed. The same command runs in preflight and PR CI. Use the dependency’s documented facade, or ask its owner for the missing public capability. |
 | A downstream app reaches into Chirp | `uv run python scripts/private_api_ratchet.py` validates the checked-in ledger. Supply `--pinned --repo NAME=PATH` with a matching checkout to compare actual accesses. | Identifies the consumer, private surface and classification against the existing allowance. The ledger-only invocation validates records. A live downstream comparison requires its source. |
 
 The graph can point to a suspicious edge. The outward check can reject `from kida import _parser` even when no external package appears in the source map. Aliased dynamic loaders, computed runtime imports and private attributes reached through arbitrary objects need source inspection. A public-looking module name can also be outside a dependency's supported API. [Outward check](../scripts/check_dependency_imports.py) · [Downstream ratchet](../scripts/private_api_ratchet.py)
+
+For dependencies inside Chirp, follow the private import to the caller an application actually uses. Importing `Database` in a fresh interpreter should leave `chirp.contracts` unloaded. Calling `MCPClient.list_tools()` should leave `chirp.ai` unloaded both when HTTP succeeds and when its optional transport is missing. In both cases, a fresh process exposes work that an already-imported test module can conceal. [Import regressions](../tests/test_lazy_imports.py) · [MCP transport tests](../tests/test_tools/test_mcp_client.py)
+
+Private state can also couple two modules without an import. The migration-policy test runs the same app through ASGI lifespan and `TestClient` with migrations enabled and disabled. It checks how many times the migration actually runs. This catches a second implementation of startup that drifts from production. [Lifespan tests](../tests/test_app/test_lifespan.py)
 
 ## Challenge a “machine-backed” invariant
 

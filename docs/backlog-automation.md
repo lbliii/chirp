@@ -53,6 +53,9 @@ parent fields and links are descriptive only.
 - Sagas and epics contain outcomes, cross-child exit gates, boundaries, and
   decisions. They do not contain `- [ ] #N` child-status lists.
 - A task with unresolved dependencies or approval is not `ready`.
+- An internally blocked leaf needs an open native blocker. When its last blocker
+  closes, the doctor flags the leaf for review. Check the decision and remaining
+  work before changing its state. External dependencies use `upstream-blocked`.
 - A fully blocked parent names the blocker and a concrete revisit trigger.
 - An accepted RFC records its decision, opens a separate implementation epic
   and bounded task children when needed, then closes as a decision issue.

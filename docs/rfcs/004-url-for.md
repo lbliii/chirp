@@ -1,6 +1,6 @@
 # RFC 004: `url_for` — Route Reversal for Templates and Handlers
 
-**Status:** Draft
+**Status:** Historical design. Route reversal is implemented. See the [public-path tests](../../tests/test_url_for.py).
 **Author:** (proposal)
 **Created:** 2026-04-23
 **Depends on:** RFC 003 (named routes)

@@ -1,6 +1,6 @@
 # RFC: RAG integration strategy — optional plugin, not in-core vector store
 
-**Status**: Accepted design gate for Phase 3 epic #423 / issue #439. Implementation tracked in #440.
+**Status**: Accepted design gate for Phase 3 epic #423 / issue #439. The [optional implementation proposal](https://github.com/lbliii/chirp/issues/440) was closed as not planned.
 **Date**: 2026-06-22
 **Scope**: `chirp.ai.streaming`, optional `chirp-rag` / LlamaIndex bridge, examples, contract checks (if any)
 **Related**: #420 (AI saga), #423 (Phase 3), #440 (vector plugin), `plan/drafted/rfc-ai-friendly-chirp.md`

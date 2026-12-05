@@ -1,6 +1,6 @@
 # Plan: Pounce 0.7 Adoption
 
-**Status**: Drafted for implementation
+**Status**: Historical adoption record. Six of seven sections below record completed work. The security-facing configuration section records its deferral. Current dependency floors live in [pyproject.toml](../../pyproject.toml).
 **Created**: 2026-05-10
 **Source**: Pounce 0.7.0 release, steward consultation, local Chirp/Pounce audit
 **Dependency floor**: `bengal-pounce>=0.7.0`
