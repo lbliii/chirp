@@ -52,8 +52,11 @@ class TestToolsHitlExample:
                 body=f"_csrf_token={token}".encode(),
                 headers=_session_headers(cookie),
             )
-            result = await client.sse("/agent/stream", max_events=1, timeout=2.0)
+            result = await client.sse(
+                "/agent/stream", max_events=1, timeout=2.0, request_type="partial"
+            )
             assert result.events
+            assert result.events[0].data.startswith('<hx-partial hx-target="#approval-region"')
             assert "delete_all_notes" in result.events[0].data
             assert "Approve" in result.events[0].data
 
@@ -72,10 +75,12 @@ class TestToolsHitlExample:
                 body=f"_csrf_token={token}".encode(),
                 headers=_session_headers(cookie),
             )
-            pause = await client.sse("/agent/stream", max_events=1, timeout=2.0)
+            pause = await client.sse(
+                "/agent/stream", max_events=1, timeout=2.0, request_type="partial"
+            )
             approval_id = re.search(r'name="approval_id" value="([^"]+)"', pause.events[0].data)
             assert approval_id is not None
-            await client.post(
+            decision = await client.post(
                 "/agent/resume",
                 body=(
                     f"approval_id={approval_id.group(1)}&decision=approve&_csrf_token={token}"
@@ -83,11 +88,15 @@ class TestToolsHitlExample:
                 headers=_session_headers(cookie),
             )
             resume = await client.sse(
-                f"/agent/resume/stream?approval_id={approval_id.group(1)}&decision=approve",
+                "/agent/resume/stream",
                 max_events=3,
                 timeout=2.0,
+                request_type="partial",
+                headers=_session_headers(_extract_cookie(decision)),
             )
             combined = "\n".join(event.data for event in resume.events)
+            assert 'hx-target="#agent-reply"' in combined
+            assert 'hx-target="#note-list" hx-swap="outerHTML"' in combined
             assert "All notes cleared" in combined
             index = await client.get("/")
             assert "Temporary" not in index.text
@@ -107,20 +116,45 @@ class TestToolsHitlExample:
                 body=f"_csrf_token={token}".encode(),
                 headers=_session_headers(cookie),
             )
-            pause = await client.sse("/agent/stream", max_events=1, timeout=2.0)
+            pause = await client.sse(
+                "/agent/stream", max_events=1, timeout=2.0, request_type="partial"
+            )
             approval_id = re.search(r'name="approval_id" value="([^"]+)"', pause.events[0].data)
             assert approval_id is not None
-            await client.post(
+            forged = await client.get(
+                f"/agent/resume/stream?approval_id={approval_id.group(1)}&decision=approve",
+                headers=_session_headers(cookie),
+            )
+            assert forged.status == 403
+
+            invalid = await client.post(
+                "/agent/resume",
+                data={
+                    "approval_id": approval_id.group(1),
+                    "decision": "unexpected",
+                    "_csrf_token": token,
+                },
+                headers=_session_headers(cookie),
+            )
+            assert invalid.status == 400
+
+            decision = await client.post(
                 "/agent/resume",
                 body=(
                     f"approval_id={approval_id.group(1)}&decision=deny&_csrf_token={token}"
                 ).encode(),
                 headers=_session_headers(cookie),
             )
-            await client.sse(
-                f"/agent/resume/stream?approval_id={approval_id.group(1)}&decision=deny",
-                max_events=2,
+            decision_headers = _session_headers(_extract_cookie(decision))
+            resume = await client.sse(
+                "/agent/resume/stream?approval_id=ignored&decision=approve",
+                max_events=3,
                 timeout=2.0,
+                request_type="partial",
+                headers=decision_headers,
             )
+            assert "Tool call denied. Notes unchanged." in resume.events[0].data
+            replay = await client.get("/agent/resume/stream", headers=decision_headers)
+            assert replay.status == 409
             index = await client.get("/")
             assert "Temporary" in index.text

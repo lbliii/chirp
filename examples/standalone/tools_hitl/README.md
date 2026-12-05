@@ -1,14 +1,16 @@
 # Tool HITL example
 
-Human-in-the-loop approval for dangerous agent tool calls.
+Human approval for a simulated agent that can delete this example’s in-memory notes.
+The example uses a deterministic model stub and calls no external model.
 
 ## What it shows
 
 - `@app.tool(..., approval_required=True)` on a destructive tool
 - `AgentRun` pauses with `StreamToolApprovalEvent` until a human decides
 - `InMemoryToolApprovalStore` for the demo (use `SessionToolApprovalStore` in multi-user production)
-- CSRF-protected approve/deny forms (same pattern as production apps)
-- SSE fragments for approval dialog and resumed agent output
+- CSRF-protected approve/deny forms save the decision in the session. The resume
+  stream reads that decision from the session.
+- Managed htmx SSE targets the approval dialog, agent reply, and notes separately
 
 ## Run
 
