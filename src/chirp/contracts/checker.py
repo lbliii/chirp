@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 
 from kida import Environment
 
+from chirp.errors import ConsumedAppError
 from chirp.routing.router import _route_path_has_flask_syntax
 
 from .declarations import FormContract, FragmentContract, SSEContract
@@ -519,6 +520,16 @@ def check_hypermedia_surface(app: App, *, deploy: bool = False) -> CheckResult:
     result = CheckResult()
     try:
         snapshot = _build_snapshot(app)
+    except ConsumedAppError as exc:
+        result.issues.append(
+            ContractIssue(
+                severity=Severity.ERROR,
+                category="setup",
+                message="Run contract checks on the parent app that mounted this app.",
+                details=str(exc),
+            )
+        )
+        return result
     except RuntimeError:
         result.issues.append(
             ContractIssue(

@@ -40,6 +40,9 @@ from typing import Any, TypedDict
 from chirp.http.request import Request
 from chirp.http.response import Response
 from chirp.tools._validation import ToolArgumentsError
+from chirp.tools.protocol import LEGACY_OFFRAMP_UNTIL as _LEGACY_OFFRAMP_UNTIL
+from chirp.tools.protocol import LEGACY_PROTOCOL_VERSION as _LEGACY_PROTOCOL_VERSION
+from chirp.tools.protocol import MCP_VERSION as _MCP_VERSION
 from chirp.tools.registry import ToolRegistry
 
 # Reserved ``_meta`` keys (MCP 2026-07-28 RequestMetaObject)
@@ -57,10 +60,6 @@ _HEADER_MISMATCH_CODE = -32020
 _METHODS_REQUIRING_NAME = frozenset({"tools/call", "resources/read", "prompts/get"})
 _BASE64_SENTINEL = re.compile(r"^=\?base64\?(?P<data>.+)\?=$")
 
-# Legacy handshake-era protocol (pre-stateless). Bridged until offramp date.
-_LEGACY_PROTOCOL_VERSION = "2024-11-05"
-# 12 months after 2026-07-28 per MCP feature-lifecycle deprecation policy.
-_LEGACY_OFFRAMP_UNTIL = "2027-07-28"
 _LEGACY_HANDSHAKE_METHODS = frozenset({"initialize", "notifications/initialized"})
 
 
@@ -106,9 +105,6 @@ class McpRequestMeta:
     client_capabilities: dict[str, Any] | None
     raw: dict[str, Any]
 
-
-# MCP protocol version
-_MCP_VERSION = "2026-07-28"
 
 # Protocol versions this server negotiates on ``initialize`` (newest legacy first,
 # then modern).  A client that requests one of these gets it echoed back.

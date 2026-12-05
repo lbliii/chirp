@@ -26,6 +26,10 @@ class ConfigurationError(ChirpError):
     """
 
 
+class ConsumedAppError(RuntimeError):
+    """A mounted child app was asked to run independently of its parent."""
+
+
 class BlockNotFoundError(ChirpError, KeyError):
     """A named template block does not exist in the target template.
 

@@ -1,5 +1,7 @@
 """Contract surfacing for the MCP legacy-client offramp (#967)."""
 
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -10,6 +12,31 @@ from chirp.contracts.rules_mcp_legacy import check_mcp_legacy_offramp
 from chirp.contracts.types import Severity
 from chirp.tools.events import ToolEventBus
 from chirp.tools.registry import compile_tools
+
+
+def test_checking_apps_with_and_without_tools_does_not_import_the_mcp_handler() -> None:
+    code = """
+import sys
+
+from chirp.contracts import check_hypermedia_surface
+assert "chirp.tools.handler" not in sys.modules, "importing contracts loaded the MCP handler"
+
+from chirp import App, AppConfig
+
+def ping() -> str:
+    return "pong"
+
+for has_tools in (False, True):
+    app = App(AppConfig(skip_contract_checks=True, mcp_path="/remote-tools"))
+    if has_tools:
+        app.tool("ping", description="Ping")(ping)
+    app.freeze()
+    result = check_hypermedia_surface(app)
+    routes = [issue.route for issue in result.issues if issue.category == "mcp_legacy"]
+    assert routes == (["/remote-tools"] if has_tools else []), routes
+    assert "chirp.tools.handler" not in sys.modules, f"checking app with {has_tools=} loaded handler"
+"""
+    subprocess.run([sys.executable, "-c", code], check=True)
 
 
 @pytest.mark.issue(967)

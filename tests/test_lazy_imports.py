@@ -181,6 +181,46 @@ def test_data_and_contracts_import_independently(statement: str, unrelated_packa
     assert unrelated_package not in _modules_after(statement)
 
 
+def test_contract_types_do_not_load_checks_or_rendering() -> None:
+    modules = _modules_after("from chirp import Severity")
+    assert modules.isdisjoint(
+        {
+            "chirp.app",
+            "chirp.contracts.checker",
+            "chirp.contracts.surface_diff",
+            "chirp.server",
+            "chirp.webmcp",
+            "kida",
+        }
+    )
+    assert not any(name.startswith("chirp.contracts.rules_") for name in modules)
+
+
+def test_finding_git_root_does_not_load_the_contract_checker() -> None:
+    modules = _modules_after(
+        "from chirp.contracts import find_git_root; assert find_git_root().is_dir()"
+    )
+    assert "chirp.contracts.checker" not in modules
+
+
+def test_contract_exports_are_discoverable_and_keep_their_identity() -> None:
+    code = """
+from importlib import import_module
+import sys
+import chirp.contracts as contracts
+
+assert set(contracts.__all__) <= set(dir(contracts))
+assert "chirp.contracts.checker" not in sys.modules
+from chirp.contracts import *
+for name in contracts.__all__:
+    obj = globals()[name]
+    assert obj is getattr(contracts, name), name
+    assert obj.__module__ != "chirp.contracts", name
+    assert obj is getattr(import_module(obj.__module__), name), name
+"""
+    subprocess.run([sys.executable, "-c", code], check=True)
+
+
 def test_html_inject_does_not_import_the_asgi_response_sender() -> None:
     assert "chirp.server.sender" not in _modules_after("from chirp.middleware import HTMLInject")
 

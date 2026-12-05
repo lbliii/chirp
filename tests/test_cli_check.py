@@ -2,6 +2,7 @@
 
 import importlib.util
 import json
+import sys
 import types
 from pathlib import Path
 from unittest.mock import MagicMock
@@ -41,6 +42,34 @@ def fake_check(monkeypatch: pytest.MonkeyPatch) -> tuple[MagicMock, CheckResult,
 
 
 class TestChirpCheck:
+    def test_check_mounted_child_names_the_parent(
+        self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        child = App()
+
+        @child.route("/status")
+        def status() -> str:
+            return "ok"
+
+        parent = App()
+        parent.mount_app("/tools", child)
+        module = types.ModuleType("_mounted_check_app")
+        vars(module).update(child=child, parent=parent)
+        monkeypatch.setitem(sys.modules, module.__name__, module)
+
+        with pytest.raises(SystemExit) as error:
+            main(["check", "_mounted_check_app:child", "--json"])
+        assert error.value.code == 1
+        issues = json.loads(capsys.readouterr().out)["issues"]
+        (setup,) = [issue for issue in issues if issue["category"] == "setup"]
+        assert "parent" in setup["message"]
+        assert "/tools" in setup["details"]
+
+        main(["check", "_mounted_check_app:parent", "--json"])
+        parent_result = json.loads(capsys.readouterr().out)
+        assert parent_result["routes_checked"] >= 1
+        assert all(issue["category"] != "setup" for issue in parent_result["issues"])
+
     def test_successful_check(self, fake_check: tuple[MagicMock, CheckResult, App]) -> None:
         """check exits cleanly when the structured result succeeds."""
         collector, _, app = fake_check

@@ -10,7 +10,7 @@ from kida import Environment
 from chirp._internal.asgi import Receive, Scope, Send
 from chirp.config import AppConfig
 from chirp.contracts.types import Severity
-from chirp.errors import ConfigurationError
+from chirp.errors import ConfigurationError, ConsumedAppError
 from chirp.pages.types import LayoutChain, LayoutPreset, OutletSwapMode, Section
 from chirp.templating.fragment_target_registry import PageShellContract
 from chirp.templating.integration import render_fragment, render_template
@@ -1165,7 +1165,7 @@ class App:
                 "and cannot be frozen or run independently. Serve requests through "
                 "the parent app, or remove the mount_app call to keep this app standalone."
             )
-            raise RuntimeError(msg)
+            raise ConsumedAppError(msg)
         with self._freeze_lock:
             if self._runtime_state.frozen:
                 return
