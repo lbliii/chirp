@@ -216,7 +216,7 @@ class APIKeyMiddleware:
 # ---------------------------------------------------------------------------
 
 app = App(
-    config=AppConfig(template_dir=TEMPLATES_DIR, debug=True),
+    config=AppConfig(template_dir=TEMPLATES_DIR, debug=True, htmx=True),
     db=f"sqlite:///{DB_PATH}",
     migrations=str(MIGRATIONS_DIR),
 )
@@ -324,9 +324,16 @@ async def pokemon_detail(pokemon_id: int, request: Request):
         "SELECT id FROM pokemon WHERE id > ? ORDER BY id ASC LIMIT 1", pokemon_id
     )
 
+    browse = {
+        "q": request.query.get("q"),
+        "type": request.query.get("type"),
+        "view": request.query.get("view"),
+        "page": request.query.get_int("page", default=1),
+    }
     return Page(
         "pokedex.html",
         "pokemon_detail",
+        browse=browse,
         detail=pokemon,
         prev_id=prev_id,
         next_id=next_id,

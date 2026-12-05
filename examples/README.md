@@ -77,7 +77,7 @@ Use `examples/chirpui` when you want to learn or validate:
 - [DevTools](standalone/devtools_htmx4/) exercises the managed default alongside
   explicitly pinned 2.x and beta browser fixtures. The managed counter also
   ships a separate, runnable 2.0.10 rollback app.
-- Some examples own their browser assets. [Pokédex](standalone/pokedex/) pins htmx 2.0.10 in its template.
+- Some examples own their browser assets.
   [LLM Minimal](standalone/llm_minimal/),
   and other legacy SSE examples use that core with the standalone SSE extension.
   Their `sse-connect`, named `sse-swap` listeners, and `sse-close` use the legacy
