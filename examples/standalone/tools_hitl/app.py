@@ -28,7 +28,9 @@ _notes: list[dict[str, Any]] = []
 _lock = threading.Lock()
 _next_id = 1
 
-config = AppConfig(template_dir=TEMPLATES_DIR, worker_mode="async")
+config = AppConfig(
+    template_dir=TEMPLATES_DIR, worker_mode="async", htmx=True, sse_close_event="close"
+)
 app = App(config=config)
 _secret = os.environ.get("SESSION_SECRET_KEY", "dev-only-not-for-production")
 app.add_middleware(SessionMiddleware(SessionConfig(secret_key=_secret)))
@@ -89,7 +91,12 @@ class _DemoLLM:
         *,
         system: str | None = None,
     ) -> AsyncIterator[StreamEvent]:
-        if any(m.get("role") == "tool" for m in messages):
+        result = next((m["content"] for m in reversed(messages) if m.get("role") == "tool"), "")
+        if result == "Error: tool call denied by user":
+            yield TokenEvent(text="Tool call denied. Notes unchanged.")
+        elif result.startswith("Error:"):
+            yield TokenEvent(text="The tool could not clear the notes.")
+        elif result:
             yield TokenEvent(text="All notes cleared.")
         yield DoneEvent()
 
@@ -119,14 +126,20 @@ async def _events_to_fragments(events: AsyncIterator[StreamEvent]) -> AsyncItera
             yield Fragment(
                 "notes.html",
                 "approval_dialog",
+                target="approval-region",
+                swap="innerHTML",
                 approval_id=event.approval_id,
                 tool_name=event.name,
                 arguments=event.arguments,
             )
         elif isinstance(event, TokenEvent):
-            yield Fragment("notes.html", "agent_reply", text=event.text)
+            yield Fragment(
+                "notes.html", "agent_reply", target="agent-reply", swap="beforeend", text=event.text
+            )
         elif isinstance(event, DoneEvent):
-            yield Fragment("notes.html", "note_list", notes=list_notes())
+            yield Fragment(
+                "notes.html", "note_list", target="note-list", swap="outerHTML", notes=list_notes()
+            )
 
 
 @app.tool("add_note", description="Add a note.")
@@ -199,31 +212,38 @@ async def agent_stream() -> EventStream:
 
 
 @app.route("/agent/resume", methods=["POST"], name="agent.resume")
-async def resume_agent(request: Request) -> Fragment:
+async def resume_agent(request: Request) -> Fragment | tuple[str, int]:
     from chirp.middleware.sessions import get_session
 
     form = await request.form()
+    approval_id = (form.get("approval_id") or "").strip()
+    decision = (form.get("decision") or "").strip()
+    if not approval_id or decision not in ("approve", "deny"):
+        return ("A valid approval decision is required", 400)
+
     session = get_session()
-    session["agent_resume"] = {
-        "approval_id": (form.get("approval_id") or "").strip(),
-        "decision": (form.get("decision") or "").strip(),
-    }
+    session["agent_resume"] = {"approval_id": approval_id, "decision": decision}
     return Fragment("notes.html", "agent_panel", stream_url="/agent/resume/stream")
 
 
 @app.route("/agent/resume/stream", referenced=True)
-async def resume_stream(request: Request) -> EventStream:
+async def resume_stream() -> EventStream | tuple[str, int]:
     from chirp.middleware.sessions import get_session
 
     session = get_session()
-    payload = session.pop("agent_resume", {}) or {}
-    approval_id = (request.query.get("approval_id") or payload.get("approval_id") or "").strip()
-    decision = (request.query.get("decision") or payload.get("decision") or "").strip()
-    approval_store = _approval_store_for_agent()
+    payload = session.pop("agent_resume", None)
+    if payload is None:
+        return ("Submit an approval decision before resuming", 403)
 
-    if decision == "approve":
+    approval_id = payload["approval_id"]
+    approval_store = _approval_store_for_agent()
+    approval = await approval_store.get(approval_id)
+    if approval is None or approval.status != "pending":
+        return ("This approval is no longer pending", 409)
+
+    if payload["decision"] == "approve":
         await approval_store.mark_approved(approval_id)
-    elif decision == "deny":
+    else:
         await approval_store.mark_denied(approval_id)
 
     agent = _get_agent(approval_store=approval_store)
