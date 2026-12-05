@@ -1,0 +1,1 @@
+Static export now replaces the declared live block even when another block renders identical HTML. When a block cannot be located reliably, the exporter reports the affected page and keeps its original live content.

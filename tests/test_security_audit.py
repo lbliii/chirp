@@ -390,3 +390,40 @@ def test_secure_stack_appends_audit_as_outermost_leg() -> None:
     # Without audit, no AuditMiddleware leg is added.
     plain = [type(mw).__name__ for mw in secure_stack(config)]
     assert "AuditMiddleware" not in plain
+
+
+@pytest.mark.parametrize(
+    ("content", "consume", "expected"),
+    [(b"note", True, "--b\r\nREDACTED"), (b"note", False, None), (b"\xff", True, "binary")],
+)
+async def test_audit_multipart_uses_cached_prefix_without_materializing(content, consume, expected):
+    raw = b'--b\r\nContent-Disposition: form-data; name="x"\r\n\r\n' + content + b"\r\n--b--\r\n"
+    cap = len(raw) if expected == "binary" else len(b"--b\r\nContent")
+    events = []
+    seen = []
+    set_security_event_sink(events.append)
+    try:
+        app = App(AppConfig(audit_sink="custom", upload_spool_threshold=1))
+        app.add_middleware(
+            AuditMiddleware(
+                AuditConfig(level="request", max_body_bytes=cap, redact_patterns=("Content",))
+            )
+        )
+
+        @app.route("/", methods=["POST"])
+        async def receive_form(request):
+            if consume:
+                await request.form()
+            seen.append(request)
+            return "ok"
+
+        async with TestClient(app) as client:
+            response = await client.post(
+                "/", body=raw, headers={"Content-Type": "multipart/form-data; boundary=b"}
+            )
+        assert response.status == 200
+    finally:
+        set_security_event_sink(None)
+    body = _http_events(events)[0].details["body"]
+    assert body == (f"<{len(raw)} bytes, non-utf8>" if expected == "binary" else expected)
+    assert "_body" not in seen[0]._cache

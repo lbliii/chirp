@@ -16,14 +16,16 @@ URL-encoded forms use stdlib ``urllib.parse`` — no extra dependency.
 """
 
 import contextlib
-from collections.abc import Callable, Iterator, Mapping
-from dataclasses import dataclass
+import shutil
+from collections.abc import AsyncIterable, Callable, Iterator, Mapping
+from dataclasses import dataclass, field
 from dataclasses import fields as dc_fields
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from enum import Enum
 from pathlib import Path
 from tempfile import SpooledTemporaryFile
+from threading import Lock
 from typing import (
     IO,
     Annotated,
@@ -35,6 +37,9 @@ from typing import (
     overload,
 )
 from uuid import UUID
+
+from anyio import CancelScope, create_task_group
+from anyio.to_thread import run_sync
 
 from chirp.templating.returns import ValidationError
 from chirp.validation import Validator, validate
@@ -86,6 +91,7 @@ class UploadFile:
     content_type: str
     size: int
     _spool: IO[bytes]
+    _io_lock: Lock = field(default_factory=Lock, init=False, repr=False, compare=False)
 
     @classmethod
     def from_bytes(
@@ -112,8 +118,12 @@ class UploadFile:
 
     async def read(self) -> bytes:
         """Return the full file content as bytes."""
-        self._spool.seek(0)
-        return self._spool.read()
+        return await run_sync(self._read)
+
+    def _read(self) -> bytes:
+        with self._io_lock:
+            self._spool.seek(0)
+            return self._spool.read()
 
     async def save(self, path: Path) -> None:
         """Write the file content to ``path``, streaming in fixed-size chunks.
@@ -142,13 +152,13 @@ class UploadFile:
             raise ValueError(msg)
         safe_name = _sanitize_upload_filename(path.name)
         dest = path.with_name(safe_name)
-        self._spool.seek(0)
-        with open(dest, "wb") as out:
-            while True:
-                chunk = self._spool.read(_SAVE_CHUNK_SIZE)
-                if not chunk:
-                    break
-                out.write(chunk)
+        await run_sync(self._copy_to, dest)
+
+    def _copy_to(self, dest: Path) -> None:
+        with self._io_lock:
+            self._spool.seek(0)
+            with open(dest, "wb") as out:
+                shutil.copyfileobj(self._spool, out, length=_SAVE_CHUNK_SIZE)
 
     @property
     def spilled_to_disk(self) -> bool:
@@ -176,8 +186,17 @@ class UploadFile:
         Idempotent and exception-safe — called by the request teardown to
         avoid leaking file descriptors / temp files after the response.
         """
-        with contextlib.suppress(Exception):
-            self._spool.close()
+        self._close(blocking=True)
+
+    def _close(self, *, blocking: bool) -> bool:
+        if not self._io_lock.acquire(blocking=blocking):
+            return False
+        try:
+            with contextlib.suppress(Exception):  # silent: close the remaining uploads
+                self._spool.close()
+        finally:
+            self._io_lock.release()
+        return True
 
     def __repr__(self) -> str:
         return f"UploadFile({self.filename!r}, {self.content_type!r}, {self.size} bytes)"
@@ -296,8 +315,22 @@ class FormData(Mapping[str, str]):
         """Return all values for *key* (checkboxes, multi-selects)."""
         return list(self._data.get(key, []))
 
+    async def _close_after_response(self) -> None:
+        for upload in self._files.values():
+            if not upload._close(blocking=False):
+                # A cancelled read/save can still own the spool on its worker.
+                # A separate shielded task finishes cleanup even if the server
+                # cancels the request again while it waits for that worker.
+                async def finish_close() -> None:
+                    with CancelScope(shield=True):
+                        await run_sync(self.close)
+
+                async with create_task_group() as tasks:
+                    tasks.start_soon(finish_close)
+                return
+
     def close(self) -> None:
-        """Close all uploaded-file spools (request teardown hook)."""
+        """Close all uploaded-file spools."""
         for upload in self._files.values():
             upload.close()
 
@@ -733,7 +766,7 @@ def _parse_urlencoded(body: bytes) -> FormData:
 
 
 async def _parse_multipart(
-    body: bytes,
+    body: bytes | AsyncIterable[bytes],
     content_type: str,
     *,
     max_parts: int | None = None,
@@ -752,6 +785,7 @@ async def _parse_multipart(
     ``PayloadTooLarge`` if ``max_parts`` or ``max_total_size`` is exceeded.
     """
     from chirp.errors import ConfigurationError, PayloadTooLarge
+    from chirp.http._body_replay import CHUNK_SIZE
 
     try:
         from python_multipart.multipart import parse_options_header
@@ -789,6 +823,8 @@ async def _parse_multipart(
     current_filename: str | None = None
     part_count = 0
     total_size = 0
+    header_field = bytearray()
+    header_value = bytearray()
 
     def on_part_begin() -> None:
         nonlocal current_headers, current_data, current_spool, current_size
@@ -823,6 +859,9 @@ async def _parse_multipart(
     def on_part_end() -> None:
         nonlocal current_field_name, current_filename, current_spool
         if current_field_name is None:
+            if current_spool is not None:
+                current_spool.close()
+                current_spool = None
             return
 
         if current_filename is not None:
@@ -832,25 +871,33 @@ async def _parse_multipart(
             if spool is None:
                 spool = SpooledTemporaryFile(max_size=spool_threshold)  # noqa: SIM115 — spool outlives callback
             spool.seek(0)
+            previous = files.get(current_field_name)
+            if previous is not None:
+                previous.close()
             files[current_field_name] = UploadFile(
                 filename=current_filename,
                 content_type=ct,
                 size=current_size,
                 _spool=spool,
             )
+            current_spool = None
         else:
             # Regular field
             value = current_data.decode("utf-8", errors="replace")
             data.setdefault(current_field_name, []).append(value)
 
     def on_header_field(hdata: bytes, start: int, end: int) -> None:
-        # Header field name — store temporarily
-        current_headers["_pending_field"] = hdata[start:end].decode("latin-1").lower()
+        header_field.extend(hdata[start:end])
 
     def on_header_value(hdata: bytes, start: int, end: int) -> None:
+        header_value.extend(hdata[start:end])
+
+    def on_header_end() -> None:
         nonlocal current_field_name, current_filename
-        field = current_headers.pop("_pending_field", "")
-        value = hdata[start:end].decode("latin-1")
+        field = header_field.decode("latin-1").lower()
+        value = header_value.decode("latin-1")
+        header_field.clear()
+        header_value.clear()
         current_headers[field] = value
 
         # Extract field name and filename from Content-Disposition
@@ -869,11 +916,30 @@ async def _parse_multipart(
         "on_part_end": on_part_end,
         "on_header_field": on_header_field,
         "on_header_value": on_header_value,
+        "on_header_end": on_header_end,
     }
 
     # MultipartCallbacks is TypedDict under TYPE_CHECKING only — not importable at runtime.
     parser = MultipartParser(boundary, cast(Any, callbacks))
-    parser.write(body)
-    parser.finalize()
 
-    return FormData(data, files)
+    def write(chunk: bytes) -> None:
+        for start in range(0, len(chunk), CHUNK_SIZE):
+            parser.write(chunk[start : start + CHUNK_SIZE])
+
+    try:
+        if isinstance(body, bytes):
+            write(body)
+        else:
+            async for chunk in body:
+                write(chunk)
+        parser.finalize()
+        return FormData(data, files)
+    except BaseException:
+        for upload in files.values():
+            upload.close()
+        raise
+    finally:
+        # finalize() on older python-multipart releases permits incomplete EOF.
+        # The unfinished part never belongs to FormData.
+        if current_spool is not None:
+            current_spool.close()

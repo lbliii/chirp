@@ -20,11 +20,17 @@ from contextvars import ContextVar
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
+from uuid import uuid4
 
 from chirp.app.diagnostics import route_table
 from chirp.server.fragment_dispatch import fragment_url
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from kida import Environment
+    from kida import Template as KidaTemplate
+
     from chirp.app import App
     from chirp.live_blocks import LiveBlockSpec
 
@@ -528,25 +534,17 @@ def _enumerate_urls(app: App) -> tuple[list[str], list[str], list[str]]:
     return urls, skipped, warnings
 
 
-def _live_blocks_for_url(app: App, url: str) -> list[tuple[str, LiveBlockSpec]]:
-    """Return ``(route_path, spec)`` for live blocks matching *url*.
-
-    An empty list means this URL has no live-block rewrites to apply.
-    """
-    live_blocks = getattr(app._mutable_state, "live_blocks", None)
-    if not live_blocks:
-        return []
+def _live_blocks_for_url(app: App, url: str) -> tuple[LiveBlockSpec, ...]:
+    """Resolve concrete export URLs against the registered route pattern."""
+    live_blocks = app._mutable_state.live_blocks
     router = app._runtime_state.router
-    if router is None:
-        return []
+    if not live_blocks or router is None:
+        return ()
     try:
         match = router.match("GET", url)
     except Exception:
-        return []
-    route_path = match.route.path
-    return [
-        (route_path, spec) for (route, _block), spec in live_blocks.items() if route == route_path
-    ]
+        return ()
+    return tuple(spec for spec in live_blocks.values() if spec.route == match.route.path)
 
 
 def _live_placeholder_html(url: str, spec: LiveBlockSpec) -> str:
@@ -563,53 +561,210 @@ def _live_placeholder_html(url: str, spec: LiveBlockSpec) -> str:
     )
 
 
-def _apply_live_blocks(
-    html: str,
-    url: str,
-    app: App,
-    captures: list[tuple[str, dict[str, Any]]],
-    errors: list[str],
-) -> str:
-    """Rewrite declared live blocks in *html* as htmx placeholders.
+@dataclass(frozen=True, slots=True)
+class _LiveSpan:
+    start: int
+    end: int
+    spec: LiveBlockSpec
 
-    Matches *url* to a registered route, then for each live block declared on
-    that route renders it in isolation with the captured template context and
-    replaces the exact string match in *html*. No-op when nothing matches.
-    """
-    specs = _live_blocks_for_url(app, url)
-    if not specs or not captures:
-        return html
 
-    env = app._runtime_state.kida_env
-    if env is None:
-        return html
+def _unique_offset(text: str, part: str) -> int | None:
+    start = text.find(part)
+    if start < 0 or text.find(part, start + 1) >= 0:
+        return None
+    return start
 
-    # Use the first captured (template, context) pair — this is the leaf
-    # template rendered for the route (see render_plan._capture_render).
-    template_name, context = captures[0]
-    try:
-        template = env.get_template(template_name)
-    except Exception as exc:
-        errors.append(f"LIVE_BLOCK {url}: could not load template {template_name!r}: {exc}")
-        return html
 
-    for _, spec in specs:
-        try:
-            block_html = template.render_block(spec.block, context)
-        except Exception as exc:
-            errors.append(f"LIVE_BLOCK {url}: render_block('{spec.block}') failed: {exc}")
-            continue
-        if not block_html:
-            errors.append(
-                f"LIVE_BLOCK {url}: block '{spec.block}' rendered empty; skipping rewrite"
+def _live_spans(
+    template: KidaTemplate,
+    context: dict[str, Any],
+    leaf: str,
+    root_block: str | None,
+    specs: tuple[LiveBlockSpec, ...],
+) -> list[_LiveSpan]:
+    """Verify each named override against the leaf that actually rendered."""
+    nonce = uuid4().hex
+    markers = {spec.block: f"<!--{nonce}-{i}-->" for i, spec in enumerate(specs)}
+    witness = template.render_with_blocks(markers, context)
+
+    # Filesystem layout composition renders one named root from the leaf.
+    # Establish that root's boundaries in the witness's full-template coordinates.
+    prefix = suffix = ""
+    if root_block is not None:
+        root_marker = f"<!--{nonce}-root-->"
+        root_witness = template.render_with_blocks({root_block: root_marker}, context)
+        if _unique_offset(root_witness, root_marker) is None:
+            raise ValueError(f"cannot identify one rendered page block '{root_block}'")
+        prefix, _, suffix = root_witness.partition(root_marker)
+
+    expected = prefix + leaf + suffix
+    locations = []
+    for spec in specs:
+        marker = markers[spec.block]
+        offset = _unique_offset(witness, marker)
+        if offset is None:
+            raise ValueError(
+                f"block '{spec.block}' must occur once in the rendered page and outside "
+                "other declared live blocks"
             )
-            continue
-        if block_html not in html:
-            errors.append(f"LIVE_BLOCK {url}: block '{spec.block}' content not found in page HTML")
-            continue
-        placeholder = _live_placeholder_html(url, spec)
-        html = html.replace(block_html, placeholder, 1)
-    return html
+        locations.append((offset, marker, spec))
+
+    spans: list[_LiveSpan] = []
+    old_end = new_end = 0
+    for offset, marker, spec in sorted(locations, key=lambda item: item[0]):
+        gap = witness[old_end:offset]
+        body = leaf if spec.block == root_block else template.render_block(spec.block, context)
+        if not body:
+            raise ValueError(f"block '{spec.block}' rendered empty")
+        start = new_end + len(gap)
+        end = start + len(body)
+        if (
+            not expected.startswith(gap, new_end)
+            or not expected.startswith(body, start)
+            or start < len(prefix)
+            or end > len(prefix) + len(leaf)
+        ):
+            raise ValueError(f"cannot verify block '{spec.block}' against the rendered page")
+        spans.append(_LiveSpan(start - len(prefix), end - len(prefix), spec))
+        old_end = offset + len(marker)
+        new_end = end
+    if expected[new_end:] != witness[old_end:]:
+        raise ValueError("the template changed while verifying its live blocks")
+    return spans
+
+
+def _map_insertion(
+    spans: list[_LiveSpan], earliest: int, latest: int, extra: int
+) -> list[_LiveSpan]:
+    located = []
+    for span in spans:
+        if latest <= span.start:
+            shift = extra
+        elif earliest >= span.end:
+            shift = 0
+        else:
+            raise ValueError(f"middleware insertion overlaps live block '{span.spec.block}'")
+        located.append(_LiveSpan(span.start + shift, span.end + shift, span.spec))
+    return located
+
+
+def _response_spans(page: str, html: str, spans: list[_LiveSpan]) -> list[_LiveSpan]:
+    """Map verified page offsets through wrapping or one middleware insertion."""
+    if html == page:
+        return spans
+    extra = len(html) - len(page)
+    if extra <= 0:
+        raise ValueError("middleware changed the page around its live blocks")
+
+    # A wrapper preserves one intact page. Overlapping occurrences count too.
+    pos = html.find(page)
+    if pos >= 0 and html.find(page, pos + 1) >= 0:
+        raise ValueError("middleware duplicated the page around its live blocks")
+    wrapped = [_LiveSpan(s.start + pos, s.end + pos, s.spec) for s in spans] if pos >= 0 else None
+
+    # The same bytes may also arise from a single insertion. All explanations
+    # must agree on every block's final position, including the wrapping case.
+    latest = next((i for i, c in enumerate(page) if html[i] != c), len(page))
+    common_suffix = next((i for i, c in enumerate(reversed(page)) if html[-i - 1] != c), len(page))
+    earliest = len(page) - common_suffix
+    if earliest <= latest:
+        inserted = _map_insertion(spans, earliest, latest, extra)
+        if wrapped is not None and inserted != wrapped:
+            raise ValueError(
+                "middleware wrapping and insertion give different live block positions"
+            )
+        return inserted
+    if wrapped is not None:
+        return wrapped
+    raise ValueError("middleware changed the page around its live blocks")
+
+
+@dataclass(slots=True)
+class _LivePageCapture:
+    url: str
+    env: Environment | None
+    specs: tuple[LiveBlockSpec, ...]
+    page: str | None = None
+    spans: list[_LiveSpan] = field(default_factory=list)
+    error: str | None = None
+    insertions: list[tuple[str, int, str]] = field(default_factory=list)
+
+    def record(
+        self,
+        template_name: str,
+        context: dict[str, Any],
+        leaf: str,
+        page: str,
+        root_block: str | None,
+        compose_witness: Callable[[str], str] | None,
+    ) -> None:
+        if self.page is not None:
+            self.error = "multiple page renders found for this route"
+            return
+        self.page = page
+        if self.env is None:
+            self.error = "no template environment is available"
+            return
+        # Extra verification renders must not contribute to the search manifest
+        # or alter the real render's signal subscriptions.
+        from chirp.realtime.signal_globals import reset_referenced, restore_referenced
+        from chirp.templating.integration import _render_capture
+
+        search_token = _search_entries.set(None)
+        signal_token = reset_referenced()
+        capture_token = _render_capture.set(None)
+        try:
+            spans = _live_spans(
+                self.env.get_template(template_name), context, leaf, root_block, self.specs
+            )
+            offset = 0
+            if compose_witness is not None:
+                marker = f"<!--{uuid4().hex}-content-->"
+                witness = compose_witness(marker)
+                pos = _unique_offset(witness, marker)
+                if pos is None or page != witness[:pos] + leaf + witness[pos + len(marker) :]:
+                    self.error = (
+                        f"cannot verify the content slot for template '{template_name}' "
+                        "in its composed layouts"
+                    )
+                    return
+                offset = pos
+            self.spans = [_LiveSpan(s.start + offset, s.end + offset, s.spec) for s in spans]
+        except Exception as exc:
+            self.error = f"template '{template_name}': {exc}"
+        finally:
+            _render_capture.reset(capture_token)
+            restore_referenced(signal_token)
+            _search_entries.reset(search_token)
+
+    def rewrite(self, html: str, errors: list[str]) -> str:
+        problem = self.error
+        spans = self.spans
+        if self.page is None:
+            problem = "no full-page template render found"
+        elif problem is None:
+            try:
+                page = self.page
+                for before, offset, after in self.insertions:
+                    spans = _response_spans(page, before, spans)
+                    spans = _map_insertion(spans, offset, offset, len(after) - len(before))
+                    page = after
+                spans = _response_spans(page, html, spans)
+            except ValueError as exc:
+                problem = str(exc)
+        if problem is not None:
+            names = ", ".join(spec.block for spec in self.specs)
+            errors.append(
+                f"LIVE_BLOCK {self.url} ({names}): {problem}. Check the declared blocks and page output."
+            )
+            return html
+        parts = []
+        last = 0
+        for span in spans:
+            parts.extend((html[last : span.start], _live_placeholder_html(self.url, span.spec)))
+            last = span.end
+        parts.append(html[last:])
+        return "".join(parts)
 
 
 async def freeze(
@@ -623,6 +778,7 @@ async def freeze(
     Renders every freezable GET route through the full ASGI stack
     and writes the output to *output_dir*.
     """
+    from chirp.middleware.inject import _html_insertions
     from chirp.testing.client import TestClient
 
     t0 = time.monotonic()
@@ -651,13 +807,17 @@ async def freeze(
     contributions: list[SearchEntry] = []
     token = _search_entries.set(contributions)
     rendered: list[tuple[str, str]] = []  # (url, html)
-    render_captures: dict[str, list[tuple[str, dict[str, Any]]]] = {}
+    live_pages: dict[str, str] = {}
 
     try:
         async with TestClient(app) as client:
             for url in filtered_urls:
-                capture: list[tuple[str, dict[str, Any]]] = []
-                capture_token = _render_capture.set(capture)
+                specs = _live_blocks_for_url(app, url)
+                capture = (
+                    _LivePageCapture(url, app._runtime_state.kida_env, specs) if specs else None
+                )
+                capture_token = _render_capture.set(capture.record if capture is not None else None)
+                insertion_token = _html_insertions.set(capture.insertions if capture else None)
                 try:
                     response = await client.get(url)
                 except Exception as exc:
@@ -665,6 +825,7 @@ async def freeze(
                     _logger.exception("Failed to render %s", url)
                     continue
                 finally:
+                    _html_insertions.reset(insertion_token)
                     _render_capture.reset(capture_token)
 
                 if response.status != 200:
@@ -677,8 +838,10 @@ async def freeze(
                     skipped.append(f"SKIP {url} (content-type: {ct})")
                     continue
 
-                rendered.append((url, response.text))
-                render_captures[url] = capture
+                html = response.text
+                rendered.append((url, html))
+                if capture is not None:
+                    live_pages[url] = capture.rewrite(html, errors)
     finally:
         _search_entries.reset(token)
 
@@ -705,7 +868,7 @@ async def freeze(
         # Rewrite declared live blocks to htmx placeholders before any URL
         # munging — placeholder hx-get values must use absolute paths so
         # they still resolve after we relativize href/action attributes.
-        html = _apply_live_blocks(html, url, app, render_captures.get(url, []), errors)
+        html = live_pages.get(url, html)
         html = _relativize_html(html, normalized, known_urls)
         # Inject client-side search script (no-op if page has no search input).
         depth = _page_depth(url)
