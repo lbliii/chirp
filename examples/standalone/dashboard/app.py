@@ -1,7 +1,7 @@
 """Weather Station Dashboard — full stack showcase.
 
 Demonstrates the complete Pounce + Chirp + Kida pipeline:
-streaming initial render, fragment caching, SSE-driven live updates,
+initial page rendering, fragment caching, SSE-driven live updates,
 and multi-worker free-threading. Open your browser and watch the data change.
 
 Run:
@@ -19,7 +19,7 @@ from chirp import App, AppConfig, EventStream, Fragment, Template
 
 TEMPLATES_DIR = Path(__file__).parent / "templates"
 
-config = AppConfig(template_dir=TEMPLATES_DIR, worker_mode="async")
+config = AppConfig(template_dir=TEMPLATES_DIR, worker_mode="async", htmx=True)
 app = App(config=config)
 
 # ---------------------------------------------------------------------------
@@ -131,7 +131,7 @@ def events():
 
     Each tick: pick a random sensor, generate a new reading, push the
     updated card and summary bar as rendered HTML fragments. htmx swaps
-    the correct elements via out-of-band targeting (hx-swap-oob).
+    just the matching card and summary using native htmx 4 partial targets.
     """
     sensor_ids = list(SENSORS.keys())
 
@@ -146,11 +146,20 @@ def events():
             sensor_id = random.choice(sensor_ids)
             reading = _update_sensor(sensor_id)
 
-            # Push the updated sensor card (OOB-swapped by ID)
-            yield Fragment("dashboard.html", "sensor_card", reading=reading)
-
-            # Push the updated summary bar (OOB-swapped by ID)
-            yield Fragment("dashboard.html", "summary_bar", readings=_get_all())
+            yield Fragment(
+                "dashboard.html",
+                "sensor_card",
+                target=f"sensor-{sensor_id}",
+                swap="outerHTML",
+                reading=reading,
+            )
+            yield Fragment(
+                "dashboard.html",
+                "summary_bar",
+                target="summary",
+                swap="outerHTML",
+                readings=_get_all(),
+            )
 
             # Staggered updates: 0.8-2.5s between ticks
             await asyncio.sleep(random.uniform(0.8, 2.5))
