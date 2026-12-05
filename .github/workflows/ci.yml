@@ -254,168 +254,51 @@ jobs:
           -q --tb=short --timeout=120
 
       # Temporary diagnostic for full-suite failures. Remove before merging.
-      - name: Parallel HTTP/1.1 redirect experiment
+      - name: Parallel HTTP/1.1 redirect cycle-state experiment
         run: |
           experiment_dir=$(mktemp -d "$RUNNER_TEMP/query-redirect.XXXXXX")
           cat > "$experiment_dir/test_query_redirect_experiment.py" <<'PY'
           import threading
-          from contextlib import contextmanager
 
-          import httpx
+          import h11
           import pytest
-          import uvicorn
-          from pounce.testing import TestServer
+          from pounce.protocols.h1 import H1Protocol
 
-          from tests.interop.query_app import make_probe_app
           from tests.interop.test_query_wire import (
-              _BODY,
-              _HEADERS,
-              _assert_fingerprint,
-              _uvicorn_server,
+              test_query_redirects_preserve_or_switch_method_per_status as redirect_exchange,
           )
 
-          COHORTS = ("pounce_keepalive", "pounce_fresh", "uvicorn_keepalive")
+          @pytest.mark.parametrize("_trial", range(1, 301), ids=lambda n: f"{n:03d}")
+          def test_redirect_exchange(_trial: int, monkeypatch: pytest.MonkeyPatch) -> None:
+              original_start = H1Protocol.start_new_cycle
+              cycle_failures: list[str] = []
+              failure_lock = threading.Lock()
 
-          @contextmanager
-          def serve(app, cohort):
-              if cohort == "uvicorn_keepalive":
-                  assert uvicorn.__version__ == "0.32.0"
-                  with _uvicorn_server(app) as url:
-                      yield url
-              else:
-                  with TestServer(app) as server:
-                      yield server.url
+              def observe_cycle(protocol: H1Protocol) -> None:
+                  try:
+                      original_start(protocol)
+                  except (h11.LocalProtocolError, RuntimeError) as error:
+                      with failure_lock:
+                          cycle_failures.append(
+                              f"{type(error).__name__}: "
+                              f"their_state={protocol.their_state}, "
+                              f"our_state={protocol.our_state}"
+                          )
+                      raise
 
-          @pytest.mark.parametrize("cohort", COHORTS)
-          @pytest.mark.parametrize("trial", range(1, 101), ids=lambda n: f"{n:03d}")
-          def test_redirect_exchange(cohort, trial, record_property):
-              app, state = make_probe_app()
-              exchange = []
-              ports = []
-              exchange_lock = threading.Lock()
-
-              def record(message):
-                  with exchange_lock:
-                      exchange.append(message)
-
-              def record_request(request):
-                  record(f"client request {request.method} {request.url.path}")
-
-              def record_response(response):
-                  # The hook runs before httpx reads the body and releases the socket.
-                  stream = response.extensions.get("network_stream")
-                  client = stream.get_extra_info("client_addr") if stream is not None else None
-                  port = client[1] if client is not None else None
-                  ports.append(port)
-                  request = response.request
-                  record(
-                      f"client received {response.status_code} for {request.method} "
-                      f"{request.url.path} (client port={port})"
-                  )
-
-              async def trace_asgi(scope, receive, send):
-                  if scope["type"] != "http":
-                      await app(scope, receive, send)
-                      return
-                  hop = f"{scope['method']} {scope['path']}"
-                  record(f"ASGI entered {hop} (client={scope.get('client')})")
-
-                  async def trace_send(message):
-                      if message["type"] == "http.response.start":
-                          record(f"ASGI produced {message['status']} for {hop}")
-                      await send(message)
-
-                  await app(scope, receive, trace_send)
-
-              # Keep the default HTTPX behavior in both keep-alive cohorts. Only
-              # the fresh control disables idle socket pooling between hops.
-              options = (
-                  {"limits": httpx.Limits(max_keepalive_connections=0)}
-                  if cohort == "pounce_fresh" else {}
-              )
+              monkeypatch.setattr(H1Protocol, "start_new_cycle", observe_cycle)
               try:
-                  with (
-                      serve(trace_asgi, cohort) as url,
-                      httpx.Client(
-                          follow_redirects=True,
-                          trust_env=False,
-                          event_hooks={
-                              "request": [record_request],
-                              "response": [record_response],
-                          },
-                          **options,
-                      ) as client,
-                  ):
-                      retained = client.request(
-                          "QUERY", f"{url}/redirect/temporary", headers=_HEADERS, content=_BODY
-                      )
-                      equivalent = client.request(
-                          "QUERY", f"{url}/redirect/equivalent", headers=_HEADERS, content=_BODY
-                      )
-
-                  assert retained.status_code == equivalent.status_code == 200
-                  assert [response.status_code for response in retained.history] == [307]
-                  _assert_fingerprint(retained.text, _BODY, version="1.1")
-                  assert [response.status_code for response in equivalent.history] == [303]
-                  assert 'data-method="GET"' in equivalent.text
-                  assert [request.method for request in state.seen] == ["QUERY"]
-                  assert state.seen[0].body == _BODY
-                  assert state.mutations == 0
-                  if cohort == "pounce_fresh":
-                      assert len(ports) == 4 and None not in ports and len(set(ports)) == 4
-              except (AssertionError, httpx.TransportError) as error:
-                  with exchange_lock:
-                      error.add_note(f"{cohort} trial {trial:03d}:\n" + "\n".join(exchange))
+                  redirect_exchange()
+              except Exception as error:
+                  with failure_lock:
+                      states = "\n".join(cycle_failures) or "No cycle exception observed"
+                  error.add_note("Pounce H1Protocol.start_new_cycle:\n" + states)
                   raise
-              finally:
-                  # Keep observed ports even for an exchange that stopped mid-hop.
-                  record_property("cohort", cohort)
-                  record_property("client_ports", ",".join(map(str, ports)))
           PY
-          status=0
           PYTHONPATH="$PWD" uv run --no-sync pytest \
             -c pyproject.toml "$experiment_dir/test_query_redirect_experiment.py" \
             -q --tb=short --timeout=60 -n 4 --dist loadgroup \
-            --cov --cov-report=term --cov-fail-under=0 \
-            -o junit_family=xunit1 --junitxml="$experiment_dir/results.xml" || status=$?
-          uv run --no-sync python - "$experiment_dir/results.xml" <<'PY'
-          from collections import Counter
-          from pathlib import Path
-          import sys
-          from xml.etree import ElementTree
-
-          path = Path(sys.argv[1])
-          totals = {
-              name: Counter() for name in
-              ("pounce_keepalive", "pounce_fresh", "uvicorn_keepalive")
-          }
-          if path.exists():
-              for case in ElementTree.parse(path).iter("testcase"):
-                  cohort = next((name for name in totals if name in case.attrib["name"]), None)
-                  if cohort is None:
-                      continue
-                  count = totals[cohort]
-                  outcome = next(
-                      (kind for kind in ("failure", "error", "skipped")
-                       if case.find(kind) is not None),
-                      "passed",
-                  )
-                  count[outcome] += 1
-                  observation = case.find("./properties/property[@name='client_ports']")
-                  if observation is not None:
-                      ports = observation.attrib["value"].split(",")
-                      if len(ports) == 4 and all(port.isdecimal() for port in ports):
-                          count[f"completed_{len(set(ports))}_ports"] += 1
-          for cohort, count in totals.items():
-              print(
-                  f"{cohort}: {sum(count[key] for key in ('passed', 'failure', 'error', 'skipped'))}/100 "
-                  f"reported; {count['passed']} passed, {count['failure']} failed, "
-                  f"{count['error']} errors, {count['skipped']} skipped; "
-                  "complete four-response exchanges by distinct client ports: "
-                  + ", ".join(f"{n}={count[f'completed_{n}_ports']}" for n in range(1, 5))
-              )
-          PY
-          exit "$status"
+            --cov --cov-report=term --cov-fail-under=0
 
   # Argon2 authentication capability proof (issue #909). Default installs keep
   # chirp[auth] optional (stdlib scrypt fallback); this specialized lane
