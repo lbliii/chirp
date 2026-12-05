@@ -1119,3 +1119,20 @@ def test_overfetch_still_fires_when_no_binding_reads_the_column() -> None:
     issues = check_shapecheck(_multi_handler_snapshot(env, handler))
     overfetch = [w for w in _of(issues, Severity.WARNING) if "sidebar" in w.message]
     assert overfetch, [w.message for w in _of(issues, Severity.WARNING)]
+
+
+def test_shape_registry_drift_still_checked_without_a_preserved_tree() -> None:
+    env = Environment(
+        preserve_ast=False,
+        loader=DictLoader({"board.html": "{% block detail %}{{ board.absent }}{% end %}"}),
+    )
+
+    def handler():
+        board = Shape.fetch(ShapeCheckBoardCard, get_db(), id=1)
+        return Fragment("board.html", "detail", board=board)
+
+    extras = {"surface_contracts": {"detail": "UnknownShapeName"}}
+    issues = check_shapecheck(_snapshot(env, handler, extras=extras))
+    assert len(issues) == 1
+    assert issues[0].severity is Severity.ERROR
+    assert "UnknownShapeName" in issues[0].message

@@ -100,3 +100,46 @@ def test_literal_attributes_feed_hx_target_validation(tmp_path):
     assert len(issues) == 1
     assert issues[0].severity == Severity.WARNING
     assert "missing" in issues[0].message
+
+
+def test_compiled_tree_diagnostics_across_cache_and_preservation(tmp_path):
+    from kida import DictLoader, Environment
+    from kida.bytecode_cache import BytecodeCache
+
+    source = (
+        "{% def badge(count: int) %}{{ count }}{% end %}\n"
+        '{{ badge(typo=1) }} {{ badge(count="x") }}\n'
+        "{% block page_root %}{% set local=3 %}{% block nested %}{{ local }}{% end %}{% end %}\n"
+        "{% block aside %}aux{% end %}"
+    )
+    for preserve in (True, False):
+        cache = BytecodeCache(tmp_path / str(preserve))
+        for _ in range(2):  # First compile, then reload bytecode in a fresh environment.
+            env = Environment(
+                loader=DictLoader({"page.html": source}),
+                preserve_ast=preserve,
+                bytecode_cache=cache,
+            )
+            app = App(AppConfig(skip_contract_checks=True), kida_env=env)
+            app.route("/", template="page.html")(lambda: "ok")
+            app._mutable_state.page_templates.add("page.html")
+            app._mutable_state.page_leaf_templates.add("page.html")
+            result = check_hypermedia_surface(app)
+            issues = [
+                i
+                for i in result.issues
+                if i.category in {"component", "unreachable_block", "fragment_scope"}
+            ]
+            if preserve:
+                assert [(i.category, i.severity, i.template) for i in issues] == [
+                    ("unreachable_block", Severity.WARNING, "page.html"),
+                    ("fragment_scope", Severity.WARNING, "page.html"),
+                    ("component", Severity.ERROR, "page.html"),
+                    ("component", Severity.ERROR, "page.html"),
+                ]
+                assert "typo" in issues[2].message
+                assert "passes str" in issues[3].message
+                assert all("line 2, column" in i.details for i in issues[2:])
+            else:
+                assert issues == []
+            assert result.component_calls_validated == (2 if preserve else 0)

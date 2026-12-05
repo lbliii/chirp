@@ -86,6 +86,7 @@ import difflib
 import inspect
 from typing import TYPE_CHECKING, Any, cast
 
+from ._kida_ast import compiled_template_tree
 from .rules_fragment_scope import _binding_names
 from .types import ContractIssue, Severity
 
@@ -415,7 +416,7 @@ def _block_node(env: Any, template_name: str, block_name: str) -> Any | None:
         template = env.get_template(template_name)
     except Exception:
         return None
-    ast_root = getattr(template, "_optimized_ast", None)
+    ast_root = compiled_template_tree(template)
     if ast_root is None:
         return None
     target = None
@@ -552,7 +553,7 @@ def _own_reads_walker() -> Any | None:
     must drop to no claim, never a guess).
     """
     try:
-        from kida.analysis.dependencies import DependencyWalker
+        from kida.analysis import DependencyWalker
     except Exception:
         return None
 
