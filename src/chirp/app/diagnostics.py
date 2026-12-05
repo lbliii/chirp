@@ -5,11 +5,12 @@ from typing import TYPE_CHECKING
 
 from chirp.config import AppConfig
 from chirp.server.terminal_checks import format_check_result
-from chirp.templating.fragment_target_registry import FragmentTargetRegistry
 
 if TYPE_CHECKING:
     from chirp.app import App
+    from chirp.contracts.types import CheckResult
     from chirp.routing.route import Route
+    from chirp.templating.fragment_target_registry import FragmentTargetRegistry
 
 
 def route_table(app: App, *, discover: bool = False) -> tuple[Route, ...] | None:
@@ -30,6 +31,39 @@ def route_table(app: App, *, discover: bool = False) -> tuple[Route, ...] | None
     return runtime.router.route_table if runtime.router is not None else None
 
 
+def collect_check_diagnostics(
+    app: App, *, deploy: bool = False
+) -> tuple[CheckResult, FragmentTargetRegistry | None]:
+    """Collect one timed check and the fragment targets shown by terminal diagnostics."""
+    from chirp.contracts.checker import check_with_fragment_targets
+
+    started = time.perf_counter()
+    result, targets = check_with_fragment_targets(app, deploy=deploy)
+    result.elapsed_ms = (time.perf_counter() - started) * 1000
+    return result, targets
+
+
+def format_check_diagnostics(
+    app: App,
+    result: CheckResult,
+    targets: FragmentTargetRegistry | None,
+    *,
+    verbose_registry: bool,
+    show_coverage: bool = False,
+) -> str:
+    """Render the registry used for validation, or the setup targets on an early failure."""
+    # Setup can fail before a snapshot exists. Preserve the diagnostic listing
+    # of targets the application successfully registered before that failure.
+    if targets is None:
+        targets = app._mutable_state.fragment_target_registry
+    return format_check_result(
+        result,
+        fragment_target_registry=targets,
+        verbose_registry=verbose_registry,
+        show_coverage=show_coverage,
+    )
+
+
 class ContractCheckRunner:
     """Runs contract checks and formats terminal output."""
 
@@ -38,25 +72,15 @@ class ContractCheckRunner:
     def __init__(self, config: AppConfig) -> None:
         self._config = config
 
-    def _registry(self, app: App) -> FragmentTargetRegistry | None:
-        state = getattr(app, "_mutable_state", None)
-        if state is None:
-            return None
-        registry = getattr(state, "fragment_target_registry", None)
-        return registry if isinstance(registry, FragmentTargetRegistry) else None
-
     def run_debug_checks(self, app: App) -> None:
         import sys
 
-        from chirp.contracts import check_hypermedia_surface
-
-        started = time.perf_counter()
-        result = check_hypermedia_surface(app)
-        result.elapsed_ms = (time.perf_counter() - started) * 1000
+        result, targets = collect_check_diagnostics(app)
         sys.stderr.write(
-            format_check_result(
+            format_check_diagnostics(
+                app,
                 result,
-                fragment_target_registry=self._registry(app),
+                targets,
                 verbose_registry=self._config.debug,
             )
         )
@@ -71,16 +95,12 @@ class ContractCheckRunner:
         coverage: bool = False,
         deploy: bool = False,
     ) -> None:
-        from chirp.contracts import check_hypermedia_surface
-
-        started = time.perf_counter()
-        result = check_hypermedia_surface(app, deploy=deploy)
-        result.elapsed_ms = (time.perf_counter() - started) * 1000
+        result, targets = collect_check_diagnostics(app, deploy=deploy)
         print(
-            format_check_result(
+            format_check_diagnostics(
+                app,
                 result,
-                color=None,
-                fragment_target_registry=self._registry(app),
+                targets,
                 verbose_registry=self._config.debug,
                 show_coverage=coverage,
             )

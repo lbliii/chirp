@@ -11,6 +11,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from chirp.app.diagnostics import collect_check_diagnostics, format_check_diagnostics
 from chirp.cli._inspection import (
     InspectionResult,
     emit_terminal_result,
@@ -19,8 +20,7 @@ from chirp.cli._inspection import (
 )
 from chirp.cli._resolve import resolve_app
 from chirp.contracts.diff import diff_contract_dicts
-from chirp.contracts.surface_diff import collect_check_json
-from chirp.server.terminal_checks import format_check_result
+from chirp.contracts.serialize import result_to_dict
 
 
 def run_check(args: argparse.Namespace) -> None:
@@ -58,9 +58,9 @@ def collect_check_result(
     except (ModuleNotFoundError, AttributeError, TypeError) as exc:
         return resolution_error(app_import, exc)
 
-    result, payload = collect_check_json(
-        app,
-        deploy=deploy,
+    result, targets = collect_check_diagnostics(app, deploy=deploy)
+    payload = result_to_dict(
+        result,
         include_info=include_info,
         include_coverage=coverage,
     )
@@ -77,10 +77,10 @@ def collect_check_result(
     terminal_text = (
         json.dumps(payload, indent=2)
         if json_output
-        else format_check_result(
+        else format_check_diagnostics(
+            app,
             result,
-            color=None,
-            fragment_target_registry=app._contract_checks._registry(app),
+            targets,
             verbose_registry=app.config.debug,
             show_coverage=coverage,
         )

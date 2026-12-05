@@ -32,6 +32,7 @@ class TestAppFreeze:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         from chirp.contracts.types import CheckResult
+        from chirp.templating.fragment_target_registry import FragmentTargetRegistry
 
         app = App(config=AppConfig(debug=True))
 
@@ -41,18 +42,19 @@ class TestAppFreeze:
 
         seen = {"called": False}
 
-        def fake_check(app_obj: App) -> CheckResult:
+        def fake_check(app_obj: App, **_: object) -> tuple[CheckResult, FragmentTargetRegistry]:
             seen["called"] = True
             assert app_obj._router is not None
             assert app_obj._runtime_state.contracts_ready is True
-            return CheckResult()
+            return CheckResult(), FragmentTargetRegistry()
 
-        monkeypatch.setattr("chirp.contracts.check_hypermedia_surface", fake_check)
+        monkeypatch.setattr("chirp.contracts.checker.check_with_fragment_targets", fake_check)
         app._ensure_frozen()
         assert seen["called"] is True
 
     def test_debug_fail_fast_still_exits(self, monkeypatch: pytest.MonkeyPatch) -> None:
         from chirp.contracts.types import CheckResult, ContractIssue, Severity
+        from chirp.templating.fragment_target_registry import FragmentTargetRegistry
 
         app = App(config=AppConfig(debug=True))
 
@@ -60,7 +62,7 @@ class TestAppFreeze:
         def index():
             return "ok"
 
-        def fake_check(_: App) -> CheckResult:
+        def fake_check(_: App, **__: object) -> tuple[CheckResult, FragmentTargetRegistry]:
             return CheckResult(
                 issues=[
                     ContractIssue(
@@ -69,9 +71,9 @@ class TestAppFreeze:
                         message="boom",
                     )
                 ]
-            )
+            ), FragmentTargetRegistry()
 
-        monkeypatch.setattr("chirp.contracts.check_hypermedia_surface", fake_check)
+        monkeypatch.setattr("chirp.contracts.checker.check_with_fragment_targets", fake_check)
         with pytest.raises(SystemExit):
             app._ensure_frozen()
 

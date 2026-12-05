@@ -4,14 +4,20 @@ import importlib.util
 import json
 import sys
 import types
+from dataclasses import replace
 from pathlib import Path
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 
 from chirp import App, AppConfig
 from chirp.cli import main
-from chirp.contracts import CheckResult, ContractIssue, Severity, result_to_dict
+from chirp.contracts import CheckResult, ContractIssue, Severity
+from chirp.templating.fragment_target_registry import (
+    FragmentTargetRegistry,
+    PageShellContract,
+    PageShellTarget,
+)
 
 
 @pytest.fixture
@@ -23,25 +29,77 @@ def fake_check(monkeypatch: pytest.MonkeyPatch) -> tuple[MagicMock, CheckResult,
     mod.app = app  # type: ignore[attr-defined]
     monkeypatch.setitem(__import__("sys").modules, "_check_test_app", mod)
 
-    def collect(
-        _app: App,
-        *,
-        deploy: bool,
-        include_info: bool,
-        include_coverage: bool,
-    ) -> tuple[CheckResult, dict[str, object]]:
-        return result, result_to_dict(
-            result,
-            include_info=include_info,
-            include_coverage=include_coverage,
-        )
-
-    mock_collect = MagicMock(side_effect=collect)
-    monkeypatch.setattr("chirp.cli._check.collect_check_json", mock_collect)
+    mock_collect = MagicMock(return_value=(result, FragmentTargetRegistry()))
+    monkeypatch.setattr("chirp.cli._check.collect_check_diagnostics", mock_collect)
     return mock_collect, result, app
 
 
 class TestChirpCheck:
+    @pytest.mark.parametrize(
+        ("entry", "debug"),
+        [("startup", True), ("app", True), ("cli", True), ("cli", False), ("json", False)],
+    )
+    def test_fragment_targets_come_from_one_snapshot(self, entry, debug, monkeypatch, capsys):
+        app = App(AppConfig(debug=debug))
+        app.register_fragment_target("live-only", fragment_block="live_block")
+        if entry != "startup":
+            app.freeze()
+        capsys.readouterr()
+        monkeypatch.setattr("chirp.cli._check.resolve_app", lambda _: app)
+
+        targets = FragmentTargetRegistry()
+        targets.register_contract(
+            PageShellContract(
+                "primary", (PageShellTarget("main", "page_root", omit_outer_layouts=True),)
+            )
+        )
+        targets.register("loose", fragment_block="details", triggers_shell_update=False)
+        targets.freeze()
+        original = App._contract_check_snapshot
+
+        def take_snapshot(app):
+            return replace(original(app), fragment_target_registry=targets)
+
+        with patch.object(
+            App, "_contract_check_snapshot", autospec=True, side_effect=take_snapshot
+        ) as take:
+            if entry == "startup":
+                app.freeze()
+            elif entry == "app":
+                app.check()
+            elif entry == "json":
+                main(["check", "example:app", "--json", "--coverage"])
+            else:
+                main(["check", "example:app"])
+        take.assert_called_once_with(app)
+        captured = capsys.readouterr()
+        output = captured.err if entry == "startup" else captured.out
+        if entry == "json":
+            payload = json.loads(output)
+            assert set(payload) == {
+                "ok",
+                "issues",
+                "routes_checked",
+                "templates_scanned",
+                "coverage",
+            }
+            assert payload["coverage"]["fragment_targets_registered"] == 2
+            assert payload["coverage"]["page_shell_contracts"] == 1
+            return
+        assert "2 fragment targets registered" in output
+        assert "live-only" not in output
+        if debug:
+            lines = [" ".join(line.split()) for line in output.splitlines()]
+            start = lines.index("Fragment targets")
+            assert [line for line in lines[start + 1 :] if line][:4] == [
+                "primary (1)",
+                "#main → page_root shell:yes outer:skip required",
+                "unscoped (1)",
+                "#loose → details shell:no outer:keep optional",
+            ]
+        else:
+            assert "Fragment targets" not in output
+
     def test_check_mounted_child_names_the_parent(
         self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
     ) -> None:
@@ -70,16 +128,67 @@ class TestChirpCheck:
         assert parent_result["routes_checked"] >= 1
         assert all(issue["category"] != "setup" for issue in parent_result["issues"])
 
+    def test_setup_failure_preserves_registered_targets_in_terminal_output(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        app = App(AppConfig(debug=True))
+        app.register_fragment_target("registered", fragment_block="content")
+
+        class RaisingDomain:
+            def register(self, _app: App) -> None:
+                raise RuntimeError("domain boom")
+
+        app.register_domain(RaisingDomain())
+        module = types.ModuleType("_early_setup_failure_app")
+        module.app = app  # type: ignore[attr-defined]
+        monkeypatch.setitem(sys.modules, module.__name__, module)
+
+        with pytest.raises(SystemExit) as exc_info:
+            main(["check", f"{module.__name__}:app"])
+
+        assert exc_info.value.code == 1
+        output = capsys.readouterr().out
+        assert "No router available" in output
+        assert "#registered" in output
+        assert "→  content" in output
+
+    def test_include_info_and_baseline_compare_real_payloads(
+        self,
+        fake_check: tuple[MagicMock, CheckResult, App],
+        tmp_path: Path,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        _, result, _ = fake_check
+        result.issues.append(ContractIssue(Severity.INFO, "example", "informational finding"))
+        app_import = "_check_test_app:app"
+        baseline_path = tmp_path / "baseline.json"
+
+        main(["check", app_import, "--json", "--include-info"])
+        baseline_path.write_text(capsys.readouterr().out, encoding="utf-8")
+        baseline = json.loads(baseline_path.read_text(encoding="utf-8"))
+        assert baseline["ok"] is True
+        assert [issue["severity"] for issue in baseline["issues"]] == ["info"]
+
+        main(
+            [
+                "check",
+                app_import,
+                "--json",
+                "--include-info",
+                "--baseline",
+                str(baseline_path),
+            ]
+        )
+        compared = json.loads(capsys.readouterr().out)
+        assert compared["diff"] == {"added": [], "removed": [], "coverage": []}
+
     def test_successful_check(self, fake_check: tuple[MagicMock, CheckResult, App]) -> None:
         """check exits cleanly when the structured result succeeds."""
         collector, _, app = fake_check
         main(["check", "_check_test_app:app"])
-        collector.assert_called_once_with(
-            app,
-            deploy=False,
-            include_info=False,
-            include_coverage=False,
-        )
+        collector.assert_called_once_with(app, deploy=False)
 
     def test_failed_check_exits_one(self, fake_check: tuple[MagicMock, CheckResult, App]) -> None:
         """check exits 1 when the structured result contains an error."""
@@ -100,17 +209,14 @@ class TestChirpCheck:
         assert exc_info.value.code == 1
 
     def test_coverage_flag_is_forwarded(
-        self, fake_check: tuple[MagicMock, CheckResult, App]
+        self,
+        fake_check: tuple[MagicMock, CheckResult, App],
+        capsys: pytest.CaptureFixture[str],
     ) -> None:
         """check requests coverage in the structured payload."""
-        collector, _, app = fake_check
-        main(["check", "_check_test_app:app", "--coverage"])
-        collector.assert_called_once_with(
-            app,
-            deploy=False,
-            include_info=False,
-            include_coverage=True,
-        )
+        main(["check", "_check_test_app:app", "--coverage", "--json"])
+        payload = json.loads(capsys.readouterr().out)
+        assert "coverage" in payload
 
     def test_json_coverage_is_opt_in(
         self,
@@ -136,12 +242,7 @@ class TestChirpCheck:
         """check --deploy requests production posture."""
         collector, _, app = fake_check
         main(["check", "_check_test_app:app", "--deploy"])
-        collector.assert_called_once_with(
-            app,
-            deploy=True,
-            include_info=False,
-            include_coverage=False,
-        )
+        collector.assert_called_once_with(app, deploy=True)
 
     def test_invalid_import_string(self, capsys: pytest.CaptureFixture[str]) -> None:
         """check exits 1 with error message for bad import string."""

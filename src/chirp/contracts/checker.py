@@ -144,17 +144,17 @@ _MODULE_TEMPLATE_CONST_PATTERN = re.compile(
 if TYPE_CHECKING:
     from chirp.app import App
     from chirp.app.state import ContractCheckSnapshot
+    from chirp.templating.fragment_target_registry import FragmentTargetRegistry
 
 
 def _build_coverage(snapshot: ContractCheckSnapshot) -> ContractCoverage:
-    routes = tuple(getattr(snapshot.router, "routes", ()))
     post_routes = 0
     post_routes_with_form_contract = 0
     mounted_page_routes = 0
     mounted_page_routes_with_contract = 0
     webmcp_projections_declared = 0
     webmcp_parameters_declared = 0
-    for route in routes:
+    for route in snapshot.router.route_table:
         contract = getattr(route.handler, "_chirp_contract", None)
         if "POST" in getattr(route, "methods", frozenset()):
             post_routes += 1
@@ -435,6 +435,14 @@ def check_hypermedia_surface(app: App, *, deploy: bool = False) -> CheckResult:
             real ``app.config`` is never mutated. Tighten-only: a genuinely
             deploy-ready app still passes.
     """
+    result, _ = check_with_fragment_targets(app, deploy=deploy)
+    return result
+
+
+def check_with_fragment_targets(
+    app: App, *, deploy: bool = False
+) -> tuple[CheckResult, FragmentTargetRegistry | None]:
+    """Run one validation and return its snapshot's registry for terminal reporting."""
     result = CheckResult()
     try:
         snapshot = app._contract_check_snapshot()
@@ -447,7 +455,7 @@ def check_hypermedia_surface(app: App, *, deploy: bool = False) -> CheckResult:
                 details=str(exc),
             )
         )
-        return result
+        return result, None
     except RuntimeError:
         result.issues.append(
             ContractIssue(
@@ -457,7 +465,7 @@ def check_hypermedia_surface(app: App, *, deploy: bool = False) -> CheckResult:
                 details="Register at least one route or mount pages before calling app.check().",
             )
         )
-        return result
+        return result, None
     router = snapshot.router
     kida_env = snapshot.kida_env
     result.coverage = _build_coverage(snapshot)
@@ -1269,4 +1277,4 @@ def check_hypermedia_surface(app: App, *, deploy: bool = False) -> CheckResult:
             for issue in result.issues
         ]
 
-    return result
+    return result, snapshot.fragment_target_registry

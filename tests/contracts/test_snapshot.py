@@ -13,6 +13,21 @@ from chirp.contracts import (
 
 
 class TestContractCheckSnapshot:
+    def test_coverage_reads_the_compiled_route_table(self, monkeypatch):
+        from chirp.contracts.checker import _build_coverage
+        from chirp.routing.router import Router
+
+        app = App(AppConfig(skip_contract_checks=True))
+
+        @app.route("/notes", methods=["POST"])
+        def add_note():
+            return "ok"
+
+        snapshot = app._contract_check_snapshot()
+        # The legacy property allocates a caller-owned list on every read.
+        monkeypatch.delattr(Router, "routes")
+        assert _build_coverage(snapshot).post_routes == 1
+
     def test_checker_requires_the_app_owned_snapshot(self, monkeypatch):
         app = App(AppConfig(skip_contract_checks=True))
         app.freeze()
