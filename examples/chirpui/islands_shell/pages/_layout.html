@@ -1,4 +1,7 @@
+{# domain: stock-ticker #}
+{# preset: chirpui-app-shell #}
 {# target: body #}
+{# outlet: main #}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -13,9 +16,6 @@
     })();
   </script>
   <title id="chirpui-document-title">{{ page_title ?? "Stock Ticker" }}</title>
-  <script src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.10/dist/htmx.min.js"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.3/dist/cdn.min.js"></script>
-  <script src="/static/chirpui.js"></script>
   <link rel="stylesheet" href="/static/chirpui.css">
   <link rel="stylesheet" href="/static/chirpui-transitions.css">
   <style>
@@ -66,8 +66,9 @@
   {{ sidebar_oob(current_path=current_path ?? "/") }}
   {% end %}
 
-  {#- Inlined shell_outlet() from shell_frame (defaults) for chirp-ui versions without that def. -#}
-  <div id="page-content" hx-boost="true" hx-target="#main" hx-swap="innerHTML" hx-select="#page-content">
+  {# Inline the outlet for chirp-ui releases without the shell_outlet macro. #}
+  <div id="page-content" hx-boost="true" hx-target="#main" hx-swap="innerHTML"
+       hx-select="#page-content" hx-sync="#main:replace">
     {% block content %}{% end %}
   </div>
 {% end %}

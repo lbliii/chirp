@@ -78,10 +78,10 @@ more managed examples.
 [DevTools](standalone/devtools_htmx4/) checks the managed default alongside
 explicit htmx 2.0.10 and beta5 fixtures. The
 [managed counter](standalone/htmx_managed/) also ships a runnable 2.0.10
-rollback app. The [ChirpUI shell examples](chirpui/) use their existing
-layout-owned versions. [Lucky Cat](chirpui/lucky_cat/) exercises legacy signal
-wiring. [Shell OOB](chirpui/shell_oob/) and
-[Islands Shell](chirpui/islands_shell/) pin their layout scripts.
+rollback app. [Islands Shell](chirpui/islands_shell/) uses managed 4.0.2 for
+sidebar navigation and island lifecycles. [Shell OOB](chirpui/shell_oob/) and
+[Pages Shell](chirpui/pages_shell/) exercise layouts that load htmx 2.0.10.
+[Lucky Cat](chirpui/lucky_cat/) exercises legacy signal wiring.
 
 ## Running Examples
 

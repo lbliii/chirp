@@ -50,8 +50,9 @@ class TestIslandFragmentRemount:
         async with TestClient(example_app) as client:
             response = await client.fragment(
                 "/",
-                target="main",
-                headers={"HX-Boosted": "true"},
+                target="main#main",
+                request_type="partial",
+                headers={"HX-Boosted": "true", "HX-Current-URL": "/about"},
             )
             assert response.status == 200
             html = response.text

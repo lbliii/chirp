@@ -1,6 +1,5 @@
 """Generated app journeys with the actual managed htmx browser bundle."""
 
-import hashlib
 import re
 import runpy
 import sys
@@ -17,6 +16,7 @@ from tests.cli.conftest import scaffold
 from tests.helpers.htmx_browser import (
     HTMX_GA,
     HTMX_ROLLBACK,
+    chirpui_browser_assets,
     htmx_browser_assets,
     route_browser_assets,
 )
@@ -119,30 +119,7 @@ def test_generated_chirpui_clock_and_csrf_refresh(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, browser
 ) -> None:
     pytest.importorskip("chirp_ui")
-    assets = htmx_browser_assets(HTMX_GA)
-    alpine_dir = Path(__file__).parent / "browser_assets/alpine-3.15.8"
-    alpine_digests = {
-        (
-            "alpinejs",
-            "cdn.min.js",
-        ): "899842782a7fd16fcc2d7a7c877ff9ec159394044c87b158b2ef132786606932",
-        (
-            "@alpinejs/mask",
-            "mask.min.js",
-        ): "abc24912432a6b23deea5b6facab7d42cebee9addef12940c52beafa97186cc8",
-        (
-            "@alpinejs/intersect",
-            "intersect.min.js",
-        ): "b1abfbdea4404f7101de26ef6e2e65f4efae73be7b3302141eecf27def68560e",
-        (
-            "@alpinejs/focus",
-            "focus.min.js",
-        ): "688e5cd6daf9f0e496a3cc57a11496f6ba47937818289d7ec4f8ead5102ea9a9",
-    }
-    for (package, filename), digest in alpine_digests.items():
-        content = (alpine_dir / filename).read_bytes()
-        assert hashlib.sha256(content).hexdigest() == digest
-        assets[f"https://cdn.jsdelivr.net/npm/{package}@3.15.8/dist/cdn.min.js"] = content
+    assets = chirpui_browser_assets()
     with (
         _generated_app(tmp_path, monkeypatch, "v2_chirpui") as app,
         TestServer(app["app"], compression=False) as server,

@@ -56,6 +56,20 @@ unavailable offline. The migrated Gallery smoke checks the completed Stream and
 Suspense content. The separate Suspense Dashboard check above measures when
 content appears.
 
+## ChirpUI shell pilot
+
+Islands Shell previously loaded a new document after every boosted sidebar
+request. Declaring the shared shell domain and outlet lets Chirp serve the next
+page in the same frame. The example uses managed htmx 4.0.2 and the Alpine
+scripts supplied by `use_chirp_ui()`.
+
+Chromium follows Overview → Watchlist → About → Overview. All three clicks
+update the URL, active sidebar link, breadcrumb and document title. The browser
+loads one document, cancels the old ticker timers and increments the remounted
+counter once per click. A direct visit with JavaScript disabled renders the
+shell and page content. Shell OOB and Pages Shell exercise the existing htmx 2
+layout and SSE controls. [Islands Shell browser test](../examples/chirpui/islands_shell/test_browser_smoke.py)
+
 ## Pounce dependency
 
 Chirp requires `bengal-pounce>=0.9.3` from PyPI. Version 0.9.3 fixes the HTTP/1.1 stall when a browser reuses a stylesheet connection for a finite SSE stream. The generated SSE browser test checks the greeting and terminal event on one subscription with both htmx 4.0.2 and the 2.0.10 rollback. [Pounce 0.9.3](https://pypi.org/project/bengal-pounce/0.9.3/) · [Keep-alive fix](https://github.com/lbliii/pounce/pull/328)
