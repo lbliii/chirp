@@ -786,9 +786,8 @@ def check_with_fragment_targets(
         )
         result.issues.extend(check_oob_targets(template_sources, all_ids))
         result.issues.extend(check_duplicate_static_ids(template_sources))
-        signal_registry = getattr(app._mutable_state, "signal_registry", None)
         result.issues.extend(
-            check_oob_fragment_producers(template_sources, router, signal_registry)
+            check_oob_fragment_producers(template_sources, router, snapshot._signal_fragment_blocks)
         )
         # OOB registry coverage: warn when registered blocks are missing from layouts
         layout_template_names: list[str] = []

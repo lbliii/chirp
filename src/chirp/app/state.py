@@ -368,6 +368,8 @@ class ContractCheckSnapshot:
     _hypermedia_program: HypermediaProgram | None = None
     #: Internal immutable signal topology. Not exposed to custom check behavior yet.
     _signal_graph: _SignalGraph | None = None
+    #: Literal fragment block names found in signal render callbacks during a contract check.
+    _signal_fragment_blocks: frozenset[str] = field(default_factory=frozenset, kw_only=True)
     #: Internal Suspense defer execution DAG for #949 independence checks.
     _suspense_defer_dag: _SuspenseDeferDAG | None = None
     #: Internal frozen htmx provisioning decision. Not a public inspection API.

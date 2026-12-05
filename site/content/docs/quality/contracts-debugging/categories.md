@@ -150,7 +150,7 @@ original origin.
 | `oob_registry` | ERROR / WARNING | Add the registered OOB block/target, fix a typo, or make the region optional only when absence is legitimate. See [[docs/quality/contracts-debugging/oob-registry|the OOB registry]]. |
 | `oob_target` | WARNING | Fix `hx-swap-oob` IDs that do not appear in any known template. |
 | `duplicate_id` | WARNING | Remove or rename repeated static `id="..."` values in the same template — duplicate ids break targeting and accessibility. |
-| `oob_fragment_orphan` | WARNING | Wire a route, EventStream, or signal render callback that yields the OOB fragment block, or remove the dead swap target. |
+| `oob_fragment_orphan` | WARNING | Render the OOB block from a route, EventStream, or the render callback of a primary or derived signal. Use a literal block name in `Fragment(...)` so the check can identify it, or remove the unused target. |
 | `htmx_provisioned` | WARNING | Provision htmx with `AppConfig(htmx=True)` or an htmx `<script>` in the layout chain when a template emits `hx-*`/`sse-*` attributes. |
 | `htmx_compatibility` | ERROR / WARNING | Align the selected htmx tier, exact version/policy metadata, core/compat/SSE roles, script order, version-specific attributes/events/config, explicit inheritance, DELETE field inclusion, history boundaries, `hx-sync`, and local 5xx targets. Errors are inert, ambiguous, or shell-corrupting browser behavior; warnings are migration debt or omitted non-security form/history data. |
 

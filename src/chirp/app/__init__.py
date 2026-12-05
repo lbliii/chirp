@@ -1289,10 +1289,18 @@ class App:
         assert self._runtime_state.router is not None
         kida_env = self._runtime_state.kida_env
         inventory = None
+        signal_registry = self._mutable_state.signal_registry
+        signal_fragment_blocks: frozenset[str] = frozenset()
         if kida_env is not None and kida_env.loader is not None:
             from chirp.contracts.template_scan import load_template_inventory
 
             inventory = load_template_inventory(kida_env)
+            if signal_registry is not None:
+                from chirp.contracts.rules_static_dom import collect_fragment_block_producers
+
+                signal_fragment_blocks = collect_fragment_block_producers(
+                    signal_registry.render_callbacks()
+                )
         schema = _build_contract_schema(self._mutable_state.migrations_dir)
         return ContractCheckSnapshot(
             router=self._runtime_state.router,
@@ -1321,11 +1329,8 @@ class App:
             extras=dict(self._mutable_state.contract_check_data),
             live_blocks=tuple(self._mutable_state.live_blocks.values()),
             provider_types=frozenset(self._mutable_state.providers),
-            signal_names=(
-                self._mutable_state.signal_registry.names
-                if self._mutable_state.signal_registry is not None
-                else frozenset()
-            ),
+            signal_names=signal_registry.names if signal_registry is not None else frozenset(),
+            _signal_fragment_blocks=signal_fragment_blocks,
             settings_specs=(
                 self._mutable_state.settings_registry.specs
                 if self._mutable_state.settings_registry is not None

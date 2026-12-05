@@ -282,6 +282,16 @@ class SignalRegistry:
         with self._lock:
             return tuple(s for s in self._specs.values() if s.source is not None)
 
+    def render_callbacks(self) -> tuple[Callable[[Any], str], ...]:
+        """Capture primary and derived renderers for static contract checks."""
+        with self._lock:
+            return tuple(
+                spec.render
+                for specs in (self._specs, self._derived)
+                for spec in specs.values()
+                if spec.render is not None
+            )
+
     def _topology_specs(self) -> tuple[tuple[SignalSpec, ...], tuple[DerivedSpec, ...]]:
         """Snapshot setup declarations under the registry lock for freeze compilation."""
         with self._lock:
