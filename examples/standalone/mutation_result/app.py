@@ -88,7 +88,9 @@ async def add_task(request: Request):
     return MutationResult(
         "/",
         Fragment("tasks.html", "task_list", tasks=tasks, count=len(tasks)),
-        Fragment("tasks.html", "task_count", target="task-count", count=len(tasks)),
+        Fragment(
+            "tasks.html", "task_count", target="task-count", swap="innerHTML", count=len(tasks)
+        ),
         trigger="taskAdded",
     )
 
@@ -101,7 +103,9 @@ def delete_task(task_id: int):
     return MutationResult(
         "/",
         Fragment("tasks.html", "task_list", tasks=tasks, count=len(tasks)),
-        Fragment("tasks.html", "task_count", target="task-count", count=len(tasks)),
+        Fragment(
+            "tasks.html", "task_count", target="task-count", swap="innerHTML", count=len(tasks)
+        ),
         trigger="taskDeleted",
     )
 

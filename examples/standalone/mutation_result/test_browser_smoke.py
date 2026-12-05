@@ -28,7 +28,7 @@ def test_managed_htmx_mutations_preserve_the_page_shell(browser, example_browser
         page.goto(url)
         assert page.evaluate("htmx.version") == HTMX_GA
         page.evaluate("""
-            window.originalShell = Array.from(document.querySelectorAll('h1, form, footer'))
+            window.originalShell = Array.from(document.querySelectorAll('h1, #task-count, form, footer'))
         """)
         count = page.locator("#task-count")
         task = page.get_by_role("listitem").filter(has_text="Send the meeting notes")
@@ -62,7 +62,7 @@ def test_managed_htmx_mutations_preserve_the_page_shell(browser, example_browser
 
         assert page.evaluate("""
             window.originalShell.every(
-                (element, i) => element === document.querySelectorAll('h1, form, footer')[i]
+                (element, i) => element === document.querySelectorAll('h1, #task-count, form, footer')[i]
             )
         """)
         ids = page.locator("[id]").evaluate_all("elements => elements.map(element => element.id)")
