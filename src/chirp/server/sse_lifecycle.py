@@ -1,14 +1,10 @@
-"""SSE lifecycle bridge — connection status for ``[sse-connect]`` elements.
+"""SSE lifecycle bridge for htmx 2 and htmx 4 connection elements.
 
-htmx's SSE extension creates an ``EventSource`` internally but doesn't
-surface connection lifecycle to the DOM in a way that's easy to style
-or hook into.  This script bridges that gap.
+The bridge translates extension lifecycle events into a ``data-sse-state``
+attribute on the element declaring ``sse-connect`` or ``hx-sse:connect``:
 
-On every ``htmx:sseOpen`` and ``htmx:sseError`` event, it updates a
-``data-sse-state`` attribute on the ``[sse-connect]`` element:
-
-- ``"connected"`` — EventSource is open
-- ``"disconnected"`` — EventSource errored or closed
+- ``"connected"`` — the connection is open
+- ``"disconnected"`` — the connection errored or closed
 
 This enables pure-CSS connection indicators::
 
@@ -30,18 +26,19 @@ SSE_LIFECYCLE_JS = """\
     el.setAttribute("data-sse-state",state);
     el.dispatchEvent(new CustomEvent("chirp:sse:"+state,{bubbles:true}));
   }
-  document.body.addEventListener("htmx:sseOpen",function(evt){
-    var el=evt.target.closest("[sse-connect]");
-    if(el)setState(el,"connected");
-  });
-  document.body.addEventListener("htmx:sseError",function(evt){
-    var el=evt.target.closest("[sse-connect]");
-    if(el)setState(el,"disconnected");
-  });
-  document.body.addEventListener("htmx:sseClose",function(evt){
-    var el=evt.target.closest("[sse-connect]");
-    if(el)setState(el,"disconnected");
-  });
+  function bind(names,selector,state){
+    names.forEach(function(name){
+      document.body.addEventListener(name,function(evt){
+        var el=evt.target.closest(selector);
+        if(el)setState(el,state);
+      });
+    });
+  }
+  bind(["htmx:sseOpen"],"[sse-connect]","connected");
+  bind(["htmx:sseError","htmx:sseClose"],"[sse-connect]","disconnected");
+  var v4Source="["+CSS.escape("hx-sse:connect")+"]";
+  bind(["htmx:after:sse:connection","htmx:sse:after:connection"],v4Source,"connected");
+  bind(["htmx:sse:error","htmx:sse:close"],v4Source,"disconnected");
 })();
 """
 

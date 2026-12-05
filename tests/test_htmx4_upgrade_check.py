@@ -37,6 +37,8 @@ docs/guide.html:9: [old-event] old event name
         root=Path("."),
     )
 
+    assert report["htmx_version"] == "4.0.2"
+    assert "htmx.org@4.0.2" in report["command"]
     assert report["scanned_files"] == 209
     assert report["files_with_findings"] == 3
     assert report["total_findings"] == 3
@@ -56,6 +58,14 @@ def test_repository_file_collection_excludes_local_environments(tmp_path: Path) 
     (tmp_path / ".venv" / "lib" / "dependency.html").write_text("ignored", encoding="utf-8")
     (tmp_path / "node_modules").mkdir()
     (tmp_path / "node_modules" / "package.js").write_text("ignored", encoding="utf-8")
+
+    for generated in (
+        "site/public",
+        "site/.bengal",
+        "examples/standalone/devtools_htmx4/browser_assets",
+    ):
+        (tmp_path / generated).mkdir(parents=True)
+        (tmp_path / generated / "bundle.js").write_text("ignored", encoding="utf-8")
 
     assert script.collect_repository_files(tmp_path) == ["page.html"]
 

@@ -23,6 +23,7 @@ from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 import httpx
 
@@ -41,7 +42,12 @@ _THREAD_ID = "default"
 _model: str = DEFAULT_MODEL
 _model_lock = threading.Lock()
 
-config = AppConfig(template_dir=TEMPLATES_DIR, worker_mode="async")
+config = AppConfig(
+    template_dir=TEMPLATES_DIR,
+    worker_mode="async",
+    htmx=True,
+    htmx_version="4.0.2",
+)
 app = App(config=config)
 register_markdown_filter(app)
 
@@ -263,20 +269,18 @@ async def set_model(request: Request):
     return Fragment("chat.html", "model_updated", model=name)
 
 
-@app.route("/chat", methods=["POST"], name="chat.post")
+@app.route("/chat", methods=["POST"], name="chat.post", referenced=True)
 async def post_chat(request: Request):
     form = await request.form()
     user_message = (form.get("message") or "").strip()
-    streaming = form.get("stream") == "1"
 
     if not user_message:
         return Fragment("chat.html", "empty_response")
 
+    if form.get("stream") == "1":
+        return EventStream(_stream_reply(user_message))
+
     await _store.append(_THREAD_ID, {"role": "user", "content": user_message})
-
-    if streaming:
-        return Fragment("chat.html", "stream_start", user_content=user_message)
-
     return Fragment("chat.html", "chat_pending", user_content=user_message)
 
 
@@ -291,46 +295,49 @@ async def chat_complete():
     )
 
 
-@app.route("/chat/stream", referenced=True)
-def chat_stream():
-    async def generate():
-        tools_called: list[str] = []
-        tools_banner_sent = False
-        parts: list[str] = []
+async def _stream_reply(user_message: str) -> AsyncIterator[Fragment | SSEEvent]:
+    reply_id = f"reply-{uuid4().hex}"
+    tools_id = f"{reply_id}-tools"
+    cursor_id = f"{reply_id}-cursor"
+    yield Fragment(
+        "chat.html",
+        "stream_start",
+        user_content=user_message,
+        reply_id=reply_id,
+        tools_id=tools_id,
+        cursor_id=cursor_id,
+    )
 
-        try:
-            async for event in _agent_events(append_user=False):
-                if isinstance(event, StreamToolCallEvent):
-                    tools_called.append(event.name)
-                elif isinstance(event, TokenEvent):
-                    if tools_called and not tools_banner_sent:
-                        yield Fragment(
-                            "chat.html",
-                            "stream_tools_used",
-                            target="stream-tools",
-                            tools_used=tools_called,
-                        )
-                        tools_banner_sent = True
-                    parts.append(event.text)
-                    yield Fragment("chat.html", "stream_token", token=event.text)
-        except ProviderError as exc:
-            yield Fragment(
-                "chat.html",
-                "stream_token",
-                token=f"Ollama returned an error: {exc.status}",
-            )
-        except httpx.ConnectError:
-            yield Fragment(
-                "chat.html",
-                "stream_token",
-                token="Could not connect to Ollama. Make sure it's running: `ollama serve`",
-            )
-        except Exception as exc:
-            yield Fragment("chat.html", "stream_token", token=f"Error: {exc}")
+    tools_called: list[str] = []
+    tools_banner_sent = False
+    error = None
+    try:
+        async for event in _agent_events(append_user=True, user_message=user_message):
+            if isinstance(event, StreamToolCallEvent):
+                tools_called.append(event.name)
+            elif isinstance(event, TokenEvent) and event.text:
+                if tools_called and not tools_banner_sent:
+                    yield Fragment(
+                        "chat.html",
+                        "stream_tools_used",
+                        target=tools_id,
+                        swap="outerHTML",
+                        tools_used=tools_called,
+                    )
+                    tools_banner_sent = True
+                yield Fragment(
+                    "chat.html", "stream_token", target=reply_id, swap="beforeend", chunk=event.text
+                )
+    except ProviderError as exc:
+        error = f"Ollama returned an error: {exc.status}"
+    except httpx.ConnectError:
+        error = "Could not connect to Ollama. Make sure it's running: `ollama serve`"
+    except Exception as exc:
+        error = f"Error: {exc}"
 
-        yield SSEEvent(event="done", data="complete")
-
-    return EventStream(generate())
+    if error:
+        yield Fragment("chat.html", "stream_token", target=reply_id, swap="beforeend", chunk=error)
+    yield SSEEvent(event="done", data=cursor_id)
 
 
 @app.route("/feed", referenced=True)

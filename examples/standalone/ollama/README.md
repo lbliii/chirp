@@ -15,7 +15,7 @@ Server-Sent Events.
 - **Agent loop** — multi-turn tool calling via `AgentRun` + `LLM("ollama:…")`
 - **`ToolEventBus` + SSE** — tool calls stream live to the activity panel
 - **Stream toggle** — switch between streaming and instant mode in the UI
-- **htmx** — no JavaScript needed for the chat UI
+- **htmx 4.0.2** — Chirp loads the pinned core, compatibility, and SSE scripts
 - **Per-worker httpx client** — free-threading safe HTTP via `ContextVar`
 
 ## Setup
@@ -77,9 +77,8 @@ sequenceDiagram
     participant Ollama
 
     Browser->>Chirp: POST /chat
-    Chirp-->>Browser: user bubble + SSE-connected div (htmx swaps HTML)
+    Chirp-->>Browser: SSE user bubble and assistant placeholder
 
-    Browser->>Chirp: GET /chat/stream
     Chirp->>Ollama: POST /v1/chat/completions (tool round)
     Ollama-->>Chirp: tool_calls
 
@@ -88,18 +87,23 @@ sequenceDiagram
 
     Chirp->>Ollama: POST /v1/chat/completions (stream)
     Ollama-->>Chirp: tokens
-    Chirp-->>Browser: SSE tokens (assistant bubble grows word-by-word)
+    Chirp-->>Browser: SSE tokens on the same POST response
+    Chirp-->>Browser: done event closes the chat stream
 ```
 
-The key insight: `AgentRun` owns the tool loop and `ToolRegistry.call_tool()`
-is the bridge. It dispatches the tool, fires the event bus (activity panel
-lights up), and returns the result for the next LLM round. Conversation
-history lives in `InMemoryConversationStore`.
+`AgentRun` owns the tool loop. `ToolRegistry.call_tool()` dispatches the tool,
+publishes the activity event, and returns the result for the next LLM round.
+Conversation history lives in `InMemoryConversationStore`.
 
-When streaming is enabled (default), the POST returns scaffolding HTML
-with an `sse-connect` attribute. htmx opens a second SSE connection to
-`/chat/stream`, which runs the agent loop and yields tokens as they
-arrive. A `done` SSE event closes the connection via `sse-close`.
+When streaming is enabled, the htmx SSE extension requests `text/event-stream`
+on `POST /chat`. The route returns an `EventStream` from the submitted message.
+It sends the user bubble first, then targets the assistant bubble with token
+fragments rendered as `<hx-partial>` swaps. The form's `hx-sse:close="done"`
+closes the response stream when the server emits `done`. The activity panel
+keeps its own connection to `/feed` through `hx-sse:connect`.
+
+With streaming off, `POST /chat` returns the user bubble and a spinner. The
+spinner loads the complete Markdown reply from `GET /chat/complete`.
 
 ## Testing
 
@@ -107,4 +111,13 @@ Tests mock Ollama HTTP at the transport layer — no running server needed:
 
 ```bash
 python -m pytest examples/standalone/ollama/test_app.py -v
+```
+
+The Chromium test uses a stubbed model and local copies of the pinned htmx
+assets. It verifies that the user bubble appears while the POST is still
+open and that tool activity uses a single `/feed` connection.
+
+```bash
+uv run --group browser playwright install chromium --only-shell
+uv run --group browser pytest examples/standalone/ollama/test_browser.py -v
 ```

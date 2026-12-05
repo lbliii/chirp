@@ -220,7 +220,10 @@ class TestLiveUpdateScaffolds:
 
     def test_sse_template_uses_persistent_sse_scope_block(self) -> None:
         assert "{% block sse_scope %}" in SSE_INDEX_HTML
-        assert '{{ sse_scope("/stream", swap="stream_block") }}' in SSE_INDEX_HTML
+        assert (
+            '{{ sse_scope("/stream", swap="stream_block", sink_class="sse-output") }}'
+            in SSE_INDEX_HTML
+        )
         content = SSE_INDEX_HTML.split("{% block content %}", 1)[1].split("{% end %}", 1)[0]
         assert "sse-connect" not in content
 

@@ -276,13 +276,13 @@ wire the secure-by-default stack, see
 | `alpine_version` | `str` | `"3.15.8"` | Pinned Alpine.js CDN version |
 | `alpine_csp` | `bool` | `False` | Use the CSP-safe Alpine build |
 | `htmx` | `bool` | `False` | Enable opt-in managed htmx bundle injection |
-| `htmx_version` | `str` | `"2.0.10"` | Exact htmx pin; `"4.0.0-beta5"` selects the provisional preview bundle |
+| `htmx_version` | `str` | `"2.0.10"` | Exact htmx pin. Select `"4.0.2"` for the stable v4 bundle. |
 ::::{/dropdown}
 
-The preview opt-in is intentionally exact and reversible:
+To opt into the stable v4 bundle, set both fields.
 
 ```python
-config = AppConfig(htmx=True, htmx_version="4.0.0-beta5")
+config = AppConfig(htmx=True, htmx_version="4.0.2")
 ```
 
 It injects htmx core, `htmx-2-compat`, and `hx-sse` in that order with the

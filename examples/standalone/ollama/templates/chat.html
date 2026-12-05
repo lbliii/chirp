@@ -1,8 +1,6 @@
 <html>
 <head>
   <title>Ollama Chat &mdash; Chirp</title>
-  <script src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.10/dist/htmx.min.js"></script>
-  <script src="https://unpkg.com/htmx-ext-sse@2.2.2/sse.js"></script>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
@@ -142,8 +140,6 @@
     }
 
     /* Loading indicator (non-streaming mode) */
-    .htmx-request .htmx-indicator { display: inline-block; }
-    .htmx-indicator { display: none; }
     .spinner {
       font-size: 0.75rem; color: #64748b; padding: 0.5rem 0;
       align-self: flex-start;
@@ -267,8 +263,10 @@
       </div>
 
       <form class="input-bar" hx-post="{{ url_for('chat.post') }}" hx-target="#messages" hx-swap="beforeend"
-            hx-indicator="#thinking"
-            hx-on::after-request="this.reset(); document.getElementById('welcome')?.remove()">
+            hx-sse:close="done"
+            hx-on::after:request="if (event.target === this &amp;&amp; event.detail.ctx.text.trim()) { this.elements.message.value = ''; document.getElementById('welcome')?.remove() }"
+            hx-on::sse:after:connection="this.elements.message.value = ''; document.getElementById('welcome')?.remove()"
+            hx-on:done="document.getElementById(event.detail.data)?.remove()">
         <input type="text" name="message" placeholder="Ask me anything..." required autocomplete="off" autofocus>
         <label class="stream-toggle" title="Token-by-token streaming">
           <input type="checkbox" name="stream" value="1" checked>
@@ -279,15 +277,14 @@
         <button type="button" class="clear-btn"
                 hx-post="{{ url_for('chat.clear') }}" hx-target="#messages" hx-swap="innerHTML">Clear</button>
       </form>
-      <div class="spinner htmx-indicator" id="thinking">Thinking</div>
     </div>
 
     <!-- Activity panel -->
     <div class="activity-panel">
       <h2>Tool Activity</h2>
-      <div class="activity-feed" id="activity"
-           hx-ext="sse" sse-connect="/feed" hx-disinherit="hx-target hx-swap">
-        <div sse-swap="message" hx-target="this" hx-swap="afterbegin"></div>
+      <div class="activity-feed" id="activity">
+        <div hx-sse:connect="/feed" hx-target="#activity-rows" hx-swap="afterbegin" hidden></div>
+        <div id="activity-rows"></div>
         <p class="empty">Waiting for tool calls&hellip;</p>
       </div>
     </div>
@@ -316,12 +313,8 @@
   {% block stream_start %}
   {% if (user_content ?? none) %}
   <div class="msg msg-user">{{ user_content }}</div>
-  <div id="stream-tools"></div>
-  <div class="msg-streaming"
-       hx-ext="sse"
-       sse-connect="/chat/stream"
-       hx-disinherit="hx-target hx-swap"
-       sse-close="done"><span sse-swap="message" hx-target="this" hx-swap="beforeend"></span><span class="cursor"></span></div>
+  <div id="{{ tools_id }}" hidden></div>
+  <div class="msg-streaming"><span id="{{ reply_id }}"></span><span class="cursor" id="{{ cursor_id }}"></span></div>
   {% end %}
   {% end %}
 
@@ -332,7 +325,7 @@
   {% end %}
 
   {%- block stream_token -%}
-  {%- if (token ?? none) %}{{ token }}{% end -%}
+  {%- if (chunk ?? none) %}<span>{{ chunk }}</span>{% end -%}
   {%- end -%}
 
   {# --- Fragments: shared --- #}

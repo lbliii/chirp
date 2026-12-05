@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from types import MappingProxyType
 from typing import Literal
 
 from chirp.errors import ConfigurationError
 
 HTMX_ROLLBACK_VERSION = "2.0.10"
 HTMX4_PREVIEW_VERSION = "4.0.0-beta5"
+HTMX4_GA_VERSION = "4.0.2"
 _CDN = "https://cdn.jsdelivr.net/npm"
 
 
@@ -48,8 +50,73 @@ class HtmxProvisioningManifest:
     client_policy: HtmxClientPolicy | None = None
 
 
-def _asset(version: str, role: Literal["core", "compat", "sse"], path: str) -> HtmxAsset:
-    return HtmxAsset(role=role, url=f"{_CDN}/htmx.org@{version}/{path}")
+def _asset(
+    version: str,
+    role: Literal["core", "compat", "sse"],
+    path: str,
+    sha256: str | None = None,
+) -> HtmxAsset:
+    return HtmxAsset(role=role, url=f"{_CDN}/htmx.org@{version}/{path}", sha256=sha256)
+
+
+_HTMX4_CLIENT_POLICY = HtmxClientPolicy(
+    no_swap_statuses=(204, 304, "5xx"),
+    default_timeout_ms=60_000,
+    inheritance="implicit-compat",
+    history="refetch",
+    oob_order="main-first",
+    delete_form_data="explicit",
+    queue="hx-sync",
+    compat_swap_error_responses=True,
+)
+
+
+def _preview_manifest(
+    version: str, core_sha256: str, compat_sha256: str, sse_sha256: str
+) -> HtmxProvisioningManifest:
+    return HtmxProvisioningManifest(
+        enabled=True,
+        tier="4-preview",
+        version=version,
+        assets=(
+            _asset(version, "core", "dist/htmx.min.js", core_sha256),
+            _asset(version, "compat", "dist/ext/htmx-2-compat.min.js", compat_sha256),
+            _asset(version, "sse", "dist/ext/hx-sse.min.js", sse_sha256),
+        ),
+        compatibility_features=("htmx-2-compat", "native-sse"),
+        client_policy=_HTMX4_CLIENT_POLICY,
+    )
+
+
+# Digests cover the exact minified files in each version's htmx.org npm package.
+_HTMX4_PREVIEW_MANIFESTS = MappingProxyType(
+    {
+        HTMX4_PREVIEW_VERSION: _preview_manifest(
+            HTMX4_PREVIEW_VERSION,
+            "192d2d425dda6834bd15973a10f55940cea217a3a840f3f819ffd16063be9a68",
+            "7d7fe881d6ae6d4e661b0113e8504bb15acfc1dc1970f07db109bb20c432e53d",
+            "fcc844a52779d8450c1c4796feea8d038943f908b9ee974322c276230e6c86cc",
+        ),
+        HTMX4_GA_VERSION: _preview_manifest(
+            HTMX4_GA_VERSION,
+            "fd25ba3fe5e44768756f23862a6daa4f928192199a121e825e882e719bc8aabd",
+            "e98eff067af00002b0cd8b37c73e42f8d6a7266df3d3aa4c2874234430db2bf6",
+            "650d88a96a017a50ca0e16ffcf8663ca9ebd12a7e2e73ab22086540e5924ce5f",
+        ),
+    }
+)
+HTMX4_PREVIEW_PINS = tuple(_HTMX4_PREVIEW_MANIFESTS)
+
+
+def htmx4_preview_manifest(version: str) -> HtmxProvisioningManifest | None:
+    """Resolve a supported htmx 4 pin for managed or self-hosted validation."""
+    return _HTMX4_PREVIEW_MANIFESTS.get(version)
+
+
+def is_htmx4_version(version: str) -> bool:
+    """Recognize htmx 4 version declarations, including unsupported variants."""
+    lowered = version.strip().lower().lstrip("^~<>= ")
+    return lowered == "4" or lowered.startswith(("4.", "4-", "v4"))
 
 
 def compile_htmx_manifest(*, enabled: bool, version: str) -> HtmxProvisioningManifest:
@@ -62,46 +129,15 @@ def compile_htmx_manifest(*, enabled: bool, version: str) -> HtmxProvisioningMan
             assets=(),
         )
 
-    if version == HTMX4_PREVIEW_VERSION:
-        return HtmxProvisioningManifest(
-            enabled=True,
-            tier="4-preview",
-            version=version,
-            assets=(
-                HtmxAsset(
-                    role="core",
-                    url=f"{_CDN}/htmx.org@{version}/dist/htmx.min.js",
-                    sha256="192d2d425dda6834bd15973a10f55940cea217a3a840f3f819ffd16063be9a68",
-                ),
-                HtmxAsset(
-                    role="compat",
-                    url=f"{_CDN}/htmx.org@{version}/dist/ext/htmx-2-compat.min.js",
-                    sha256="7d7fe881d6ae6d4e661b0113e8504bb15acfc1dc1970f07db109bb20c432e53d",
-                ),
-                HtmxAsset(
-                    role="sse",
-                    url=f"{_CDN}/htmx.org@{version}/dist/ext/hx-sse.min.js",
-                    sha256="fcc844a52779d8450c1c4796feea8d038943f908b9ee974322c276230e6c86cc",
-                ),
-            ),
-            compatibility_features=("htmx-2-compat", "native-sse"),
-            client_policy=HtmxClientPolicy(
-                no_swap_statuses=(204, 304, "5xx"),
-                default_timeout_ms=60_000,
-                inheritance="implicit-compat",
-                history="refetch",
-                oob_order="main-first",
-                delete_form_data="explicit",
-                queue="hx-sync",
-                compat_swap_error_responses=True,
-            ),
-        )
+    preview = htmx4_preview_manifest(version)
+    if preview is not None:
+        return preview
 
-    lowered = version.lower()
-    if lowered == "4" or lowered.startswith(("4.", "4-", "v4")):
+    if is_htmx4_version(version):
+        pins = " or ".join(repr(pin) for pin in HTMX4_PREVIEW_PINS)
         msg = (
             f"Unsupported htmx 4 preview pin {version!r}. "
-            f"Use the exact provisional pin {HTMX4_PREVIEW_VERSION!r}, or roll back to "
+            f"Use an exact provisional pin ({pins}), or roll back to "
             f"the verified baseline {HTMX_ROLLBACK_VERSION!r}."
         )
         raise ConfigurationError(msg)

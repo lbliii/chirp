@@ -59,12 +59,12 @@ class TestSseScope:
         html = _render(
             env,
             '{% from "chirp/sse.html" import sse_scope %}'
-            '{{ sse_scope("/stream", swap="status", wrapper_class="my-sse") }}',
+            '{{ sse_scope("/stream", swap="status", wrapper_class="my-sse", '
+            'sink_class="visible") }}',
         )
-        assert 'hx-sse:connect="/stream"' in html
-        assert 'hx-target="#status"' in html
-        assert 'id="status"' in html
-        assert "my-sse" in html
+        assert '<div class="my-sse">' in html
+        assert '<div hx-sse:connect="/stream" hx-target="#status" aria-hidden="true"></div>' in html
+        assert '<div id="status" class="visible"></div>' in html
         assert "sse-connect" not in html
         assert "sse-swap" not in html
         assert "hx-disinherit" not in html
