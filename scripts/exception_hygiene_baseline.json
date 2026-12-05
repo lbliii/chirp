@@ -14,7 +14,6 @@
     "exception-suppress|src/chirp/realtime/sse.py|handle_sse.produce_events|exception suppression requires '# silent: <reason>'",
     "exception-suppress|src/chirp/realtime/sse.py|handle_sse.produce_events|exception suppression requires '# silent: <reason>'",
     "exception-suppress|src/chirp/realtime/sse.py|handle_sse|exception suppression requires '# silent: <reason>'",
-    "exception-suppress|src/chirp/realtime/sse.py|handle_sse|exception suppression requires '# silent: <reason>'",
     "exception-suppress|src/chirp/telemetry.py|_SpanScope.close|exception suppression requires '# silent: <reason>'",
     "exception-suppress|src/chirp/telemetry.py|_SpanScope.set_attribute|exception suppression requires '# silent: <reason>'",
     "exception-suppress|src/chirp/templating/streaming.py|render_stream_async|exception suppression requires '# silent: <reason>'",

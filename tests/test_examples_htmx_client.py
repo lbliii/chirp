@@ -35,7 +35,6 @@ _HTMX_TEST_EXEMPT = frozenset(
         "standalone/mutation_result",
         "standalone/ollama",
         "standalone/optimistic_apply",
-        "standalone/reactive_tasks",
         "standalone/tools",
         "standalone/tools_hitl",
     }

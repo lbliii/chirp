@@ -1,128 +1,172 @@
-"""Tests for the reactive tasks example."""
+"""HTTP and SSE tests for the reactive tasks example."""
 
 import asyncio
+import re
+from urllib.parse import parse_qs, urlsplit
 
 from chirp.contracts import check_hypermedia_surface
 from chirp.testing import TestClient
 
-
-class TestPageRender:
-    """The board page renders correctly."""
-
-    async def test_index_renders_full_page(self, example_app) -> None:
-        async with TestClient(example_app.app) as client:
-            response = await client.get("/")
-            assert response.status == 200
-            assert "<html>" in response.text
-            assert "<h1>Reactive Tasks</h1>" in response.text
-            assert 'sse-connect="/events"' in response.text
-            # All sse-swap elements must be inside the sse-connect div
-            assert 'id="task_list"' in response.text
-            assert 'id="task_count"' in response.text
-            assert 'id="presence_count"' in response.text
-            assert 'id="last_update"' in response.text
-
-    async def test_index_shows_seed_tasks(self, example_app) -> None:
-        async with TestClient(example_app.app) as client:
-            response = await client.get("/")
-            assert "Try the reactive demo" in response.text
-            assert "Open a second tab" in response.text
-            assert "Watch it update" in response.text
-
-    async def test_index_shows_task_count(self, example_app) -> None:
-        async with TestClient(example_app.app) as client:
-            response = await client.get("/")
-            assert "badge" in response.text
-
-    def test_reactive_contract_metadata_is_clean(self, example_app) -> None:
-        result = check_hypermedia_surface(example_app.app)
-
-        assert result.errors == []
-        assert result.warnings == []
+_PARTIAL_HEADERS = {"HX-Request-Type": "partial", "Accept": "text/html"}
+_SEED_TASK = "Try the reactive demo"
 
 
-class TestMutations:
-    """POST/DELETE routes mutate data and return fragments."""
-
-    async def test_add_task(self, example_app) -> None:
-        async with TestClient(example_app.app) as client:
-            response = await client.post("/tasks", data={"title": "New task"})
-            assert response.status == 200
-            assert "New task" in response.text
-
-    async def test_add_empty_title_returns_error(self, example_app) -> None:
-        async with TestClient(example_app.app) as client:
-            response = await client.post("/tasks", data={"title": ""})
-            assert response.status == 422
-            assert "required" in response.text.lower()
-
-    async def test_toggle_task(self, example_app) -> None:
-        async with TestClient(example_app.app) as client:
-            response = await client.post("/tasks/1/toggle")
-            assert response.status == 200
-            # Task 1 should now show "undo" (was "done")
-            assert "undo" in response.text
-
-    async def test_delete_task(self, example_app) -> None:
-        async with TestClient(example_app.app) as client:
-            response = await client.delete("/tasks/1")
-            assert response.status == 200
-            assert "Try the reactive demo" not in response.text
+def _connection_url(html: str) -> str:
+    match = re.search(r'hx-sse:connect="(/events\?origin=[^"]+)"', html)
+    assert match is not None
+    return match[1]
 
 
-class TestSSEStream:
-    """The /events endpoint streams reactive updates."""
+def _origin(url: str) -> str:
+    return parse_qs(urlsplit(url).query)["origin"][0]
 
-    async def test_events_endpoint_returns_sse(self, example_app) -> None:
-        async with TestClient(example_app.app) as client:
-            # Trigger a mutation so the stream has something to push
-            async def mutate_after_delay():
-                await asyncio.sleep(0.1)
-                await client.post("/tasks", data={"title": "SSE test"})
-                await asyncio.sleep(0.1)
-                example_app.bus.close("board")
 
-            task = asyncio.create_task(mutate_after_delay())
-            result = await client.sse("/events", max_events=10)
-            await task
+def _assert_mutation_fragment(html: str, *, count: int) -> None:
+    assert "<ul>" in html
+    assert "<html>" not in html
+    assert re.search(r'<[^>]+id="task_count"[^>]+hx-swap-oob="[^"]+"[^>]*>', html)
+    assert f'<span class="badge">{count}</span>' in html
+    assert re.search(r'<[^>]+id="last_update"[^>]+hx-swap-oob="[^"]+"[^>]*>', html)
+    assert re.search(r"\b\d{2}:\d{2}:\d{2}\b", html)
 
-            assert result.status == 200
-            assert result.headers.get("content-type") == "text/event-stream"
 
-    async def test_mutation_pushes_named_fragment_over_sse(self, example_app) -> None:
-        """A mutation must actually push the re-rendered fragment over the wire.
+async def test_board_uses_managed_htmx_and_page_scoped_origins(example_app) -> None:
+    async with TestClient(example_app.app) as client:
+        first = await client.get("/")
+        second = await client.get("/")
 
-        The reactive bus re-renders the dependent blocks and emits one SSE event
-        per block, named after the block (``task_list``, ``task_count``, ...).
-        This asserts the *body* of the new task and the *event name* arrive —
-        not just the response headers. A regression that broke reactive
-        re-render or event naming would pass the headers-only smoke test but
-        fail here.
-        """
-        async with TestClient(example_app.app) as client:
+    assert first.status == second.status == 200
+    html = first.text
+    assert "<h1>Reactive Tasks</h1>" in html
+    assert html.count('data-chirp="htmx"') == 1
+    for path in ("htmx.min.js", "ext/htmx-2-compat.min.js", "ext/hx-sse.min.js"):
+        assert html.count(f"https://cdn.jsdelivr.net/npm/htmx.org@4.0.2/dist/{path}") == 1
+    assert "htmx-ext-sse" not in html
+    assert "hx-headers:inherited:append=" in html
+    assert 'hx-sse:close="close"' in html
+    first_origin = _origin(_connection_url(html))
+    assert first_origin != _origin(_connection_url(second.text))
+    assert re.search(rf'"X-Board-Origin"\s*:\s*"{re.escape(first_origin)}"', html, re.I)
+    for target in ("task_list", "task_count", "presence_count", "last_update"):
+        assert html.count(f'id="{target}"') == 1
+    assert 'hx-target="#task_list"' in html
+    assert 'hx-post="/tasks"' in html
+    assert 'hx-post="/tasks/1/toggle"' in html
+    assert 'hx-delete="/tasks/1"' in html
+    assert _SEED_TASK in html
+    assert '<span class="badge">3</span>' in html
 
-            async def mutate_after_delay():
-                await asyncio.sleep(0.1)
-                await client.post("/tasks", data={"title": "Pushed via SSE"})
-                await asyncio.sleep(0.1)
-                example_app.bus.close("board")
 
-            task = asyncio.create_task(mutate_after_delay())
-            result = await client.sse("/events", max_events=10)
-            await task
+def test_reactive_contract_metadata_is_clean(example_app) -> None:
+    result = check_hypermedia_surface(example_app.app)
 
-            assert result.status == 200
-            event_names = {evt.event for evt in result.events}
-            # The task_list block re-renders and is pushed under its block name.
-            assert "task_list" in event_names
-            assert "task_count" in event_names
+    assert result.errors == []
+    assert result.warnings == []
 
-            task_list_events = [e for e in result.events if e.event == "task_list"]
-            assert task_list_events, "expected a task_list SSE event after mutation"
-            # The newly added task body must be present in the pushed fragment.
-            assert any("Pushed via SSE" in e.data for e in task_list_events)
 
-            # task_count re-renders to reflect the new total (3 seed + 1 = 4).
-            count_events = [e for e in result.events if e.event == "task_count"]
-            assert count_events
-            assert any(">4<" in e.data for e in count_events)
+async def test_mutations_return_list_and_out_of_band_updates(example_app) -> None:
+    async with TestClient(example_app.app) as client:
+        page = await client.get("/")
+        headers = {**_PARTIAL_HEADERS, "X-Board-Origin": _origin(_connection_url(page.text))}
+
+        added = await client.post("/tasks", data={"title": "New task"}, headers=headers)
+        assert added.status == 200
+        _assert_mutation_fragment(added.text, count=4)
+        assert "New task" in added.text
+
+        toggled = await client.post("/tasks/1/toggle", headers=headers)
+        assert toggled.status == 200
+        _assert_mutation_fragment(toggled.text, count=4)
+        assert f'<span class="done">{_SEED_TASK}</span>' in toggled.text
+        assert "undo" in toggled.text
+
+        deleted = await client.delete("/tasks/1", headers=headers)
+        assert deleted.status == 200
+        _assert_mutation_fragment(deleted.text, count=3)
+        assert _SEED_TASK not in deleted.text
+
+
+async def test_add_empty_title_returns_inline_validation(example_app) -> None:
+    async with TestClient(example_app.app) as client:
+        page = await client.get("/")
+        headers = {**_PARTIAL_HEADERS, "X-Board-Origin": _origin(_connection_url(page.text))}
+        events_before = example_app.bus.emitted_count
+        response = await client.post("/tasks", data={"title": "  "}, headers=headers)
+
+    assert response.status == 422
+    assert '<p class="error">Title is required</p>' in response.text
+    assert _SEED_TASK in response.text
+    assert "<html>" not in response.text
+    assert "hx-swap-oob" not in response.text
+    assert example_app.bus.emitted_count == events_before
+
+
+async def test_only_peer_receives_targeted_task_updates(example_app) -> None:
+    bus = example_app.bus
+
+    async def wait_for_subscribers(count: int) -> None:
+        async with asyncio.timeout(2):
+            while bus.subscriber_count != count:
+                await asyncio.sleep(0.001)
+
+    async with TestClient(example_app.app) as client:
+        first = _connection_url((await client.get("/")).text)
+        second = _connection_url((await client.get("/")).text)
+        async with asyncio.TaskGroup() as streams:
+            initiator = streams.create_task(client.sse(first, request_type="partial"))
+            try:
+                await wait_for_subscribers(1)
+                peer = streams.create_task(client.sse(second, request_type="partial"))
+                await wait_for_subscribers(2)
+                assert {connection.session_id for connection in bus.presence("board")} == {
+                    _origin(first),
+                    _origin(second),
+                }
+                response = await client.post(
+                    "/tasks",
+                    headers={**_PARTIAL_HEADERS, "X-Board-Origin": _origin(first)},
+                    data={"title": "Pushed via SSE"},
+                )
+                assert response.status == 200
+                assert "Pushed via SSE" in response.text
+            finally:
+                bus.close("board")
+
+    targets = ("task_list", "task_count", "last_update")
+    for stream in (initiator.result(), peer.result()):
+        assert stream.status == 200
+        assert stream.headers["content-type"] == "text/event-stream"
+        assert {event.event for event in stream.events} == {None, "close"}
+        assert stream.events[-1].event == "close"
+    for target in targets:
+        assert all(
+            f'hx-target="#{target}"' not in event.data for event in initiator.result().events
+        )
+    pushed = {
+        match[1]: event.data
+        for event in peer.result().events
+        if (match := re.match(r'<hx-partial hx-target="#([^"]+)"', event.data))
+    }
+    assert set(targets) <= pushed.keys()
+    for target in targets:
+        assert pushed[target].endswith("</hx-partial>")
+    assert "Pushed via SSE" in pushed["task_list"]
+    assert '<span class="badge">4</span>' in pushed["task_count"]
+    assert re.search(r"\b\d{2}:\d{2}:\d{2}\b", pushed["last_update"])
+    assert bus.subscriber_count == 0
+    assert not bus.presence("board")
+
+
+async def test_disconnect_removes_board_presence(example_app) -> None:
+    async with TestClient(example_app.app) as client:
+        url = _connection_url((await client.get("/")).text)
+        result = await client.sse(url, request_type="partial", max_events=1)
+
+    assert result.status == 200
+    first = result.events[0]
+    assert first.event is None
+    assert first.data.startswith('<hx-partial hx-target="#presence_count"')
+    assert "1 viewing" in first.data
+    assert first.data.endswith("</hx-partial>")
+    assert example_app.bus.subscriber_count == 0
+    assert not example_app.bus.presence("board")

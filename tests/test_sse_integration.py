@@ -556,6 +556,63 @@ class TestSSEDisconnect:
         stop_warnings = [w for w in caught if "StopAsyncIteration" in str(w.message)]
         assert stop_warnings == [], f"Unexpected StopAsyncIteration warnings: {stop_warnings}"
 
+    async def test_asgi_request_cancellation_drains_sse_tasks(self) -> None:
+        app = App()
+        generator_started = asyncio.Event()
+        generator_finished = asyncio.Event()
+        receive_started = asyncio.Event()
+        receive_finished = asyncio.Event()
+        release = asyncio.Event()
+
+        @app.route("/events")
+        def events():
+            async def gen():
+                yield "first"
+                try:
+                    generator_started.set()
+                    await release.wait()
+                finally:
+                    await asyncio.sleep(0)
+                    generator_finished.set()
+
+            return EventStream(gen())
+
+        async def receive():
+            receive_started.set()
+            try:
+                await release.wait()
+                return {"type": "http.disconnect"}
+            finally:
+                await asyncio.sleep(0)
+                receive_finished.set()
+
+        async def send(message):
+            pass
+
+        scope = {
+            "type": "http",
+            "method": "GET",
+            "path": "/events",
+            "headers": [(b"accept", b"text/event-stream"), (b"host", b"localhost")],
+            "query_string": b"",
+        }
+        async with TestClient(app), asyncio.timeout(2):
+            app_task = asyncio.create_task(app(scope, receive, send))
+            try:
+                await generator_started.wait()
+                await receive_started.wait()
+                app_task.cancel()
+                with pytest.raises(asyncio.CancelledError):
+                    await app_task
+
+                assert generator_finished.is_set()
+                assert receive_finished.is_set()
+            finally:
+                # Let an implementation with leaked tasks exit cleanly after failure.
+                release.set()
+                await generator_finished.wait()
+                await receive_finished.wait()
+
     async def test_disconnect_after_n_events(self) -> None:
         """Infinite generator, but client disconnects after 3 events."""
         app = App()

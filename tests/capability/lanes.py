@@ -124,6 +124,7 @@ LANE_REGISTRY: dict[str, CapabilityLane] = {
         required_selectors=(
             "htmx_managed/test_browser_smoke.py",
             "contacts/test_browser_smoke.py",
+            "reactive_tasks/test_browser_smoke.py",
             "test_generated_sse_scaffold_uses_one_active_connection[4.0.2]",
             "test_generated_sse_scaffold_uses_one_active_connection[2.0.10]",
             "test_scaffold_htmx_browser.py",

@@ -78,7 +78,7 @@ def events(request: Request):
 ```
 :::
 
-The full runnable app lives at [`examples/standalone/reactive_tasks`](https://github.com/lbliii/chirp/tree/main/examples/standalone/reactive_tasks).
+In the managed htmx 4.0.2 board, each tab gets its own origin ID. A mutation updates the author through its HTTP response and the other tabs through targeted SSE partials. The add form sits outside those targets, so a remote update preserves its input and selection. See [`examples/standalone/reactive_tasks`](https://github.com/lbeezr/chirp/tree/main/examples/standalone/reactive_tasks).
 
 :::{note} See also
 
@@ -177,7 +177,7 @@ viewer_count = len(viewers)
 `presence()` returns only the connections that supplied a `ConnectionInfo`. Use `on_disconnect` (below) to emit a presence-only change event when a tab closes.
 
 :::{note}
-The [`reactive_tasks`](https://github.com/lbliii/chirp/tree/main/examples/standalone/reactive_tasks) example wires presence end-to-end: it emits `ChangeEvent(changed_paths={"presence"})` on connect and in `on_disconnect`, and registers `"presence"` in `reactive_emitted_paths` so `app.check()` can verify the path is indexed.
+The [`reactive_tasks`](https://github.com/lbeezr/chirp/tree/main/examples/standalone/reactive_tasks) example wires presence end-to-end: it emits `ChangeEvent(changed_paths={"presence"})` on connect and in `on_disconnect`, and registers `"presence"` in `reactive_emitted_paths` so `app.check()` can verify the path is indexed.
 :::
 
 ## How `reactive_stream()` runs

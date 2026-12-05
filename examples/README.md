@@ -62,14 +62,15 @@ Use `examples/chirpui` when you want to learn or validate:
 ## htmx versions in the examples
 
 - [Managed counter](standalone/htmx_managed/), [No-JS Notes](standalone/nojs_floor/),
-  [Contacts](standalone/contacts/), [QUERY Search](standalone/query_search/), [Live Feed](standalone/sse/),
+  [Contacts](standalone/contacts/), [QUERY Search](standalone/query_search/),
+  [Reactive Tasks](standalone/reactive_tasks/), [Live Feed](standalone/sse/),
   and [Ollama](standalone/ollama/) inherit htmx 4.0.2 through `AppConfig(htmx=True)`.
 - [DevTools](standalone/devtools_htmx4/) exercises the managed default alongside
   explicitly pinned 2.x and beta browser fixtures. The managed counter also
   ships a separate, runnable 2.0.10 rollback app.
 - Some examples own their browser assets. [Todo](standalone/todo/) pins htmx 2.0.10 in its template.
   [SSE Reconnect](standalone/sse_reconnect/),
-  [LLM Minimal](standalone/llm_minimal/), [Reactive Tasks](standalone/reactive_tasks/),
+  [LLM Minimal](standalone/llm_minimal/),
   and other legacy SSE examples use that core with the standalone SSE extension.
   Their `sse-connect`, named `sse-swap` listeners, and `sse-close` use the legacy
   protocol. See the native wiring in [Live Feed](standalone/sse/) for managed apps.
