@@ -2406,18 +2406,35 @@ class TestPortfolioDashboard:
             assert "unrealized" in response.text.lower()
 
     async def test_holdings_render_after_a_fill(self, example_app) -> None:
-        """A booked position shows up in the deferred holdings table (loaded
-        branch), proving the empty-vs-loaded distinction works both ways."""
-        import trade_store
-
-        trade_store.place_order_or_raise("PAW-MEOW", "buy", "market", 1.0)
+        """A fill appears in the trading visitor's deferred holdings table."""
         async with TestClient(example_app) as client:
-            cookie = await _login(client)
-            response = await client.get("/portfolio", headers=_cookie_header(cookie))
-            assert response.status == 200
-            # The position taped into the holdings table (not the empty state).
-            assert "PAW-MEOW" in response.text
-            assert "No holdings yet" not in response.text
+            trader = await _login(client)
+            visitor = await _login(client)
+            fill, trader = await csrf_post(
+                client,
+                "/trade",
+                via="/trade",
+                cookie=trader,
+                cookie_name=_SESSION_COOKIE,
+                data={
+                    "_action": "order",
+                    "symbol": "PAW-MEOW",
+                    "side": "buy",
+                    "kind": "market",
+                    "size": "1",
+                },
+            )
+            assert fill.status == 200
+            assert 'id="position-PAW-MEOW"' in fill.text
+            assert trader is not None
+            owner_page = await client.get("/portfolio", headers=_cookie_header(trader))
+            other_page = await client.get("/portfolio", headers=_cookie_header(visitor))
+            assert owner_page.status == other_page.status == 200
+            holding = '<td class="luckycat-positions__sym">PAW-MEOW</td>'
+            assert holding in owner_page.text
+            assert "No holdings yet" not in owner_page.text
+            assert holding not in other_page.text
+            assert "No holdings yet" in other_page.text
 
     @pytest.mark.issue(224)
     async def test_deferred_panels_swap_to_existing_dom_ids(self, example_app) -> None:
