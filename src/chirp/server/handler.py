@@ -346,7 +346,7 @@ def create_request_handler(
                 ),
             )
         if debug and req.path == HIGHLIGHT_PATH:
-            body = handle_highlight_request(req.query)
+            body = await run_sync(handle_highlight_request, req.query)
             return _internal_response(
                 req,
                 Response(

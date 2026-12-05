@@ -55,20 +55,15 @@ DEVTOOLS_BOOT_SNIPPET = (
 HTMX_DEBUG_BOOT_PATH = DEVTOOLS_BOOT_PATH
 HTMX_DEBUG_BOOT_SNIPPET = DEVTOOLS_BOOT_SNIPPET
 
-_HAS_ROSETTES = False
-try:
-    from rosettes import highlight as _rosettes_highlight
-    from rosettes import supports_language as _rosettes_supports
-
-    _HAS_ROSETTES = True
-except ImportError:
-    pass
-
-
 def highlight_code(code: str, language: str) -> str:
     """Highlight code via Rosettes if available, else return HTML-escaped ``<pre>``."""
-    if _HAS_ROSETTES and _rosettes_supports(language):
-        return _rosettes_highlight(code, language)
+    try:
+        from rosettes import highlight, supports_language
+    except ImportError:
+        pass  # Optional dependency; use the escaped preview below.
+    else:
+        if supports_language(language):
+            return highlight(code, language)
     escaped = html.escape(code)
     return f'<pre class="chirp-hl-fallback"><code>{escaped}</code></pre>'
 
