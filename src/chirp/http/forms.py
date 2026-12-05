@@ -17,7 +17,7 @@ URL-encoded forms use stdlib ``urllib.parse`` — no extra dependency.
 
 import contextlib
 import shutil
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import AsyncIterable, Callable, Iterator, Mapping
 from dataclasses import dataclass, field
 from dataclasses import fields as dc_fields
 from datetime import date, datetime
@@ -742,7 +742,7 @@ def _parse_urlencoded(body: bytes) -> FormData:
 
 
 async def _parse_multipart(
-    body: bytes,
+    body: bytes | AsyncIterable[bytes],
     content_type: str,
     *,
     max_parts: int | None = None,
@@ -761,6 +761,7 @@ async def _parse_multipart(
     ``PayloadTooLarge`` if ``max_parts`` or ``max_total_size`` is exceeded.
     """
     from chirp.errors import ConfigurationError, PayloadTooLarge
+    from chirp.http._body_replay import CHUNK_SIZE
 
     try:
         from python_multipart.multipart import parse_options_header
@@ -798,6 +799,8 @@ async def _parse_multipart(
     current_filename: str | None = None
     part_count = 0
     total_size = 0
+    header_field = bytearray()
+    header_value = bytearray()
 
     def on_part_begin() -> None:
         nonlocal current_headers, current_data, current_spool, current_size
@@ -832,6 +835,9 @@ async def _parse_multipart(
     def on_part_end() -> None:
         nonlocal current_field_name, current_filename, current_spool
         if current_field_name is None:
+            if current_spool is not None:
+                current_spool.close()
+                current_spool = None
             return
 
         if current_filename is not None:
@@ -841,25 +847,33 @@ async def _parse_multipart(
             if spool is None:
                 spool = SpooledTemporaryFile(max_size=spool_threshold)  # noqa: SIM115 — spool outlives callback
             spool.seek(0)
+            previous = files.get(current_field_name)
+            if previous is not None:
+                previous.close()
             files[current_field_name] = UploadFile(
                 filename=current_filename,
                 content_type=ct,
                 size=current_size,
                 _spool=spool,
             )
+            current_spool = None
         else:
             # Regular field
             value = current_data.decode("utf-8", errors="replace")
             data.setdefault(current_field_name, []).append(value)
 
     def on_header_field(hdata: bytes, start: int, end: int) -> None:
-        # Header field name — store temporarily
-        current_headers["_pending_field"] = hdata[start:end].decode("latin-1").lower()
+        header_field.extend(hdata[start:end])
 
     def on_header_value(hdata: bytes, start: int, end: int) -> None:
+        header_value.extend(hdata[start:end])
+
+    def on_header_end() -> None:
         nonlocal current_field_name, current_filename
-        field = current_headers.pop("_pending_field", "")
-        value = hdata[start:end].decode("latin-1")
+        field = header_field.decode("latin-1").lower()
+        value = header_value.decode("latin-1")
+        header_field.clear()
+        header_value.clear()
         current_headers[field] = value
 
         # Extract field name and filename from Content-Disposition
@@ -878,11 +892,30 @@ async def _parse_multipart(
         "on_part_end": on_part_end,
         "on_header_field": on_header_field,
         "on_header_value": on_header_value,
+        "on_header_end": on_header_end,
     }
 
     # MultipartCallbacks is TypedDict under TYPE_CHECKING only — not importable at runtime.
     parser = MultipartParser(boundary, cast(Any, callbacks))
-    parser.write(body)
-    parser.finalize()
 
-    return FormData(data, files)
+    def write(chunk: bytes) -> None:
+        for start in range(0, len(chunk), CHUNK_SIZE):
+            parser.write(chunk[start : start + CHUNK_SIZE])
+
+    try:
+        if isinstance(body, bytes):
+            write(body)
+        else:
+            async for chunk in body:
+                write(chunk)
+        parser.finalize()
+        return FormData(data, files)
+    except BaseException:
+        for upload in files.values():
+            upload.close()
+        raise
+    finally:
+        # finalize() on older python-multipart releases permits incomplete EOF.
+        # The unfinished part never belongs to FormData.
+        if current_spool is not None:
+            current_spool.close()

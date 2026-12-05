@@ -1566,3 +1566,246 @@ async def test_upload_save_yields_and_serializes_access_to_the_spool(tmp_path):
     assert (tmp_path / "doc").read_bytes() == payload
     assert (tmp_path / "copy").read_bytes() == payload
     upload.close()
+
+
+def _upload_request(chunks, **limits):
+    delivered = iter(chunks)
+    received = []
+
+    async def receive():
+        chunk = next(delivered)
+        received.append(len(chunk))
+        return {"type": "http.request", "body": chunk, "more_body": len(received) < len(chunks)}
+
+    scope = {
+        "type": "http",
+        "method": "POST",
+        "path": "/",
+        "headers": [(b"content-type", _MP_CT.encode())],
+    }
+    return Request.from_asgi(scope, receive, **limits), received
+
+
+@pytest.mark.parametrize("body_first", [False, True])
+async def test_multipart_one_byte_messages_scoped_request_replay(body_first, monkeypatch):
+    from python_multipart import MultipartParser
+
+    payload = b"abc\x00\xff" * 32
+    raw = _multipart_body(
+        [("tag", None, b"a"), ("file", "naïve.bin", payload), ("tag", None, b"b")]
+    )
+    req, received = _upload_request(
+        [raw[i : i + 1] for i in range(len(raw))], upload_spool_threshold=16
+    )
+    parser_started = []
+    orig = MultipartParser.write
+
+    def write(parser, data):
+        if not parser_started:
+            parser_started.append(len(received))
+        return orig(parser, data)
+
+    monkeypatch.setattr(MultipartParser, "write", write)
+    scoped = req.with_url_scope("/app")
+    if body_first:
+        assert await scoped.body() == raw
+    form = await req.form()
+    assert parser_started == [len(raw) if body_first else 1]
+    assert await scoped.form() is form
+    assert form.get_list("tag") == ["a", "b"]
+    assert form.files["file"].filename == "naïve.bin"
+    assert form.files["file"].spilled_to_disk
+    assert await form.files["file"].read() == payload
+    if not body_first:
+        assert "_body" not in req._cache
+    assert await scoped.body() == raw
+    assert await req.body() is await scoped.body()
+    assert len(received) == len(raw)
+    form.close()
+
+
+@pytest.mark.parametrize("exceed_outer", [False, True])
+async def test_caught_multipart_error_can_replay_raw_input_with_original_cap(
+    exceed_outer, monkeypatch
+):
+    from chirp.errors import PayloadTooLarge
+    from chirp.http import forms
+
+    raw = _multipart_body(
+        [("x", "first.bin", b"123"), ("y", "next.bin", b"abcd"), ("z", None, b"last")]
+    )
+    end = raw.index(b"abcd") + 3
+    req, received = _upload_request(
+        [raw[: end - 2], raw[end - 2 : end], raw[end:]],
+        max_upload_size=5,
+        max_request_body_size=len(raw) - (1 if exceed_outer else 0),
+        upload_spool_threshold=1,
+    )
+    real_spool = forms.SpooledTemporaryFile
+    files = []
+
+    def track(**kwargs):
+        spool = real_spool(**kwargs)
+        files.append(spool)
+        return spool
+
+    monkeypatch.setattr(forms, "SpooledTemporaryFile", track)
+    for _ in range(2):
+        with pytest.raises(PayloadTooLarge, match="Multipart upload"):
+            await req.form()
+        assert len(received) == 2
+        assert all(f.closed for f in files)
+    if exceed_outer:
+        for _ in range(2):
+            with pytest.raises(PayloadTooLarge, match="Request body"):
+                await req.body()
+    else:
+        assert await req.body() == raw
+    assert len(received) == 3
+
+
+async def test_multipart_missing_extra_preserves_raw_body(monkeypatch):
+    import sys
+
+    from chirp.errors import ConfigurationError
+
+    raw = _multipart_body([("note", None, b"ok")])
+    monkeypatch.setitem(sys.modules, "python_multipart.multipart", None)
+    req, received = _upload_request([raw])
+    with pytest.raises(ConfigurationError, match=r"chirp\[forms\]"):
+        await req.form()
+    assert received == []
+    assert await req.body() == raw
+
+
+async def test_multipart_replay_remains_available_through_response_chunks():
+    from kida import DictLoader, Environment
+
+    from chirp import Stream
+
+    raw = _multipart_body([("file", "hello.txt", b"hello")])
+    app = App(kida_env=Environment(loader=DictLoader({"body.html": "{{ text }}"})))
+    spools = []
+
+    @app.route("/", methods=["POST"])
+    async def upload(request: Request):
+        form = await request.form()
+        file = form.files["file"]
+        spools.append(file._spool)
+
+        async def text():
+            value = (await file.read()).decode()
+            return value + (" complete" if await request.body() == raw else " partial")
+
+        return Stream("body.html", text=text())
+
+    async with TestClient(app) as client:
+        response = await client.post("/", headers={"Content-Type": _MP_CT}, body=raw)
+    assert response.text == "hello complete"
+    assert spools[0].closed
+
+
+@pytest.mark.parametrize("cancelled", [False, True])
+async def test_interrupted_multipart_closes_file_and_replay(monkeypatch, cancelled):
+    import asyncio
+
+    from chirp.http import _body_replay, forms
+
+    raw = _multipart_body([("done", "first.txt", b"abc"), ("pending", "second.txt", b"12345")])
+    start = raw[: raw.index(b"12345") + 3]
+    first = True
+    spools = []
+    real_spool = forms.SpooledTemporaryFile
+
+    def track(**kwargs):
+        file = real_spool(**kwargs)
+        spools.append(file)
+        return file
+
+    monkeypatch.setattr(forms, "SpooledTemporaryFile", track)
+    monkeypatch.setattr(_body_replay, "SpooledTemporaryFile", track)
+
+    async def receive():
+        nonlocal first
+        if first:
+            first = False
+            return {"type": "http.request", "body": start, "more_body": True}
+        if cancelled:
+            raise asyncio.CancelledError
+        return {"type": "http.disconnect"}
+
+    scope = {
+        "type": "http",
+        "method": "POST",
+        "path": "/",
+        "headers": [(b"content-type", _MP_CT.encode())],
+    }
+    req = Request.from_asgi(scope, receive, upload_spool_threshold=1)
+    with pytest.raises(asyncio.CancelledError if cancelled else ConnectionError):
+        await req.form()
+    assert len(spools) == 3
+    assert all(file.closed for file in spools)
+
+
+async def test_multipart_single_large_message_is_fed_to_parser_in_bounded_slices(monkeypatch):
+    from python_multipart import MultipartParser
+
+    payload = b"x" * (1024 * 1024)
+    raw = _multipart_body([("file", "doc.bin", payload)])
+    req, _ = _upload_request([raw], upload_spool_threshold=16384)
+    writes = []
+    original = MultipartParser.write
+
+    def write(parser, chunk):
+        writes.append(len(chunk))
+        return original(parser, chunk)
+
+    monkeypatch.setattr(MultipartParser, "write", write)
+    form = await req.form()
+    assert form.files["file"].size == len(payload)
+    assert max(writes) <= 64 * 1024
+    assert sum(writes) == len(raw)
+    assert await req.body() == raw
+    form.close()
+
+
+async def test_concurrent_multipart_form_and_body_share_one_asgi_reader():
+    import asyncio
+
+    raw = _multipart_body([("a", None, b"x")])
+    entered, proceed = asyncio.Event(), asyncio.Event()
+    calls = 0
+
+    async def receive():
+        nonlocal calls
+        calls += 1
+        assert calls == 1
+        entered.set()
+        await proceed.wait()
+        return {"type": "http.request", "body": raw, "more_body": False}
+
+    scope = {
+        "type": "http",
+        "method": "POST",
+        "path": "/",
+        "headers": [(b"content-type", _MP_CT.encode())],
+    }
+    request = Request.from_asgi(scope, receive)
+    first = asyncio.create_task(request.form())
+    await entered.wait()
+    scoped = request.with_url_scope("/app")
+    body = asyncio.create_task(scoped.body())
+    second = asyncio.create_task(scoped.form())
+    proceed.set()
+    assert await body == raw
+    assert await first is await second
+    assert calls == 1
+
+
+async def test_zero_threshold_preserves_in_memory_upload_and_raw_replay():
+    raw = _multipart_body([("file", "hello.txt", b"hello")])
+    req, _ = _upload_request([raw], upload_spool_threshold=0)
+    form = await req.form()
+    assert not form.files["file"].spilled_to_disk
+    assert await req.body() == raw
+    form.close()

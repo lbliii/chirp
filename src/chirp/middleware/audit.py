@@ -188,14 +188,14 @@ class AuditMiddleware:
         that the handler chose not to, which is out of scope for an after-the-fact
         audit trail.
         """
-        cached = request._cache.get("_body")
+        cached = request._cached_body_prefix(self.config.max_body_bytes)
         if cached is None:
             return None
-        raw = cached[: self.config.max_body_bytes]
+        raw, size = cached
         try:
             text = raw.decode("utf-8")
         except UnicodeDecodeError:
-            return f"<{len(cached)} bytes, non-utf8>"
+            return f"<{size} bytes, non-utf8>"
         return self._redact(request, text)
 
     def _redact(self, request: Request, text: str) -> str:

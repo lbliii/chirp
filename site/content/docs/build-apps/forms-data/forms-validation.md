@@ -171,6 +171,18 @@ async def upload(request: Request):
     return FormAction("/profile")
 ```
 
+Chirp parses multipart data as ASGI messages arrive. File parts and a copy of
+the original request each spill to a temporary file past `upload_spool_threshold`
+bytes with a positive threshold. A zero threshold keeps uploaded file parts in
+memory and spools the raw replay to disk. Text fields remain in memory. Calling `await request.body()` explicitly
+returns the complete original bytes, including after `await request.form()`.
+Repeated calls to `form()` return the same parsed form. The limits
+`max_request_body_size`, `max_upload_size` and `max_upload_parts` still apply.
+
+`await upload.save(path)` copies bounded chunks on a worker thread. Finish
+using uploads within the request. Chirp releases temporary files once the
+response has finished or the request ends early.
+
 :::{note}
 Multipart parsing needs the `forms` extra: `pip install bengal-chirp[forms]`.
 URL-encoded forms (the default for non-file submissions) need no extra.
