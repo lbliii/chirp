@@ -6,6 +6,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from ._kida_ast import compiled_template_tree
 from .types import ContractIssue, Severity
 
 if TYPE_CHECKING:
@@ -201,7 +202,7 @@ def check_fragment_block_scope(
             continue
         try:
             template = kida_env.get_template(template_name)
-            ast = getattr(template, "_optimized_ast", None)
+            ast = compiled_template_tree(template)
             if ast is None:
                 continue
             block_dependencies = {

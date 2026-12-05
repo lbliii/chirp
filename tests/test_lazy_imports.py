@@ -225,6 +225,29 @@ def test_html_inject_does_not_import_the_asgi_response_sender() -> None:
     assert "chirp.server.sender" not in _modules_after("from chirp.middleware import HTMLInject")
 
 
+@pytest.mark.parametrize("available", [False, True])
+def test_devtools_loads_optional_highlighter_only_on_use(available: bool) -> None:
+    code = """
+import sys
+from types import ModuleType
+from chirp import App
+from chirp.server.htmx_debug import highlight_code
+assert "rosettes" not in sys.modules
+if sys.argv[1] == "True":
+    module = ModuleType("rosettes")
+    module.supports_language = lambda language: language == "python"
+    module.highlight = lambda code, language: f"<code>{language} {code}</code>"
+    sys.modules["rosettes"] = module
+    assert highlight_code("x", "python") == "<code>python x</code>"
+else:
+    sys.modules["rosettes"] = None
+assert highlight_code("<tag>&", "unknown") == (
+    '<pre class="chirp-hl-fallback"><code>&lt;tag&gt;&amp;</code></pre>'
+)
+"""
+    subprocess.run([sys.executable, "-c", code, str(available)], check=True)
+
+
 def test_app_import_defers_devtools_assets_until_the_debug_script_is_served() -> None:
     # Observe a fresh interpreter: importing this suite resolves the public registry.
     code = """
