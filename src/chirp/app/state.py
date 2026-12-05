@@ -349,6 +349,8 @@ class ContractCheckSnapshot:
     debug_wiring: RuntimeDebugWiring = field(default_factory=RuntimeDebugWiring)
     template_sources: dict[str, str] = field(default_factory=dict)
     extras: dict[str, Any] = field(default_factory=dict)
+    #: Live-block declarations in registration order, including their original handlers.
+    live_blocks: tuple[LiveBlockSpec, ...] = field(default=(), kw_only=True)
     #: Names of every registered ``@app.signal`` / ``@app.derived`` producer.
     #: The signal dead-binding check validates ``sse-swap`` listeners against
     #: this explicit producer set (AST inference is insufficient — signal names

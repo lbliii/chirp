@@ -1225,8 +1225,9 @@ def check_with_fragment_targets(
     # rule is wrapped so an analysis error returns [] and never crashes check().
     result.issues.extend(check_shapecheck(snapshot))
 
-    live_blocks = getattr(app._mutable_state, "live_blocks", {})
-    result.issues.extend(check_live_blocks(live_blocks, router, snapshot.route_templates, kida_env))
+    result.issues.extend(
+        check_live_blocks(snapshot.live_blocks, router, snapshot.route_templates, kida_env)
+    )
 
     if aliases_by_canonical:
         result.issues[template_issue_start:] = [

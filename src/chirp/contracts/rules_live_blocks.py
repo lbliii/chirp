@@ -5,9 +5,9 @@ Validates each ``@app.live_block(route, block)`` declaration:
 - ``live_block_unreachable_route`` — the declared route is not registered.
 - ``live_block_unknown`` — the route's template has no block with that name.
 
-Template is resolved via ``route_templates`` (populated by filesystem page
-mounting). Imperative routes without tracked templates skip block-level
-validation; the route-existence check still runs.
+Filesystem routes use their mapped template. For an imperative route, the
+checker looks for a literal template name in the live-block handler's source.
+Route existence can be checked even when the template is unknown.
 """
 
 from __future__ import annotations
@@ -31,11 +31,10 @@ _TEMPLATE_CALL_PATTERN = re.compile(
 
 
 def _resolve_template_for_route(
-    route: str,
     spec: LiveBlockSpec,
     route_templates: dict[str, str],
 ) -> str | None:
-    template = route_templates.get(route)
+    template = route_templates.get(spec.route)
     if template:
         return template
     try:
@@ -47,7 +46,7 @@ def _resolve_template_for_route(
 
 
 def check_live_blocks(
-    live_blocks: dict[tuple[str, str], LiveBlockSpec],
+    live_blocks: tuple[LiveBlockSpec, ...],
     router: Router,
     route_templates: dict[str, str],
     kida_env: Environment | None,
@@ -57,9 +56,10 @@ def check_live_blocks(
     if not live_blocks:
         return issues
 
-    registered_paths = {getattr(r, "path", "") for r in getattr(router, "routes", [])}
+    registered_paths = {route.path for route in router.route_table}
 
-    for (route, block), spec in live_blocks.items():
+    for spec in live_blocks:
+        route, block = spec.route, spec.block
         if route not in registered_paths:
             issues.append(
                 ContractIssue(
@@ -77,7 +77,7 @@ def check_live_blocks(
         if kida_env is None:
             continue
 
-        template = _resolve_template_for_route(route, spec, route_templates)
+        template = _resolve_template_for_route(spec, route_templates)
         if template is None:
             continue
 

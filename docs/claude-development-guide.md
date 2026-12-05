@@ -230,6 +230,7 @@ app.register_contract_check(my_check)
 ```
 
 - Checks receive a frozen `ContractCheckSnapshot` and a mutable `CheckResult`
+- `snapshot.live_blocks` contains the live-block declarations in registration order. Each includes its route, block name and original handler.
 - Both function and callable class forms are accepted (`ContractCheck` Protocol)
 - Register during setup (before freeze); raises `RuntimeError` after freeze
 - Exceptions in checks are isolated — they become ERROR issues, other checks still run

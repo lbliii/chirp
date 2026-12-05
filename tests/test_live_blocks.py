@@ -1,11 +1,12 @@
 """Tests for the ``@app.live_block`` decorator and its contract checks."""
 
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
 from chirp import App, AppConfig
-from chirp.contracts import check_hypermedia_surface
+from chirp.contracts import Severity, check_hypermedia_surface
 from chirp.live_blocks import LiveBlockSpec
 from chirp.templating.returns import Fragment, Template
 
@@ -98,23 +99,38 @@ class TestLiveBlockChecks:
         cats = {i.category for i in result.issues}
         assert "live_block_unreachable_route" in cats
 
-    def test_unknown_block_flagged(self, tmpl_dir: Path) -> None:
+    def test_imperative_route_validates_the_snapshotted_live_handlers(
+        self, tmpl_dir: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        (tmpl_dir / "updates.html").write_text("{% block latest %}latest{% end %}")
         app = App(config=AppConfig(template_dir=str(tmpl_dir), debug=False))
 
         @app.route("/x")
         def show():
             return Template("page.html", slug="x")
 
-        # route_templates isn't populated for imperative routes, but the
-        # checker falls back to scanning the handler source for a template
-        # reference — so this still validates.
-        @app.live_block("/x", "nonexistent")
-        def bad():
-            return Fragment("page.html", "nonexistent")
+        @app.live_block("/x", "latest")
+        def good():
+            return Fragment("updates.html", "latest")
 
+        @app.live_block("/x", "header")
+        def bad():
+            return Fragment("updates.html", "header")
+
+        snapshot = app._contract_check_snapshot()
+        assert "/x" not in snapshot.route_templates
+        # With the live registry empty, only the captured handlers can identify updates.html.
+        app._mutable_state.live_blocks.clear()
+        monkeypatch.setattr(App, "_contract_check_snapshot", lambda self: snapshot)
         result = check_hypermedia_surface(app)
-        cats = {i.category for i in result.issues}
-        assert "live_block_unknown" in cats
+        (issue,) = [issue for issue in result.issues if issue.category.startswith("live_block_")]
+        assert (issue.category, issue.severity, issue.route, issue.template) == (
+            "live_block_unknown",
+            Severity.ERROR,
+            "/x",
+            "updates.html",
+        )
+        assert "declares block 'header'" in issue.message
 
     def test_valid_declaration_passes(self, tmpl_dir: Path) -> None:
         app = App(config=AppConfig(template_dir=str(tmpl_dir), debug=False))
@@ -145,3 +161,17 @@ class TestLiveBlockChecks:
         cats = {i.category for i in result.issues}
         assert "live_block_unknown" not in cats
         assert "live_block_unreachable_route" not in cats
+
+    def test_empty_snapshot_ignores_app_live_blocks(
+        self, tmpl_dir: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        app = App(config=AppConfig(template_dir=str(tmpl_dir), debug=False))
+
+        @app.live_block("/missing", "header")
+        def live():
+            return Fragment("page.html", "header")
+
+        snapshot = replace(app._contract_check_snapshot(), live_blocks=())
+        monkeypatch.setattr(App, "_contract_check_snapshot", lambda self: snapshot)
+        result = check_hypermedia_surface(app)
+        assert not any(issue.category.startswith("live_block_") for issue in result.issues)
