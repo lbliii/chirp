@@ -63,7 +63,7 @@ class TestSseScope:
             'sink_class="visible") }}',
         )
         assert '<div class="my-sse">' in html
-        assert '<div hx-sse:connect="/stream" hx-target="#status" hidden></div>' in html
+        assert '<div hx-sse:connect="/stream" hx-target="#status" aria-hidden="true"></div>' in html
         assert '<div id="status" class="visible"></div>' in html
         assert "sse-connect" not in html
         assert "sse-swap" not in html

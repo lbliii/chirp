@@ -223,6 +223,76 @@ def test_ga_manual_bundle_checks_exact_pin_at_real_app_entrypoint(
     assert "URL pin is '4.0.0-beta5'" in output
 
 
+@pytest.mark.parametrize("managed", [False, True])
+def test_preview_cdn_paths_match_script_roles(managed: bool) -> None:
+    version = HTMX4_GA_VERSION
+    manifest = compile_htmx_manifest(enabled=managed, version=version)
+    bundle = _preview_bundle(version=version).replace("/assets/htmx-2-compat.js", "/custom.js")
+    accepted = [
+        "/custom.js",
+        f"https://cdn.jsdelivr.net/npm/htmx.org@{version}/dist/ext/htmx-2-compat.min.js?build=1",
+        f"https://unpkg.com/htmx.org@{version}/dist/ext/htmx-2-compat.js#compat",
+    ]
+    for compatible_url in accepted:
+        assert (
+            check_htmx_compatibility(
+                {"layout.html": bundle.replace("/custom.js", compatible_url)}, manifest
+            )
+            == []
+        )
+
+    invalid = [
+        f"https://cdn.jsdelivr.net/npm/htmx.org@{version}/dist/ext/fake-compat.min.js",
+        f"https://unpkg.com/htmx.org@{version}/wrong/htmx-2-compat.min.js?build=1",
+    ]
+    for invalid_url in invalid:
+        issues = check_htmx_compatibility(
+            {"layout.html": bundle.replace("/custom.js", invalid_url)}, manifest
+        )
+        assert len(issues) == 1
+        assert issues[0].severity is Severity.ERROR
+        assert "must use CDN file 'dist/ext/htmx-2-compat.min.js'" in issues[0].message
+
+
+@pytest.mark.parametrize(
+    ("file", "attribute", "message"),
+    [
+        ("htmx.js", "defer", "parser-blocking classic script"),
+        ("htmx.js", 'async="false"', "parser-blocking classic script"),
+        ("htmx.js", 'type="module"', "parser-blocking classic script"),
+        ("htmx-2-compat.js", "async", "'compat' script must load in document order"),
+        ("hx-sse.js", "async", "'sse' script must load in document order"),
+    ],
+)
+def test_ga_manual_bundle_rejects_script_execution_race(
+    file: str, attribute: str, message: str
+) -> None:
+    disabled = compile_htmx_manifest(enabled=False, version="2.0.10")
+    for version in (HTMX4_GA_VERSION, HTMX4_PREVIEW_VERSION):
+        markup = _preview_bundle(version=version).replace(
+            f'<script src="/assets/{file}"', f'<script {attribute} src="/assets/{file}"'
+        )
+        issues = check_htmx_compatibility({"layout.html": markup}, disabled)
+        if version == HTMX4_PREVIEW_VERSION:
+            assert issues == []
+        else:
+            assert len(issues) == 1
+            assert issues[0].severity is Severity.ERROR
+            assert message in issues[0].message
+
+
+def test_ga_manual_bundle_accepts_blocking_core_with_deferred_companions() -> None:
+    manifest = compile_htmx_manifest(enabled=True, version=HTMX4_GA_VERSION)
+    markup = (
+        _preview_bundle(version=HTMX4_GA_VERSION)
+        .replace(
+            '<script src="/assets/htmx-2-compat.js"', '<script defer src="/assets/htmx-2-compat.js"'
+        )
+        .replace('<script src="/assets/hx-sse.js"', '<script defer src="/assets/hx-sse.js"')
+    )
+    assert check_htmx_compatibility({"layout.html": markup}, manifest) == []
+
+
 def test_managed_ga_rejects_complete_beta_override(tmp_path: Path) -> None:
     page = f"<html><head>{_preview_bundle()}</head><body></body></html>"
     app = _app(tmp_path, page, version=HTMX4_GA_VERSION)

@@ -57,7 +57,11 @@ def test_streaming_chat_in_chromium(tmp_path):
                         time.sleep(0.1)
                 else:
                     pytest.fail(f"Ollama example failed to start.\n{log_path.read_text()}")
-                _exercise_chat(browser.new_page(), url, tmp_path)
+                page = browser.new_page()
+                try:
+                    _exercise_chat(page, url, tmp_path)
+                finally:
+                    page.close()
             finally:
                 server.terminate()
                 try:
@@ -77,6 +81,9 @@ def _exercise_chat(page, url: str, gates: Path) -> None:
         request_url = route.request.url
         if request_url.startswith(_CDN):
             asset = _ASSETS / request_url.removeprefix(_CDN)
+            if asset.name == "hx-sse.min.js":
+                # Exercise startup before all deferred downloads could otherwise finish.
+                time.sleep(0.25)
             route.fulfill(path=str(asset), content_type="text/javascript")
         elif request_url.startswith(url + "/"):
             route.continue_()
@@ -84,9 +91,9 @@ def _exercise_chat(page, url: str, gates: Path) -> None:
             route.abort()
 
     page.route("**/*", route_request)
-    with page.expect_request(f"{url}/feed"):
+    with page.expect_request(lambda request: request.url == f"{url}/feed"):
         page.goto(url, wait_until="load")
-    assert page.evaluate("window.htmx.version") == "4.0.2"
+    assert page.evaluate("window.htmx?.version") == "4.0.2", errors
     page.locator('input[name="message"]').fill("First <prompt>")
     page.get_by_role("button", name="Send").click()
     page.locator(".msg-user", has_text="First <prompt>").wait_for()

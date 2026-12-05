@@ -4,7 +4,7 @@ An application selects upstream 4.0.2 with `AppConfig(htmx=True, htmx_version="4
 
 ## Provision one browser runtime
 
-At freeze time the exact pin selects core, the htmx 2 compatibility extension, and the native SSE extension from one package release. The existing `4-preview` marker identifies the integration on both 4.0.2 and beta5. The version marker distinguishes the two. Keep the beta5 opt-in for applications that still use its SSE lifecycle names. Keep 2.0.10 as the baseline for new applications during this milestone.
+At freeze time the exact pin selects core, the htmx 2 compatibility extension, and the native SSE extension from one package release. On 4.0.2 the end-of-body core script executes during parsing. Both extensions run before DOMContentLoaded, when core first processes the page. The existing `4-preview` marker identifies the integration on both 4.0.2 and beta5. The version marker distinguishes the two. Keep the beta5 opt-in for applications that still use its SSE lifecycle names. Keep 2.0.10 as the baseline for new applications during this milestone.
 
 A self-hosted layout has one authority for the version, its marked core script. Check its policy and both companion scripts against that core. Select the version in AppConfig as well when using typed v4 SSE. In a managed application, a manual core marker suppresses all injected scripts, so a manual bundle must also agree with the configured version. For both paths, exercise a complete stable bundle and then change just one extension or the policy to beta5. A mismatch must surface in diagnostics.
 

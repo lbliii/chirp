@@ -20,7 +20,7 @@ from chirp import App, AppConfig
 app = App(AppConfig(htmx=True, htmx_version="4.0.2"))
 ```
 
-Chirp injects these classic deferred scripts once, in order:
+Chirp injects these classic scripts once, in order, at the end of the body.
 
 1. `dist/htmx.min.js`
 2. `dist/ext/htmx-2-compat.min.js`
@@ -37,14 +37,17 @@ the document suppresses the entire managed bundle, not just the first script.
 To serve the assets locally and use Chirp’s v4 SSE framing, select
 `AppConfig(htmx=True, htmx_version="4.0.2")` and supply the complete marked
 bundle in your layout. The core marker suppresses managed injection. Copy the
-three matching files from the upstream package and render the policy first.
+three matching files from the upstream package and render the policy first. Load
+the 4.0.2 core as a parser-blocking script near the end of the body. Defer both
+extensions. This lets core wait for DOMContentLoaded, so a slow SSE script
+can register before the browser processes connection elements.
 
 ```html
 <meta name="htmx-config"
   content='{"noSwap":[204,304,"5xx"],"defaultTimeout":60000,"compat":{"swapErrorResponseCodes":true}}'
   data-chirp="htmx-config" data-chirp-htmx-tier="4-preview"
   data-chirp-htmx-version="4.0.2">
-<script defer src="/static/htmx.min.js"
+<script src="/static/htmx.min.js"
   data-chirp="htmx" data-chirp-htmx-role="core"
   data-chirp-htmx-tier="4-preview"
   data-chirp-htmx-version="4.0.2"></script>

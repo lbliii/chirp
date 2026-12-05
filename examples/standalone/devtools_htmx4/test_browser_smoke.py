@@ -139,6 +139,34 @@ def browser():
             chromium.close()
 
 
+@pytest.fixture(scope="module", params=[_BETA_VERSION, _GA_VERSION])
+def managed_runtime(request) -> tuple[str, str]:
+    version = request.param
+    fixture = "ga_base_url" if version == _GA_VERSION else "preview_base_url"
+    return request.getfixturevalue(fixture), version
+
+
+def _route_ga_assets(
+    page: Page, base_url: str, assets: dict[str, bytes]
+) -> tuple[list[str], list[str]]:
+    loaded: list[str] = []
+    unexpected: list[str] = []
+
+    def handle(route) -> None:
+        url = route.request.url
+        if url.startswith(base_url + "/"):
+            route.continue_()
+        elif url in assets:
+            loaded.append(url)
+            route.fulfill(body=assets[url], content_type="text/javascript")
+        else:
+            unexpected.append(url)
+            route.abort()
+
+    page.route("**/*", handle)
+    return loaded, unexpected
+
+
 def _exercise(page: Page, url: str) -> None:
     page.goto(url, wait_until="load", timeout=_TIMEOUT_MS)
     page.wait_for_function(
@@ -312,23 +340,10 @@ def test_managed_htmx_402_partial_sse_and_diagnostics(
 ) -> None:
     page = browser.new_page()
     page.set_default_timeout(_TIMEOUT_MS)
-    loaded_assets: list[str] = []
-    unexpected_urls: list[str] = []
     page_errors: list[str] = []
     page.on("pageerror", lambda error: page_errors.append(str(error)))
 
-    def route_assets(route) -> None:
-        url = route.request.url
-        if url.startswith(ga_base_url + "/"):
-            route.continue_()
-        elif url in ga_assets:
-            loaded_assets.append(url)
-            route.fulfill(body=ga_assets[url], content_type="text/javascript")
-        else:
-            unexpected_urls.append(url)
-            route.abort()
-
-    page.route("**/*", route_assets)
+    loaded_assets, unexpected_urls = _route_ga_assets(page, ga_base_url, ga_assets)
     page.add_init_script(
         """window.__sseStates = [];
         document.addEventListener('DOMContentLoaded', () => {
@@ -409,14 +424,27 @@ def test_managed_htmx_402_partial_sse_and_diagnostics(
         compatibility = page.evaluate("() => window.ChirpHtmxDebug.getHtmxCompatibility()")
         assert compatibility["compatibilityState"] == "mismatch"
         assert compatibility["mismatches"] == ["sse.pin"]
+        for source, mismatches in [
+            (_GA_CDN + "dist/ext/fake-sse.min.js", ["sse.path"]),
+            (f"https://unpkg.com/htmx.org@{_GA_VERSION}/dist/ext/htmx-2-compat.js", ["sse.path"]),
+            ("https://unpkg.com/htmx.org/dist/ext/hx-sse.js", ["sse.pin"]),
+            (f"https://unpkg.com/htmx.org@{_GA_VERSION}/dist/ext/hx-sse.js?query=1#hash", []),
+            ("/assets/application-stream.js", []),
+        ]:
+            page.locator('[data-chirp-htmx-extension="sse"]').evaluate(
+                "(extension, source) => { extension.src = source; }", source
+            )
+            compatibility = page.evaluate("() => window.ChirpHtmxDebug.getHtmxCompatibility()")
+            assert compatibility["mismatches"] == mismatches, compatibility
+            assert compatibility["compatibilityState"] == ("mismatch" if mismatches else "matched")
         page.evaluate(
-            """() => {
-              const extension = document.querySelector('[data-chirp-htmx-extension="sse"]');
-              extension.src = extension.src.replace('4.0.0-beta5', '4.0.2');
+            """source => {
+              document.querySelector('[data-chirp-htmx-extension="sse"]').src = source;
               document.querySelector('meta[data-chirp="htmx-config"]')
                 .setAttribute('data-chirp-htmx-version', '4.0.0-beta5');
               window.htmx.config.defaultTimeout = 42;
-            }"""
+            }""",
+            _GA_CDN + "dist/ext/hx-sse.min.js",
         )
         compatibility = page.evaluate("() => window.ChirpHtmxDebug.getHtmxCompatibility()")
         assert compatibility["compatibilityState"] == "mismatch"
@@ -527,10 +555,15 @@ def test_managed_preview_bundle_csp_sse_and_devtools(
 
 @pytest.mark.issue(548)
 def test_managed_preview_default_contracts(
-    preview_base_url: str,
+    managed_runtime: tuple[str, str],
+    ga_assets: dict[str, bytes],
     browser,
 ) -> None:
+    base_url, version = managed_runtime
     page = browser.new_page()
+    unexpected_urls = (
+        _route_ga_assets(page, base_url, ga_assets)[1] if version == _GA_VERSION else []
+    )
     page.set_default_timeout(_TIMEOUT_MS)
     queue_order: list[str] = []
     delete_payloads: list[str | None] = []
@@ -548,8 +581,9 @@ def test_managed_preview_default_contracts(
     page.on("request", record_request)
     page.on("response", record_response)
     try:
-        page.goto(preview_base_url, wait_until="load")
+        page.goto(base_url, wait_until="load")
         page.wait_for_function("() => !!window.htmx")
+        assert page.evaluate("() => window.htmx.version") == version
 
         policy = page.evaluate(
             """() => ({
@@ -637,26 +671,33 @@ def test_managed_preview_default_contracts(
         page.locator("#history-next").click()
         page.wait_for_function("() => window.location.pathname === '/history/next'")
         page.go_back(wait_until="load")
-        assert page.url.rstrip("/") == preview_base_url.rstrip("/")
+        assert page.url.rstrip("/") == base_url.rstrip("/")
         assert page.locator("#shell").count() == 1
         history_kinds = page.evaluate(
             "() => window.ChirpHtmxDebug.getState().historyEvents.map(event => event.kind)"
         )
         assert "push" in history_kinds
         assert "restore" in history_kinds
+        assert unexpected_urls == []
     finally:
         page.close()
 
 
 @pytest.mark.issue(549)
 def test_preview_timing_migration_uses_rendered_data_and_target_lifecycle(
-    preview_base_url: str,
+    managed_runtime: tuple[str, str],
+    ga_assets: dict[str, bytes],
     browser,
 ) -> None:
+    base_url, version = managed_runtime
     page = browser.new_page()
+    unexpected_urls = (
+        _route_ga_assets(page, base_url, ga_assets)[1] if version == _GA_VERSION else []
+    )
     try:
-        page.goto(preview_base_url, wait_until="load", timeout=_TIMEOUT_MS)
+        page.goto(base_url, wait_until="load", timeout=_TIMEOUT_MS)
         page.wait_for_function("() => !!window.htmx && Array.isArray(window.__timingEvents)")
+        assert page.evaluate("() => window.htmx.version") == version
         page.locator("#timing-load").click()
         page.wait_for_function("() => window.__timingEvents.length === 2")
         assert page.evaluate("() => window.__timingEvents") == [
@@ -671,6 +712,7 @@ def test_preview_timing_migration_uses_rendered_data_and_target_lifecycle(
                 "target": "timing-result",
             },
         ]
+        assert unexpected_urls == []
     finally:
         page.close()
 
@@ -837,3 +879,83 @@ def test_preview_signals_repeat_replace_and_reconnect_without_duplicate_updates(
         )
     finally:
         page.close()
+
+
+@pytest.mark.issue(553)
+def test_generated_sse_scaffold_uses_one_active_connection(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    ga_assets: dict[str, bytes],
+    browser,
+) -> None:
+    import asyncio
+    import runpy
+    from threading import Event
+
+    from playwright.sync_api import expect
+    from pounce.testing import TestServer
+
+    from chirp.cli import main
+
+    monkeypatch.chdir(tmp_path)
+    main(["new", "sseapp", "--sse"])
+    project = tmp_path / "sseapp"
+    app_path = project / "app.py"
+    source = app_path.read_text()
+    worker_mode = 'worker_mode="async"'
+    assert worker_mode in source
+    app_path.write_text(
+        source.replace(worker_mode, f'{worker_mode}, htmx=True, htmx_version="{_GA_VERSION}"')
+    )
+    monkeypatch.setenv("CHIRP_SECRET_KEY", "sse-scaffold-browser-proof")
+    monkeypatch.chdir(project)
+    monkeypatch.syspath_prepend(str(project))
+    monkeypatch.delitem(sys.modules, "project_paths", raising=False)
+    try:
+        app = runpy.run_path(str(app_path))["app"]
+    finally:
+        sys.modules.pop("project_paths", None)
+
+    release_stream = Event()
+
+    async def hold_stream_open(scope, receive, send):
+        async def keep_first_response_open(message):
+            if message["type"] == "http.response.body" and not message.get("more_body"):
+                # Deliver the generated event but hold EOF to exclude normal reconnects.
+                while not release_stream.is_set():
+                    await asyncio.sleep(0.01)
+            await send(message)
+
+        if scope["type"] == "http" and scope["path"] == "/stream":
+            await app(scope, receive, keep_first_response_open)
+        else:
+            await app(scope, receive, send)
+
+    with TestServer(hold_stream_open, compression=False) as server:
+        page = browser.new_page()
+        requests: list[str] = []
+        errors: list[str] = []
+
+        def record_stream(request) -> None:
+            if request.url == server.url + "/stream":
+                requests.append(request.url)
+
+        page.on("request", record_stream)
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        loaded_assets, unexpected_urls = _route_ga_assets(page, server.url, ga_assets)
+        try:
+            response = page.goto(server.url, timeout=_TIMEOUT_MS)
+            assert response is not None
+            assert response.status == 200
+            output = page.locator(".sse-output")
+            expect(output).to_have_text("Hello from SSE!")
+            expect(output).to_be_visible()
+            # Swapped nodes may start an inherited load trigger on the next event loop turn.
+            page.wait_for_timeout(250)
+            assert requests == [server.url + "/stream"]
+            assert sorted(loaded_assets) == sorted(ga_assets)
+            assert not unexpected_urls
+            assert not errors
+        finally:
+            release_stream.set()
+            page.close()

@@ -22,7 +22,11 @@ import json
 from dataclasses import dataclass
 from typing import Any
 
-from chirp.app.htmx_manifest import HtmxProvisioningManifest, compile_htmx_manifest
+from chirp.app.htmx_manifest import (
+    HTMX4_GA_VERSION,
+    HtmxProvisioningManifest,
+    compile_htmx_manifest,
+)
 
 _REMOVED_TIMING_HEADERS = {
     "hx-trigger-after-swap": (
@@ -101,8 +105,11 @@ def htmx_manifest_snippet(manifest: HtmxProvisioningManifest, *, nonce: str = ""
             if asset.role == "core"
             else f' data-chirp-htmx-extension="{asset.role}"'
         )
+        # At the end of body, parser-loaded GA core waits for DOMContentLoaded.
+        # A deferred core can initialize before a slow deferred extension arrives.
+        defer = "" if asset.role == "core" and manifest.version == HTMX4_GA_VERSION else " defer"
         tags.append(
-            f'<script defer src="{html.escape(asset.url, quote=True)}"{nonce_attr}'
+            f'<script{defer} src="{html.escape(asset.url, quote=True)}"{nonce_attr}'
             f' data-chirp="{marker}"{role_attr}'
             f' data-chirp-htmx-tier="{manifest.tier}"'
             f' data-chirp-htmx-version="{html.escape(manifest.version, quote=True)}"></script>'

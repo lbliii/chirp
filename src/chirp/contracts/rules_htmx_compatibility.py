@@ -18,8 +18,9 @@ from chirp.app.htmx_manifest import (
 from .types import ContractIssue, Severity
 
 _SOURCE_VERSION = re.compile(r"(?:^|/)htmx\.org@([^/?#]+)", re.IGNORECASE)
-_UNPINNED_CDN = re.compile(
-    r"^(?:https?:)?//(?:cdn\.jsdelivr\.net/npm|unpkg\.com)/htmx\.org(?:[/?#]|$)",
+_CDN_SOURCE = re.compile(
+    r"^(?:https?:)?//(?:cdn\.jsdelivr\.net/npm|unpkg\.com)/htmx\.org"
+    r"(?:@(?P<version>[^/?#]+))?(?:/(?P<path>[^?#]*))?(?:[?#].*)?$",
     re.IGNORECASE,
 )
 _QUEUE_MODIFIER = re.compile(r"(?:^|\s)queue:(?:all|first|last|none)(?=\s|$)", re.IGNORECASE)
@@ -190,6 +191,8 @@ class _Script:
     tier: str | None
     version: str | None
     declared_core_role: str | None
+    is_async: bool
+    is_deferred: bool
 
     @property
     def source_version(self) -> str | None:
@@ -372,6 +375,8 @@ class _TemplateParser(HTMLParser):
                 tier=values.get("data-chirp-htmx-tier") or None,
                 version=values.get("data-chirp-htmx-version") or None,
                 declared_core_role=values.get("data-chirp-htmx-role") or None,
+                is_async="async" in values,
+                is_deferred="defer" in values or values.get("type", "").strip().lower() == "module",
             )
         )
 
@@ -974,6 +979,11 @@ def _check_preview_bundle(
                 )
             )
 
+    cdn_paths: dict[str, str] = (
+        {asset.role: asset.url.partition(f"@{preview.version}/")[2] for asset in preview.assets}
+        if preview is not None
+        else {}
+    )
     for item in scripts:
         expected_marker = "htmx" if item.role == "core" else "htmx-extension"
         if item.marker != expected_marker:
@@ -1011,7 +1021,28 @@ def _check_preview_bundle(
                     line=item.line,
                 )
             )
-        if not item.src.strip() or _UNPINNED_CDN.match(item.src):
+        if preview is not None and preview.version == HTMX4_GA_VERSION:
+            if item.role == "core" and (item.is_async or item.is_deferred):
+                issues.append(
+                    _issue(
+                        template,
+                        f"Htmx {preview.version} core must load as a parser-blocking classic "
+                        "script before compatibility and SSE. Remove async, defer, or module "
+                        "execution from core to prevent an initialization race.",
+                        line=item.line,
+                    )
+                )
+            elif item.is_async:
+                issues.append(
+                    _issue(
+                        template,
+                        f"Htmx {preview.version} {item.role!r} script must load in document "
+                        "order. Remove async and place compatibility before SSE.",
+                        line=item.line,
+                    )
+                )
+        cdn_source = _CDN_SOURCE.match(item.src.strip())
+        if not item.src.strip() or (cdn_source is not None and not cdn_source["version"]):
             issues.append(
                 _issue(
                     template,
@@ -1020,6 +1051,19 @@ def _check_preview_bundle(
                     line=item.line,
                 )
             )
+        if cdn_source is not None and cdn_source["version"] and item.role in cdn_paths:
+            expected_path = cdn_paths[item.role]
+            unminified_path = expected_path.replace(".min.js", ".js")
+            if cdn_source["path"] not in {expected_path, unminified_path}:
+                issues.append(
+                    _issue(
+                        template,
+                        f"Htmx 4 {item.role!r} script must use CDN file {expected_path!r} "
+                        f"or {unminified_path!r}; detected {cdn_source['path']!r}. "
+                        "Select the official package asset or provide a self-hosted URL.",
+                        line=item.line,
+                    )
+                )
         if preview is not None and (
             item.version != preview.version
             or (item.source_version is not None and item.source_version != preview.version)
@@ -1041,7 +1085,7 @@ def _check_preview_bundle(
                 _issue(
                     template,
                     "Htmx 4 preview scripts are out of order. Load core, htmx-2-compat, then "
-                    "hx-sse so classic defer execution preserves compatibility.",
+                    "hx-sse in document order to preserve compatibility.",
                     line=min(item.line for item in scripts),
                 )
             )

@@ -290,6 +290,11 @@ function firePlugin(name, arg) {
 function collectHtmxCompatibility() {
   var assets = [];
   var counts = {};
+  var packagePaths = {
+    core: /^dist\/htmx(?:\.min)?\.js$/,
+    compat: /^dist\/ext\/htmx-2-compat(?:\.min)?\.js$/,
+    sse: /^dist\/ext\/hx-sse(?:\.min)?\.js$/,
+  };
   Array.prototype.forEach.call(document.scripts || [], function(script) {
     if (script.hasAttribute("data-chirp-debug")) return;
     var src = script.getAttribute("src") || "";
@@ -304,11 +309,15 @@ function collectHtmxCompatibility() {
     }
     if (!role) return;
     counts[role] = (counts[role] || 0) + 1;
-    var packageVersion = src.match(/(?:^|\/)htmx\.org@([^/?#]+)(?:[/?#]|$)/);
+    var packageVersion = src.match(/(?:^|\/)htmx\.org@([^/?#]+)(?:[/?#]|$)/i);
+    var cdnPackage = script.src.match(
+      /^https?:\/\/(?:cdn\.jsdelivr\.net\/npm|unpkg\.com)\/htmx\.org(?:@[^/?#]+)?(?:\/([^?#]*))?(?:$|[?#])/i
+    );
     assets.push({
       role: role,
       src: src,
       sourceVersion: packageVersion ? packageVersion[1] : null,
+      packagePath: cdnPackage ? cdnPackage[1] || "" : null,
       marker: marker || null,
       tier: script.getAttribute("data-chirp-htmx-tier"),
       version: script.getAttribute("data-chirp-htmx-version"),
@@ -347,8 +356,14 @@ function collectHtmxCompatibility() {
     assets.forEach(function(asset) {
       if (asset.tier !== configuredTier ||
           asset.version !== configuredVersion ||
-          (asset.sourceVersion && asset.sourceVersion !== configuredVersion)) {
+          ((asset.sourceVersion || asset.packagePath !== null) &&
+           asset.sourceVersion !== configuredVersion)) {
         mismatches.push(asset.role + ".pin");
+      }
+      if (asset.packagePath !== null &&
+          (!Object.prototype.hasOwnProperty.call(packagePaths, asset.role) ||
+           !packagePaths[asset.role].test(asset.packagePath))) {
+        mismatches.push(asset.role + ".path");
       }
     });
     if (!policyMeta ||

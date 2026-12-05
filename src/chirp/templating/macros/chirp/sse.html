@@ -15,9 +15,9 @@
 {% def sse_scope(url, swap="message", wrapper_class="", sink_class="sse-sink") %}
 {% if (__chirp_htmx_tier__ | default("2-managed")) == "4-preview" %}
 {# Keep swapped markup outside the source to prevent inherited connections in compat mode. #}
-{% set target_id = __chirp_sse_target__(swap) %}
+{% let target_id = __chirp_sse_target__(swap) %}
 <div{{ wrapper_class | attr("class") }}>
-  <div hx-sse:connect="{{ url }}" hx-target="#{{ target_id }}" hidden></div>
+  <div hx-sse:connect="{{ url }}" hx-target="#{{ target_id }}" aria-hidden="true"></div>
   <div id="{{ target_id }}" class="{{ sink_class }}"></div>
 </div>
 {% else %}
