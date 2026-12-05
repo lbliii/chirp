@@ -25,8 +25,11 @@ from chirp import App, AppConfig, EventStream, Fragment, Page, SSEEvent
 
 TEMPLATES_DIR = Path(__file__).parent / "templates"
 
-config = AppConfig(template_dir=TEMPLATES_DIR, worker_mode="async")
+config = AppConfig(
+    template_dir=TEMPLATES_DIR, worker_mode="async", htmx=True, view_transitions=True
+)
 app = App(config=config)
+POLL_INTERVAL = 5
 
 # ---------------------------------------------------------------------------
 # Data models — frozen for free-threading safety
@@ -362,8 +365,14 @@ def events():
                     )
                     with _lock:
                         _stories[story_id] = updated
-                    yield Fragment("hackernews.html", "story_meta", story=updated)
-            await asyncio.sleep(5)
+                    yield Fragment(
+                        "hackernews.html",
+                        "story_meta",
+                        target=f"meta-{story_id}",
+                        swap="outerHTML",
+                        story=updated,
+                    )
+            await asyncio.sleep(POLL_INTERVAL)
 
     return EventStream(generate())
 

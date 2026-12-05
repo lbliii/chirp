@@ -71,6 +71,7 @@ COLLECT_GROUPS: dict[str, list[str]] = {
         "examples/standalone/optimistic_apply/test_browser_smoke.py",
         "examples/standalone/sse_reconnect/test_browser_smoke.py",
         "examples/standalone/nojs_floor/test_browser_smoke.py",
+        "examples/standalone/hackernews/test_browser_smoke.py",
         "examples/standalone/query_search/test_browser_smoke.py",
         "examples/standalone/sse/test_browser_smoke.py",
         "tests/test_htmx4_managed_helpers_browser.py",

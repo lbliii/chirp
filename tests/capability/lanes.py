@@ -141,6 +141,7 @@ LANE_REGISTRY: dict[str, CapabilityLane] = {
             "test_htmx4_managed_helpers_browser.py",
             "test_signals_repeat_replace_and_reconnect_without_duplicate_updates[4.0.2]",
             "nojs_floor/test_browser_smoke.py",
+            "standalone/hackernews/test_browser_smoke.py",
             "query_search/test_browser_smoke.py",
             "sse/test_browser_smoke.py",
             "ollama/test_browser.py",
