@@ -1,8 +1,6 @@
 <html>
 <head>
   <title>Notes &mdash; MCP Tools</title>
-  <script src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.10/dist/htmx.min.js"></script>
-  <script src="https://unpkg.com/htmx-ext-sse@2.2.2/sse.js"></script>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
@@ -70,6 +68,7 @@
     .call-time { color: #475569; font-size: 0.7rem; font-family: "SF Mono", Menlo, monospace; }
     .call-args { color: #64748b; font-size: 0.75rem; margin-top: 0.15rem; font-family: "SF Mono", Menlo, monospace; }
 
+    #activity:has(.activity-item) .empty { display: none; }
     .empty { color: #475569; font-size: 0.8rem; font-style: italic; }
 
     .live-badge {
@@ -106,8 +105,7 @@
       <!-- Notes panel -->
       <div class="panel">
         <h2>Notes</h2>
-        <form class="note-form" hx-post="{{ url_for('notes.add') }}" hx-target="#note-list" hx-swap="outerHTML"
-              hx-on::after-request="this.reset()">
+        <form class="note-form" hx-post="{{ url_for('notes.add') }}" hx-target="#note-list" hx-swap="outerHTML">
           <input name="text" placeholder="What's on your mind?" required autocomplete="off">
           <input name="tag" placeholder="Tag (optional)" autocomplete="off">
           <button type="submit">Add Note</button>
@@ -131,8 +129,8 @@
       <!-- Activity panel -->
       <div class="panel">
         <h2>Agent Activity</h2>
-        <div id="activity" hx-ext="sse" sse-connect="/feed" hx-disinherit="hx-target hx-swap">
-          <div sse-swap="message" hx-target="this" hx-swap="afterbegin"></div>
+        <div hx-sse:connect="/feed" hx-config="sse: {pauseOnBackground: false}" hidden></div>
+        <div id="activity" role="log" aria-label="Agent Activity">
           <p class="empty">Waiting for MCP tool calls&hellip;</p>
         </div>
       </div>
@@ -142,6 +140,19 @@
       MCP Tools &middot; Server-Sent Events &middot; htmx &middot; Free-threading
     </footer>
   </div>
+
+  <script>
+    const noteForm = document.querySelector(".note-form");
+    const submitted = new WeakMap();
+    let revision = 0;
+    noteForm.addEventListener("input", () => revision++);
+    noteForm.addEventListener("htmx:config:request", ({detail: {ctx}}) => {
+      submitted.set(ctx, revision);
+    });
+    noteForm.addEventListener("htmx:after:request", ({detail: {ctx}}) => {
+      if (ctx.response?.raw.ok && submitted.get(ctx) === revision) noteForm.reset();
+    });
+  </script>
 
   {% block activity_row %}
   {% if (event ?? none) %}

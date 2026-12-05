@@ -25,7 +25,7 @@ from chirp.contracts import register_surface_diff_tool
 
 TEMPLATES_DIR = Path(__file__).parent / "templates"
 
-config = AppConfig(template_dir=TEMPLATES_DIR, worker_mode="async")
+config = AppConfig(template_dir=TEMPLATES_DIR, worker_mode="async", htmx=True)
 app = App(config=config)
 register_surface_diff_tool(app, "examples.standalone.tools.app:app")
 
@@ -110,7 +110,9 @@ def feed():
 
     async def generate():
         async for event in app.tool_events.subscribe():
-            yield Fragment("notes.html", "activity_row", event=event)
+            yield Fragment(
+                "notes.html", "activity_row", target="activity", swap="afterbegin", event=event
+            )
 
     return EventStream(generate())
 
