@@ -253,53 +253,6 @@ jobs:
           tests/interop/test_query_wire.py
           -q --tb=short --timeout=120
 
-      # Temporary diagnostic for full-suite failures. Remove before merging.
-      - name: Parallel HTTP/1.1 redirect cycle-state experiment
-        run: |
-          experiment_dir=$(mktemp -d "$RUNNER_TEMP/query-redirect.XXXXXX")
-          cat > "$experiment_dir/test_query_redirect_experiment.py" <<'PY'
-          import threading
-
-          import h11
-          import pytest
-          from pounce.protocols.h1 import H1Protocol
-
-          from tests.interop.test_query_wire import (
-              test_query_redirects_preserve_or_switch_method_per_status as redirect_exchange,
-          )
-
-          @pytest.mark.parametrize("_trial", range(1, 301), ids=lambda n: f"{n:03d}")
-          def test_redirect_exchange(_trial: int, monkeypatch: pytest.MonkeyPatch) -> None:
-              original_start = H1Protocol.start_new_cycle
-              cycle_failures: list[str] = []
-              failure_lock = threading.Lock()
-
-              def observe_cycle(protocol: H1Protocol) -> None:
-                  try:
-                      original_start(protocol)
-                  except (h11.LocalProtocolError, RuntimeError) as error:
-                      with failure_lock:
-                          cycle_failures.append(
-                              f"{type(error).__name__}: "
-                              f"their_state={protocol.their_state}, "
-                              f"our_state={protocol.our_state}"
-                          )
-                      raise
-
-              monkeypatch.setattr(H1Protocol, "start_new_cycle", observe_cycle)
-              try:
-                  redirect_exchange()
-              except Exception as error:
-                  with failure_lock:
-                      states = "\n".join(cycle_failures) or "No cycle exception observed"
-                  error.add_note("Pounce H1Protocol.start_new_cycle:\n" + states)
-                  raise
-          PY
-          PYTHONPATH="$PWD" uv run --no-sync pytest \
-            -c pyproject.toml "$experiment_dir/test_query_redirect_experiment.py" \
-            -q --tb=short --timeout=60 -n 4 --dist loadgroup \
-            --cov --cov-report=term --cov-fail-under=0
-
   # Argon2 authentication capability proof (issue #909). Default installs keep
   # chirp[auth] optional (stdlib scrypt fallback); this specialized lane
   # installs the auth extra and fails if argon2-cffi is absent or Argon2
