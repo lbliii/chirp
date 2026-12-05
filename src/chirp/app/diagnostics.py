@@ -1,8 +1,10 @@
 """Diagnostics and contract checking for App."""
 
+import threading
 import time
+from collections.abc import Coroutine
 from contextvars import ContextVar
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from chirp.config import AppConfig
 from chirp.server.terminal_checks import format_check_result
@@ -14,8 +16,39 @@ if TYPE_CHECKING:
     from chirp.templating.fragment_target_registry import FragmentTargetRegistry
 
 
-# Only the contract rule's own full-stack GET may enter before validation finishes.
+# Probe handlers and hooks may inspect compiled routes. Inherited contexts never
+# authorize startup or request dispatch; the rule calls the compiled handler directly.
 _validation_probe: ContextVar[App | None] = ContextVar("chirp_validation_probe", default=None)
+
+
+def probe_page(app: App, path: str) -> Coroutine[Any, Any, tuple[int, str]]:
+    """Authorize one GET on the checking thread before it switches event loops."""
+    validating = (
+        app._runtime_state.contracts_ready
+        and app._freeze_owner is threading.current_thread()
+        and _validation_probe.get() is not app
+    )
+    if not validating:
+        app.freeze()
+    return _fetch_probe_page(app, path, validating=validating)
+
+
+async def _fetch_probe_page(app: App, path: str, *, validating: bool) -> tuple[int, str]:
+    from chirp.app.lifecycle import single_worker_lifespan
+    from chirp.context import _app_runtime
+    from chirp.testing import TestClient
+
+    client = TestClient(app)
+    if validating:
+        with _validation_probe.set(app), _app_runtime.set(app._runtime_state):
+            async with single_worker_lifespan(app, validation_probe=True):
+                response = await client._request(app._runtime.handle_http, "GET", path)
+    elif app._mutable_state.ready:
+        response = await client.get(path)
+    else:
+        async with client:
+            response = await client.get(path)
+    return response.status, response.text
 
 
 def route_table(app: App, *, discover: bool = False) -> tuple[Route, ...] | None:

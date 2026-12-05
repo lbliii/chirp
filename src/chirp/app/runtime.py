@@ -78,6 +78,10 @@ class ASGIRuntime:
             return
 
         self._ensure_frozen()
+        await self.handle_http(scope, receive, send)
+
+    async def handle_http(self, scope: Scope, receive: Receive, send: Send) -> None:
+        """Dispatch through the compiled HTTP middleware and handler stack."""
         assert self._runtime.router is not None
         routes_by_name = self._runtime.routes_by_name or {}
 

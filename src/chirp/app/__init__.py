@@ -1167,9 +1167,10 @@ class App:
             return
         with self._freeze_lock:
             while self._freeze_owner is not None:
-                if runtime.contracts_ready and _validation_probe.get() is self:
-                    return
-                if self._freeze_owner is threading.current_thread():
+                if (
+                    self._freeze_owner is threading.current_thread()
+                    or _validation_probe.get() is self
+                ):
                     raise RuntimeError("Cannot re-enter App.freeze() while startup is in progress.")
                 self._freeze_lock.wait()
             if runtime.frozen:
@@ -1209,7 +1210,13 @@ class App:
     def _ensure_compiled_for_inspection(self) -> None:
         if self._runtime_state.frozen:
             return
-        if self._runtime_state.contracts_ready and self._freeze_owner is threading.current_thread():
+        if (
+            self._runtime_state.contracts_ready
+            and self._freeze_owner is not None
+            and (
+                self._freeze_owner is threading.current_thread() or _validation_probe.get() is self
+            )
+        ):
             return
         self._ensure_frozen()
 

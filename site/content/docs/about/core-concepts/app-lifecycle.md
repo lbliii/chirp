@@ -96,6 +96,12 @@ before serving requests. Other callers wait for validation to finish. A failing
 contract check raises `SystemExit(1)` for the caller and future startup attempts
 on the same App. Correct the configuration and construct a fresh App to retry.
 
+When the chirp-ui Alpine check inspects a page, it sends a full-page GET through
+the compiled middleware and route. Before the App starts serving, the probe runs
+a paired App and worker lifespan so the handler can use resources from startup
+hooks. The probe keeps readiness closed and runs shutdown hooks after the GET.
+A check on an already running App uses its active resources.
+
 After successful validation, requests read the published runtime directly.
 See [[docs/about/thread-safety|Thread Safety]] for the concurrency model.
 

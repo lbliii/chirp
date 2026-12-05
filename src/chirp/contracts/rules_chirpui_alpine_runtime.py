@@ -18,6 +18,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from concurrent.futures import ThreadPoolExecutor
+from contextvars import copy_context
 from typing import TYPE_CHECKING, Any
 
 from chirp.contracts.types import ContractIssue, Severity
@@ -45,17 +46,6 @@ def _probe_get_paths(snapshot: ContractCheckSnapshot) -> tuple[str, ...]:
     return tuple(sorted(paths, key=lambda p: (p != "/", p)))
 
 
-async def _fetch_html(app: App, path: str) -> tuple[int, str]:
-    from chirp.app.diagnostics import _validation_probe
-    from chirp.testing import TestClient
-
-    # Installed on the actual probe task, including when _run_probe uses a new thread.
-    with _validation_probe.set(app):
-        async with TestClient(app) as client:
-            response = await client.get(path)
-            return response.status, response.text
-
-
 def _run_probe(coro):
     """Run an async probe from sync contract checks (pytest may have a loop)."""
     try:
@@ -63,7 +53,7 @@ def _run_probe(coro):
     except RuntimeError:
         return asyncio.run(coro)
     with ThreadPoolExecutor(max_workers=1) as pool:
-        return pool.submit(asyncio.run, coro).result()
+        return pool.submit(copy_context().run, asyncio.run, coro).result()
 
 
 def check_chirpui_alpine_runtime(
@@ -72,6 +62,8 @@ def check_chirpui_alpine_runtime(
     config: Any,
 ) -> list[ContractIssue]:
     """Probe rendered HTML for missing chirp-ui Alpine runtime wiring."""
+    from chirp.app.diagnostics import probe_page
+
     if not snapshot.extras.get("chirpui_components"):
         return []
 
@@ -89,7 +81,7 @@ def check_chirpui_alpine_runtime(
 
     for path in _probe_get_paths(snapshot):
         try:
-            status, html = _run_probe(_fetch_html(app, path))
+            status, html = _run_probe(probe_page(app, path))
         except Exception:
             _LOG.debug("chirp-ui Alpine runtime probe failed for %s", path, exc_info=True)
             continue

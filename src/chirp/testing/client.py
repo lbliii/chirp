@@ -11,7 +11,7 @@ fail at runtime (e.g. rag_demo _db_var, ollama _client_var).
 
 import asyncio
 import contextlib
-from collections.abc import Mapping, MutableMapping, Sequence
+from collections.abc import Awaitable, Callable, Mapping, MutableMapping, Sequence
 from contextvars import ContextVar
 from dataclasses import dataclass
 from types import TracebackType
@@ -19,6 +19,7 @@ from typing import Any, Literal
 
 from anyio import get_current_task
 
+from chirp._internal.asgi import Receive, Scope, Send
 from chirp.app import App
 from chirp.app.lifecycle import single_worker_lifespan
 from chirp.http.response import Response
@@ -589,6 +590,18 @@ class TestClient:
         body: bytes | None = None,
     ) -> Response:
         """Send an arbitrary request through the ASGI app."""
+        return await self._request(self.app, method, path, headers=headers, body=body)
+
+    @staticmethod
+    async def _request(
+        asgi: Callable[[Scope, Receive, Send], Awaitable[None]],
+        method: str,
+        path: str,
+        *,
+        headers: dict[str, str] | None = None,
+        body: bytes | None = None,
+    ) -> Response:
+        """Send one buffered HTTP request through the supplied ASGI entry point."""
         # Split path and query string
         if "?" in path:
             path_part, query_string = path.split("?", 1)
@@ -644,7 +657,7 @@ class TestClient:
                 response_body_parts.append(message.get("body", b""))
 
         # Call the ASGI app
-        await self.app(scope, receive, send)
+        await asgi(scope, receive, send)
 
         # Build chirp Response from captured data
         body_bytes = b"".join(response_body_parts)

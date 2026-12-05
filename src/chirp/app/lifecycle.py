@@ -80,6 +80,9 @@ class LifecycleCoordinator:
 
     async def handle_worker_startup(self) -> None:
         self._ensure_frozen()
+        await self._on_worker_startup()
+
+    async def _on_worker_startup(self) -> None:
         for hook in self._state.worker_startup_hooks:
             await _run_hook(hook)
 
@@ -87,7 +90,9 @@ class LifecycleCoordinator:
         for hook in self._state.worker_shutdown_hooks:
             await _run_hook(hook)
 
-    async def _on_startup(self, bindings: contextlib.ExitStack) -> None:
+    async def _on_startup(
+        self, bindings: contextlib.ExitStack, *, publish_readiness: bool = True
+    ) -> None:
         db_connected = False
         try:
             if self._config.audit_sink == "log":
@@ -154,7 +159,8 @@ class LifecycleCoordinator:
             # this point, the except re-raises before we get here, so the flag
             # stays False and /ready keeps returning 503. Single writer,
             # monotonic for a process life (reset only on shutdown).
-            self._state.ready = True
+            if publish_readiness:
+                self._state.ready = True
         except BaseException:
             signal_registry = self._state.signal_registry
             if signal_registry is not None:
@@ -168,10 +174,11 @@ class LifecycleCoordinator:
                 self._state.tool_events.close()
             raise
 
-    async def _on_shutdown(self) -> None:
+    async def _on_shutdown(self, *, publish_readiness: bool = True) -> None:
         # Drop out of the load balancer rotation first: /ready returns 503 while
         # shutdown hooks drain.
-        self._state.ready = False
+        if publish_readiness:
+            self._state.ready = False
         resources = contextlib.AsyncExitStack()
         async with _shutdown_on_exit(resources.aclose):
             resources.callback(self._state.tool_events.close)
@@ -194,20 +201,27 @@ async def _dispatch_worker_event(app: App, event_type: str) -> None:
 
 
 @contextlib.asynccontextmanager
-async def single_worker_lifespan(app: App) -> AsyncIterator[None]:
-    """Run an in-process app and worker on the task that will serve their requests."""
-    app.freeze()
+async def single_worker_lifespan(
+    app: App, *, validation_probe: bool = False
+) -> AsyncIterator[None]:
+    """Run a paired app/worker lifespan. A compiled validation probe stays unready."""
+    if not validation_probe:
+        app.freeze()
     lifecycle = app._lifecycle
 
     async def shutdown() -> None:
         with _app_runtime.set(app._runtime_state):
-            await lifecycle._on_shutdown()
+            await lifecycle._on_shutdown(publish_readiness=not validation_probe)
 
     with contextlib.ExitStack() as bindings:
         with _app_runtime.set(app._runtime_state):
-            await lifecycle._on_startup(bindings)
+            await lifecycle._on_startup(bindings, publish_readiness=not validation_probe)
         async with _shutdown_on_exit(shutdown):
-            await _dispatch_worker_event(app, "pounce.worker.startup")
+            if validation_probe:
+                with _app_runtime.set(app._runtime_state):
+                    await lifecycle._on_worker_startup()
+            else:
+                await _dispatch_worker_event(app, "pounce.worker.startup")
             async with _shutdown_on_exit(
                 partial(_dispatch_worker_event, app, "pounce.worker.shutdown")
             ):
