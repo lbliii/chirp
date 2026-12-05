@@ -63,6 +63,7 @@ config = AppConfig.from_env(
     debug=_debug,
     template_dir=TEMPLATES_DIR,
     worker_mode="async",
+    htmx=True,
 )
 app = App(config=config)
 

@@ -48,6 +48,9 @@ class TestOrreryDogfoodIssue985:
             assert "gaze" in home.text
             assert "resolve" in home.text
             assert "star" in home.text
+            assert home.text.count('data-chirp="htmx"') == 1
+            assert "htmx.org@4.0.2" in home.text
+            assert 'hx-sse:connect="/feed"' in home.text
             # Branded page uses inline <style> + Google Fonts; default secure_stack
             # CSP blanked production until style-src/font-src were relaxed.
             csp = dict(home.headers).get("content-security-policy", "")

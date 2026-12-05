@@ -1,3 +1,4 @@
+{% from "chirp/sse.html" import sse_scope %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -7,8 +8,6 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Mono:wght@400;500&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
-  <script src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.10/dist/htmx.min.js"></script>
-  <script src="https://unpkg.com/htmx-ext-sse@2.2.2/sse.js"></script>
   <style>
     :root {
       --void: #070b12;
@@ -137,6 +136,7 @@
     .activity {
       min-height: 4rem;
     }
+    .activity:has(.activity-item) .empty { display: none; }
     .activity-item {
       padding: 0.65rem 0;
       border-bottom: 1px solid var(--line);
@@ -193,10 +193,9 @@
         <span class="live"><span class="live-dot" aria-hidden="true"></span> live</span>
       </div>
       {# sse-eager-connect: intentional #}
-      <div class="activity" hx-ext="sse" sse-connect="/feed" hx-disinherit="hx-target hx-swap">
-        <div sse-swap="message" hx-target="this" hx-swap="afterbegin"></div>
+      {% call sse_scope("/feed", swap="invocations", sink_class="activity", swap_style="afterbegin") %}
         <p class="empty">Waiting for an MCP <code>tools/call</code>&hellip;</p>
-      </div>
+      {% end %}
     </section>
   </main>
 
