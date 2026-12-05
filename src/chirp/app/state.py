@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, Literal
 
 from kida import Environment
@@ -30,6 +31,7 @@ if TYPE_CHECKING:
     from chirp.data.database import Database
     from chirp.data.schema.types import SchemaSnapshot
     from chirp.health import HealthCheck
+    from chirp.i18n import MessageCatalog
     from chirp.live_blocks import LiveBlockSpec
     from chirp.pages.reactive.bus import ReactiveBus
     from chirp.realtime.signal_backplane import _SignalBackplaneDescriptor
@@ -281,6 +283,8 @@ class RuntimeAppState:
 
     frozen: bool = False
     contracts_ready: bool = False
+    signal_emitter: Callable[..., None] | None = None
+    i18n_catalog: MessageCatalog | None = None
     router: Router | None = None
     middleware: tuple[Callable[..., Any], ...] = ()
     kida_env: Environment | None = None
@@ -349,6 +353,19 @@ class ContractCheckSnapshot:
     debug_wiring: RuntimeDebugWiring = field(default_factory=RuntimeDebugWiring)
     template_sources: dict[str, str] = field(default_factory=dict)
     extras: dict[str, Any] = field(default_factory=dict)
+    #: Inputs owned by the check runner, captured together for this invocation.
+    _user_middleware: tuple[Middleware, ...] = field(
+        default=(), kw_only=True, repr=False, compare=False
+    )
+    _middleware_priorities: tuple[int, ...] = field(
+        default=(), kw_only=True, repr=False, compare=False
+    )
+    _contract_checks: tuple[Callable[..., Any], ...] = field(
+        default=(), kw_only=True, repr=False, compare=False
+    )
+    _severity_overrides: MappingProxyType[str, Severity] = field(
+        default_factory=lambda: MappingProxyType({}), kw_only=True, repr=False, compare=False
+    )
     #: Live-block declarations in registration order, including their original handlers.
     live_blocks: tuple[LiveBlockSpec, ...] = field(default=(), kw_only=True)
     #: Service types registered with App.provide() and available to context providers.

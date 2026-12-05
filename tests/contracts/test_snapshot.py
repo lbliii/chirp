@@ -99,3 +99,48 @@ class TestCheckResult:
         summary = result.summary()
         assert "1 error" in summary
         assert "/missing" in summary
+
+
+@pytest.mark.parametrize("registered", [True, False])
+def test_plugins_and_severities_come_from_captured_registrations(tmp_path, monkeypatch, registered):
+    (tmp_path / "unused.html").write_text("<p>Unused</p>")
+    app = App(AppConfig(template_dir=tmp_path, skip_contract_checks=True))
+    app.route("/")(lambda: "ok")
+
+    def failing(snapshot, result):
+        result.issues.append(ContractIssue(Severity.INFO, "plugin", "Before failure"))
+        raise ValueError("private message")
+
+    def following(snapshot, result):
+        result.issues.append(ContractIssue(Severity.INFO, "plugin", "After failure"))
+
+    if registered:
+        app.register_contract_check(failing)
+        app.register_contract_check(following)
+        app.override_contract_severity("plugin", Severity.WARNING)
+        app.override_contract_severity("dead", Severity.ERROR)
+
+    snapshot = app._contract_check_snapshot()
+    state = app._mutable_state
+    state.contract_checks[:] = [
+        lambda s, r: r.issues.append(ContractIssue(Severity.ERROR, "late", "Late"))
+    ]
+    state.contract_severity_overrides.clear()
+    state.contract_severity_overrides["dead"] = Severity.INFO
+    monkeypatch.setattr(App, "_contract_check_snapshot", lambda self: snapshot)
+
+    issues = check_hypermedia_surface(app).issues
+    assert [(i.template, i.severity) for i in issues if i.category == "dead"] == [
+        ("unused.html", Severity.ERROR if registered else Severity.WARNING)
+    ]
+    plugins = [i for i in issues if i.category in {"plugin", "plugin_check_error", "late"}]
+    if registered:
+        assert [(i.category, i.severity) for i in plugins] == [
+            ("plugin", Severity.WARNING),
+            ("plugin_check_error", Severity.ERROR),
+            ("plugin", Severity.WARNING),
+        ]
+        assert [plugins[0].message, plugins[2].message] == ["Before failure", "After failure"]
+        assert "private message" not in str(plugins[1])
+    else:
+        assert plugins == []

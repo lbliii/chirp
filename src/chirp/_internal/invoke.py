@@ -21,20 +21,17 @@ import contextvars
 import inspect
 from typing import Any
 
-_handler_runtime_context: contextvars.Context | None = None
+_handler_runtime_context: contextvars.ContextVar[contextvars.Context | None] = (
+    contextvars.ContextVar("chirp_handler_runtime_context", default=None)
+)
 
 
 def take_handler_runtime_context() -> contextvars.Context | None:
-    """Return and clear the worker-thread runtime snapshot from the last sync invoke."""
-    global _handler_runtime_context
-    ctx = _handler_runtime_context
-    _handler_runtime_context = None
+    """Consume a sync handler's snapshot on its own dispatch task."""
+    ctx = _handler_runtime_context.get()
+    if ctx is not None:
+        _handler_runtime_context.set(None)
     return ctx
-
-
-def _stash_handler_runtime_context(ctx: contextvars.Context) -> None:
-    global _handler_runtime_context
-    _handler_runtime_context = ctx
 
 
 async def invoke(
@@ -63,29 +60,15 @@ async def invoke(
     if handler_is_async:
         return await handler(*args, **kwargs)
 
-    if inline_sync:
-
-        def _inner() -> Any:
-            result = handler(*args, **kwargs)
-            _stash_handler_runtime_context(contextvars.copy_context())
-            return result
-
-        result = contextvars.copy_context().run(_inner)
-        if inspect.isawaitable(result):
-            return await result
-        return result
-
-    parent_ctx = contextvars.copy_context()
-
     def _run() -> tuple[Any, contextvars.Context]:
-        def _inner() -> tuple[Any, contextvars.Context]:
-            result = handler(*args, **kwargs)
-            return result, contextvars.copy_context()
+        result = handler(*args, **kwargs)
+        return result, contextvars.copy_context()
 
-        return parent_ctx.run(_inner)
-
-    result, worker_ctx = await asyncio.to_thread(_run)
-    _stash_handler_runtime_context(worker_ctx)
+    if inline_sync:
+        result, worker_ctx = contextvars.copy_context().run(_run)
+    else:
+        result, worker_ctx = await asyncio.to_thread(_run)
+    _handler_runtime_context.set(worker_ctx)
     if inspect.isawaitable(result):
         return await result
     return result

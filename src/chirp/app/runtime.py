@@ -6,6 +6,7 @@ from chirp._internal.asgi import Receive, Scope, Send
 from chirp.config import AppConfig
 from chirp.server.handler import create_request_handler, handle_request
 
+from .diagnostics import consume_probe_scope
 from .lifecycle import LifecycleCoordinator
 from .state import MutableAppState, RuntimeAppState
 
@@ -70,14 +71,16 @@ class ASGIRuntime:
         if scope["type"] == "lifespan":
             await self._lifecycle.handle_lifespan(scope, receive, send)
             return
-        if scope["type"] == "pounce.worker.startup":
-            await self._lifecycle.handle_worker_startup()
-            return
         if scope["type"] == "pounce.worker.shutdown":
             await self._lifecycle.handle_worker_shutdown()
             return
 
-        self._ensure_frozen()
+        if not self._runtime.frozen and not consume_probe_scope(self._runtime, scope):
+            self._ensure_frozen()
+        if scope["type"] == "pounce.worker.startup":
+            await self._lifecycle._on_worker_startup()
+            return
+
         assert self._runtime.router is not None
         routes_by_name = self._runtime.routes_by_name or {}
 

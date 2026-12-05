@@ -172,6 +172,122 @@ class TestRegistry:
 
 
 class TestDerived:
+    @pytest.mark.parametrize("operation", ["seed", "emit", "emit_local"])
+    def test_join_reads_all_updated_inputs_once_per_session(self, operation) -> None:
+        registry = SignalRegistry()
+        registry.register(SignalSpec("base", audience="session"))
+        registry.register_derived(DerivedSpec("twice", ("base",), lambda value: value * 2))
+        seen = []
+
+        def total(base, twice):
+            seen.append((base, twice))
+            return base + twice
+
+        registry.register_derived(DerivedSpec("total", ("base", "twice"), total))
+        update = getattr(registry, operation)
+        update("base", 8, audience_key="other")
+        for base in (1, 2, 3):
+            update("base", base, audience_key="current")
+            assert registry.current_rendered("total", audience_key="current") == str(3 * base)
+            assert registry.cached_value("total", audience_key="other") == 24
+        assert seen == [(8, 16), (1, 2), (2, 4), (3, 6)]
+        assert registry.cached_rendered("total", audience_key="current") == (
+            None if operation == "seed" else "9"
+        )
+
+    def test_unequal_branches_publish_only_changed_values(self) -> None:
+        registry = SignalRegistry()
+        registry.register(SignalSpec("base"))
+        registry.register_derived(DerivedSpec("parity", ("base",), lambda n: n % 2))
+        registry.register_derived(DerivedSpec("twice", ("base",), lambda n: n * 2))
+        registry.register_derived(DerivedSpec("deep", ("twice",), lambda n: n + 10))
+        registry.register_derived(DerivedSpec("join", ("deep", "parity"), lambda x, y: x - y))
+
+        assert registry.current_rendered("join") is None
+        registry.seed("base", 1)
+        assert registry.current_rendered("join") == "11"
+        assert registry.bus.emitted_count == 0
+        registry.emit("base", 3)
+        assert registry.cached_rendered("join") == "15"
+        assert registry.bus.emitted_count == 4  # base, twice, deep, join
+        registry.emit("base", 4)
+        assert registry.cached_rendered("join") == "18"
+        assert registry.bus.emitted_count == 9  # parity changed as well
+
+    def test_failed_branch_does_not_feed_a_stale_value_to_a_join(self) -> None:
+        registry = SignalRegistry()
+        registry.register(SignalSpec("base"))
+
+        def inverse(base):
+            return 12 // base
+
+        registry.register_derived(DerivedSpec("inverse", ("base",), inverse))
+        registry.register_derived(DerivedSpec("joined", ("base", "inverse"), lambda x, y: x + y))
+        registry.register_derived(DerivedSpec("sibling", ("base",), lambda x: x + 1))
+        registry.emit("base", 3)
+        registry.emit("base", 0)
+        assert registry.cached_value("joined") == 7
+        assert registry.cached_value("sibling") == 1
+        registry.emit("base", 6)
+        assert registry.cached_value("joined") == 8
+
+    def test_first_emit_resolves_cold_inputs_from_an_independent_branch(self) -> None:
+        reg = SignalRegistry()
+        reg.register(SignalSpec("left", initial=lambda: 1))
+        reg.register(SignalSpec("right", initial=lambda: 2))
+        reg.register_derived(DerivedSpec("twice_right", ("right",), lambda n: 2 * n))
+        reg.register_derived(DerivedSpec("join", ("left", "twice_right"), lambda a, b: a + b))
+        assert reg.current_rendered("join") == "5"
+        reg.emit("left", 2)
+        assert reg.cached_rendered("join") == "6"
+        assert reg.bus.emitted_count == 2
+
+    def test_failed_input_stays_unavailable_until_its_own_audience_recovers(self) -> None:
+        reg = SignalRegistry()
+        reg.register(SignalSpec("left", audience="session"))
+        reg.register(SignalSpec("right", audience="session"))
+        reg.register_derived(DerivedSpec("inverse", ("left",), lambda n: 12 // n))
+        reg.register_derived(DerivedSpec("join", ("inverse", "right"), lambda a, b: a + b))
+        for session in ("a", "b"):
+            reg.seed("right", 1, audience_key=session)
+            reg.emit("left", 3, audience_key=session)
+            assert reg.cached_rendered("join", audience_key=session) == "5"
+        reg.emit("left", 0, audience_key="a")
+        for session in ("a", "b"):
+            reg.emit("right", 10, audience_key=session)
+        assert reg.cached_rendered("join", audience_key="a") == "5"
+        assert reg.cached_rendered("join", audience_key="b") == "14"
+        reg.emit("left", 3, audience_key="a")  # inverse recovers to its prior value
+        assert reg.cached_rendered("join", audience_key="a") == "14"
+
+    async def test_page_renders_derived_join_on_first_paint_and_after_emit(self) -> None:
+        from kida import DictLoader, Environment
+
+        app = App(kida_env=Environment(loader=DictLoader({"page.html": "{{ signal('total') }}"})))
+
+        @app.signal("base", initial=lambda: 1)
+        async def base():
+            yield 1
+
+        @app.derived("twice", on=("base",))
+        def twice(value):
+            return 2 * value
+
+        @app.derived("total", on=("base", "twice"))
+        def total(value, twice):
+            return value + twice
+
+        @app.route("/")
+        def page():
+            return Template("page.html")
+
+        async with TestClient(app) as client:
+            assert ">3</span>" in (await client.get("/")).text
+            app.emit("base", 2)
+            assert ">6</span>" in (await client.get("/")).text
+            app.emit("base", 3)
+            assert ">9</span>" in (await client.get("/")).text
+
     def test_derived_recomputes_on_dependency_emit(self) -> None:
         reg = SignalRegistry()
         reg.register(SignalSpec(name="balance", initial=lambda: 10))

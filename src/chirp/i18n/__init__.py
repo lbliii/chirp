@@ -23,6 +23,7 @@ In handlers::
 
 import logging
 
+from chirp.context import _app_runtime
 from chirp.i18n.catalog import MessageCatalog
 from chirp.i18n.middleware import _locale_var
 
@@ -30,20 +31,21 @@ __all__ = ["MessageCatalog", "get_catalog", "get_locale", "init_catalog", "set_l
 
 logger = logging.getLogger("chirp.i18n")
 
-# Global catalog instance, set during app startup
+# Explicit standalone catalog, used outside App execution.
 _catalog: MessageCatalog | None = None
 
 
 def init_catalog(directory: str = "locales") -> MessageCatalog:
-    """Initialize the global message catalog."""
+    """Initialize the standalone message catalog used outside an App."""
     global _catalog
     _catalog = MessageCatalog(directory)
     return _catalog
 
 
 def get_catalog() -> MessageCatalog | None:
-    """Return the global message catalog."""
-    return _catalog
+    """Return the executing App's catalog, or the explicitly initialized standalone catalog."""
+    runtime = _app_runtime.get()
+    return _catalog if runtime is None else runtime.i18n_catalog
 
 
 def get_locale() -> str:
@@ -69,7 +71,8 @@ def t(key: str, **kwargs) -> str:
 
     Returns the key itself if no catalog is configured or key is missing.
     """
-    if _catalog is None:
+    catalog = get_catalog()
+    if catalog is None:
         if kwargs:
             try:
                 return key.format_map(kwargs)
@@ -77,4 +80,4 @@ def t(key: str, **kwargs) -> str:
                 return key
         return key
     locale = get_locale()
-    return _catalog.translate(locale, key, **kwargs)
+    return catalog.translate(locale, key, **kwargs)

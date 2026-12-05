@@ -117,6 +117,8 @@ def attach_streaming_render_context(response: StreamingResponse) -> StreamingRes
     """Stamp live request-scoped snapshots onto a streaming response when unset."""
     captured = capture_streaming_render_context()
     updates: dict[str, Any] = {}
+    if response._runtime_context is None:
+        updates["_runtime_context"] = captured.runtime_context
     if captured.auth_user is not None and response.auth_user is None:
         updates["auth_user"] = captured.auth_user
     if captured.csrf_token is not None and response.csrf_token is None:

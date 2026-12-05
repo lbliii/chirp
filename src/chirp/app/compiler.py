@@ -550,12 +550,7 @@ class AppCompiler:
             routes, build_runtime_debug_wiring(self._config), self._route_signal_registry()
         )
 
-    def freeze(
-        self,
-        app: object,
-        run_debug_checks: Callable[[], None],
-        sync_runtime_aliases: Callable[[], None],
-    ) -> None:
+    def freeze(self, app: object) -> None:
         self._runtime.contracts_ready = False
         self._register_domains(app)
 
@@ -626,15 +621,13 @@ class AppCompiler:
                 secret_key=self._config.secret_key,
             )
             signal_registry.bind_backplane(backplane_plan)
+            self._runtime.signal_emitter = cast("App", app).emit
             self._runtime._signal_backplane_descriptor = backplane_plan.descriptor
             for name, fn in make_signal_globals(
                 signal_registry,
                 htmx4=self._runtime.htmx_manifest.tier == "4-preview",
             ).items():
                 self._mutable.template_globals.setdefault(name, fn)
-            from chirp.realtime.emit_bridge import register_emit_impl
-
-            register_emit_impl(cast("App", app).emit)
 
         self._runtime.router = router
         self._runtime.discovered_routes = list(self._mutable.discovered_routes)
@@ -731,10 +724,15 @@ class AppCompiler:
 
         # Register i18n template global if enabled
         if self._config.i18n_enabled:
-            from chirp.i18n import init_catalog, t
+            from chirp.i18n import MessageCatalog, get_locale
 
-            init_catalog(str(self._config.i18n_directory))
-            self._mutable.template_globals.setdefault("t", t)
+            catalog = MessageCatalog(self._config.i18n_directory)
+            self._runtime.i18n_catalog = catalog
+
+            def _translate(key: str, **kwargs: Any) -> str:
+                return catalog.translate(get_locale(), key, **kwargs)
+
+            self._mutable.template_globals.setdefault("t", _translate)
 
         if self._config.alpine:
             from chirp.server.alpine import alpine_json_config
@@ -818,14 +816,6 @@ class AppCompiler:
 
         # Wire kida's {% trans %} blocks to chirp's i18n catalog
         if self._config.i18n_enabled and self._runtime.kida_env is not None:
-            from chirp.i18n import get_catalog as _get_catalog
-            from chirp.i18n import get_locale
-
-            def _gettext(message: str) -> str:
-                catalog = _get_catalog()
-                if catalog is None:
-                    return message
-                return catalog.translate(get_locale(), message)
 
             def _ngettext(singular: str, plural: str, n: int) -> str:
                 # Plural selection only — chirp's JSON catalogs don't store
@@ -834,7 +824,7 @@ class AppCompiler:
                 # CLDR plural categories requires a catalog format upgrade.
                 return singular if n == 1 else plural
 
-            cast(Any, self._runtime.kida_env).install_gettext_callables(_gettext, _ngettext)
+            cast(Any, self._runtime.kida_env).install_gettext_callables(_translate, _ngettext)
 
         self._runtime.tool_registry = compile_tools(
             [
@@ -898,8 +888,4 @@ class AppCompiler:
         self._mutable.fragment_target_registry.freeze()
         self._runtime.fragment_target_registry = self._mutable.fragment_target_registry
 
-        self._runtime.frozen = True
-
-        sync_runtime_aliases()
-        if self._config.debug and not self._config.skip_contract_checks:
-            run_debug_checks()
+        self._runtime.contracts_ready = True
