@@ -94,7 +94,7 @@ form is submitted.
 
 **htmx ref:** [hx-sync](https://htmx.org/attributes/hx-sync/)
 
-**Chirp example:** `examples/chirpui/contacts_shell/pages/contacts/page.html`
+**Chirp example:** `examples/chirpui/kanban_shell/pages/components/_task_card.html`
 
 ---
 

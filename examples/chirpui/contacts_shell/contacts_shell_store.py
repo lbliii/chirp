@@ -127,8 +127,7 @@ def normalize_query(value: object | None) -> str:
     return str(value or "").strip()
 
 
-def filter_contacts(query: str = "", group: str = "") -> list[Contact]:
-    contacts = store.all()
+def _filter_contacts(contacts: list[Contact], query: str, group: str) -> list[Contact]:
     if group:
         contacts = [c for c in contacts if c.group == group]
     if query:
@@ -143,12 +142,8 @@ def filter_contacts(query: str = "", group: str = "") -> list[Contact]:
     return contacts
 
 
-def group_counts() -> dict[str, int]:
-    contacts = store.all()
-    counts: dict[str, int] = {}
-    for g in GROUPS:
-        counts[g] = sum(1 for c in contacts if c.group == g)
-    return counts
+def _group_counts(contacts: list[Contact]) -> dict[str, int]:
+    return {group: sum(1 for contact in contacts if contact.group == group) for group in GROUPS}
 
 
 def page_context(
@@ -161,8 +156,8 @@ def page_context(
     edit_form: dict[str, str] | None = None,
     edit_errors: dict[str, list[str]] | None = None,
 ) -> dict[str, object]:
-    contacts = filter_contacts(query, group)
     all_contacts = store.all()
+    contacts = _filter_contacts(all_contacts, query, group)
     return {
         "query": query,
         "active_group": group,
@@ -171,7 +166,7 @@ def page_context(
         "total_count": len(all_contacts),
         "groups": GROUPS,
         "group_options": [{"value": g, "label": g} for g in GROUPS],
-        "group_counts": group_counts(),
+        "group_counts": _group_counts(all_contacts),
         "add_form": add_form or {},
         "add_errors": add_errors or {},
         "editing_contact_id": editing_contact_id,

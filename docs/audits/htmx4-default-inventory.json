@@ -42,35 +42,49 @@
     ]
   },
   "root": ".",
-  "scanned_files": 232,
+  "scanned_files": 233,
   "files_with_findings": 33,
-  "total_findings": 136,
+  "total_findings": 138,
   "categories": {
     "ext": 38,
-    "inheritance": 10,
-    "old-event": 34,
-    "removed-attr": 29,
+    "inheritance": 12,
+    "old-event": 35,
+    "removed-attr": 28,
     "removed-header": 2,
     "renamed-attr": 23
   },
   "surfaces": {
-    "examples": 95,
+    "examples": 97,
     "framework": 36,
     "tests": 5
   },
   "findings": [
     {
-      "path": "examples/chirpui/contacts_shell/pages/contacts/page.html",
-      "line": 187,
-      "category": "renamed-attr",
-      "message": "hx-disabled-elt \u2192 rename to hx-disable",
+      "path": "examples/chirpui/contacts_shell/pages/_layout.html",
+      "line": 22,
+      "category": "old-event",
+      "message": "old event name \"htmx:configRequest\" \u2192 \"htmx:config:request\"",
       "surface": "examples"
     },
     {
-      "path": "examples/chirpui/contacts_shell/pages/contacts/selection.html",
-      "line": 2,
-      "category": "removed-attr",
-      "message": "hx-disinherit is removed \u2192 not needed (inheritance is explicit in v4)",
+      "path": "examples/chirpui/contacts_shell/pages/contacts/page.html",
+      "line": 20,
+      "category": "inheritance",
+      "message": "hx-select needs :inherited suffix (descendant on line 121 has hx-post)",
+      "surface": "examples"
+    },
+    {
+      "path": "examples/chirpui/contacts_shell/pages/contacts/page.html",
+      "line": 20,
+      "category": "inheritance",
+      "message": "hx-boost needs :inherited suffix (descendant <form> on line 121 will no longer inherit it)",
+      "surface": "examples"
+    },
+    {
+      "path": "examples/chirpui/contacts_shell/pages/contacts/page.html",
+      "line": 192,
+      "category": "renamed-attr",
+      "message": "hx-disable \u2192 rename to hx-ignore (hx-disable now means 'disable during request')",
       "surface": "examples"
     },
     {
