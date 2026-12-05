@@ -61,31 +61,27 @@ Use `examples/chirpui` when you want to learn or validate:
 
 ## htmx versions in the examples
 
-- [Managed counter](standalone/htmx_managed/), [No-JS Notes](standalone/nojs_floor/),
-  [Contacts](standalone/contacts/), [QUERY Search](standalone/query_search/),
-  [Reactive Tasks](standalone/reactive_tasks/), [Live Feed](standalone/sse/),
-  [SSE Reconnect](standalone/sse_reconnect/),
-  [Islands Swap](standalone/islands_swap/),
-  [MutationResult](standalone/mutation_result/),
-  [Book Search](standalone/search/),
-  [Checkout Wizard](standalone/wizard/),
-  [Kanban](standalone/kanban/),
-  [Chat Room](standalone/chat/),
-  [Todo](standalone/todo/),
-  [Suspense Dashboard](standalone/suspense_dashboard/),
-  and [Ollama](standalone/ollama/) inherit htmx 4.0.2 through `AppConfig(htmx=True)`.
-- [DevTools](standalone/devtools_htmx4/) exercises the managed default alongside
-  explicitly pinned 2.x and beta browser fixtures. The managed counter also
-  ships a separate, runnable 2.0.10 rollback app.
-- Some examples own their browser assets.
-  [LLM Minimal](standalone/llm_minimal/),
-  and other legacy SSE examples use that core with the standalone SSE extension.
-  Their `sse-connect`, named `sse-swap` listeners, and `sse-close` use the legacy
-  protocol. See the native wiring in [Live Feed](standalone/sse/) for managed apps.
-- The existing [ChirpUI shell examples](chirpui/) use their layout-owned pins.
-  [Lucky Cat](chirpui/lucky_cat/) exercises the legacy shell and signal wiring,
-  and [Shell OOB](chirpui/shell_oob/) and [Islands Shell](chirpui/islands_shell/)
-  pin their own core.
+The standard standalone examples that use htmx load Chirp’s managed 4.0.2
+bundle with `htmx=True`. For native SSE wiring, start with
+[Live Feed](standalone/sse/) or [SSE Reconnect](standalone/sse_reconnect/).
+[Weather Dashboard](standalone/dashboard/),
+[Live Sales Dashboard](standalone/dashboard_live/), and
+[Hacker News](standalone/hackernews/) show targeted updates.
+[Tools](standalone/tools/), [Tool HITL](standalone/tools_hitl/),
+[Orrery](standalone/orrery/), and [LLM Minimal](standalone/llm_minimal/)
+use the same runtime for live activity, approvals, or streamed replies.
+[Pokédex](standalone/pokedex/) and [Returns Gallery](standalone/returns_gallery/)
+show navigation, forms, and swaps. The
+[rollout checks](../docs/htmx4-rollout.md#standalone-migration-checks) cover
+more managed examples.
+
+[DevTools](standalone/devtools_htmx4/) checks the managed default alongside
+explicit htmx 2.0.10 and beta5 fixtures. The
+[managed counter](standalone/htmx_managed/) also ships a runnable 2.0.10
+rollback app. The [ChirpUI shell examples](chirpui/) use their existing
+layout-owned versions. [Lucky Cat](chirpui/lucky_cat/) exercises legacy signal
+wiring. [Shell OOB](chirpui/shell_oob/) and
+[Islands Shell](chirpui/islands_shell/) pin their layout scripts.
 
 ## Running Examples
 

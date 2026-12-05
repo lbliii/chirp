@@ -30,6 +30,32 @@ A self-hosted layout has one authority for the version, its marked core script. 
 
 Use HTTP assertions for negotiation and browser assertions for mutations, focus, and request count. Offline browser tests should load hash-verified bytes for the selected release. Mock the model service to make chat tests deterministic.
 
+## Standalone migration checks
+
+These comparisons use local Chromium and Pounce with hash-verified htmx assets.
+The before checks used the standalone examples at `23d1e118` with htmx 2.0.10.
+The linked smoke tests exercise the migrated public routes with htmx 4.0.2.
+
+| Example | Before | Managed htmx 4.0.2 |
+| --- | --- | --- |
+| [Weather Dashboard](../examples/standalone/dashboard/test_browser_smoke.py) | Successive readings updated their cards and the summary through legacy OOB events. | Native partial targets replace the same card and summary. An unrelated card keeps its DOM node, and closing the page cancels the one stream. |
+| [Live Sales Dashboard](../examples/standalone/dashboard_live/test_browser_smoke.py) | A new SQLite order changed the metrics while the displayed order table stayed stale. | The order panel shows the latest ten orders, newest first. Both new transactions persist in SQLite, and the one stream updates the metrics and stops on disconnect. |
+| [Orrery](../examples/standalone/orrery/test_browser_smoke.py) | Two local MCP calls appeared newest first. | The same calls appear as two direct activity rows. The waiting prompt disappears, and closing the page removes the one subscriber. |
+| [LLM Minimal](../examples/standalone/llm_minimal/test_browser_smoke.py) | The response that started a stream cleared a newer prompt draft. | A draft typed while the start request is in flight survives. A shorter answer replaces the previous answer, each stream closes, and the full-page form still submits a native POST. |
+| [Tools](../examples/standalone/tools/test_browser_smoke.py) | The feed recorded calls newest first while the waiting prompt remained visible. | Local MCP calls update the activity log and in-memory notes. The waiting prompt disappears and a separate draft stays intact. |
+| [Tool HITL](../examples/standalone/tools_hitl/test_browser_smoke.py) | The SSE extension URL failed to load. With the legacy extension supplied locally, denying a request kept the note but the reply claimed it was cleared. | Ask starts the stream. Deny keeps the note, Approve clears it, and both replies match the stored result. A decision without a valid CSRF token returns 403. |
+| [Pokédex](../examples/standalone/pokedex/test_browser_smoke.py) | Returning from a detail page cleared the search and view filters. Scrolling appended page two. | The detail URL preserves the search, type and list view on return. Scrolling still fetches page two once and displays 24 unique entries. |
+| [Returns Gallery](../examples/standalone/returns_gallery/test_browser_smoke.py) | One fragment click showed two result values. The validation form relied on script attributes and defaulted to GET. | Fragment, Page, OOB, and mutation targets update in place. A 422 retains the submitted values, native validation preserves the current counter, a native increment follows a 303, and the five-item SSE demo closes. |
+| [Hacker News](../examples/standalone/hackernews/test_browser_smoke.py) | List, detail, and return to the list opened three SSE requests. | The same navigation keeps one connection. List updates avoid the detail DOM, and the list shows the current score when it returns. |
+
+The model and approval streams use local fixtures. Hacker News uses local story
+data, Pokédex uses seeded SQLite without loading sprites, and Orrery invokes
+sample tools without calling a hosted deployment. The Returns Gallery baseline
+did not exercise scripted validation because its response-targets asset was
+unavailable offline. The migrated Gallery smoke checks the completed Stream and
+Suspense content. The separate Suspense Dashboard check above measures when
+content appears.
+
 ## Pounce dependency
 
 Chirp requires `bengal-pounce>=0.9.3` from PyPI. Version 0.9.3 fixes the HTTP/1.1 stall when a browser reuses a stylesheet connection for a finite SSE stream. The generated SSE browser test checks the greeting and terminal event on one subscription with both htmx 4.0.2 and the 2.0.10 rollback. [Pounce 0.9.3](https://pypi.org/project/bengal-pounce/0.9.3/) · [Keep-alive fix](https://github.com/lbliii/pounce/pull/328)
@@ -44,7 +70,7 @@ uv run --locked python -c "from importlib.metadata import version; print(version
 
 ## Review the migration inventory
 
-The pinned 4.0.2 upgrade checker reports 160 matches across 38 of 232 scanned files. It consumes static HTML and JavaScript. Rendered-page tests also exercise Python-generated layouts, tool logs and conditional branches. Reproduce the inventory from the repository root:
+The pinned 4.0.2 upgrade checker reports 136 matches across 33 of 232 scanned files. It consumes static HTML and JavaScript. Rendered-page tests also exercise Python-generated layouts, tool logs and conditional branches. Reproduce the inventory from the repository root:
 
 ```sh
 python scripts/htmx4_upgrade_check.py . --check docs/audits/htmx4-default-inventory.json
@@ -52,7 +78,7 @@ python scripts/htmx4_upgrade_check.py . --check docs/audits/htmx4-default-invent
 
 | Matches | Scope and disposition |
 | ---: | --- |
-| 96 | Standalone examples with their own htmx core and ChirpUI examples using unmanaged layouts. These keep the legacy client, its extensions, and the matching server dialect. They are examples of template-owned provisioning. |
+| 72 | ChirpUI examples using their existing shell and client integration. The layout-owned pins and their legacy wiring remain compatibility examples. |
 | 1 | Contacts uses the native 4.0.2 `hx-disable` attribute to disable its Add button during submission. |
 | 7 | Kanban uses native 4.0.2 `hx-disable` to disable Add and move controls during requests. |
 | 2 | Kanban’s edit form and its Cancel button each declare their own target and swap. Saving and canceling both replace the selected card. |

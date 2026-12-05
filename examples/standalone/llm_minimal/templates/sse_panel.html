@@ -1,7 +1,7 @@
-{# Swap payload for POST /stream/start — SSE panel with parametric connect URL. #}
+{# Swap payload for POST /stream/start #}
 {% block sse_panel %}
-<div hx-ext="sse" sse-connect="{{ stream_url }}" sse-close="close" hx-disinherit="hx-target hx-swap" style="display: contents">
-  <p class="prompt">Prompt: {{ prompt }}</p>
-  <div class="response" sse-swap="message" hx-target="this" hx-swap="beforeend"></div>
-</div>
+<div hx-sse:connect="{{ stream_url }}" hx-sse:close="close"
+     hx-config="sse: {pauseOnBackground: false}" hidden></div>
+<p class="prompt">Prompt: {{ prompt }}</p>
+<div id="sse-answer" class="response"></div>
 {% endblock %}

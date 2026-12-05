@@ -32,7 +32,7 @@ class TestIndex:
             response = await client.get("/")
             assert 'hx-post="/stream/start"' in response.text
             assert 'hx-target="#sse-section"' in response.text
-            assert "if(event.detail.successful) this.reset()" in response.text
+            assert "htmx.org@4.0.2" in response.text
 
 
 class TestAskTemplateStream:
@@ -82,8 +82,8 @@ class TestStreamStart:
                 },
             )
             assert response.status == 200
-            assert 'sse-connect="/stream?prompt=Hello"' in response.text
-            assert 'hx-swap="beforeend"' in response.text
+            assert 'hx-sse:connect="/stream?prompt=Hello"' in response.text
+            assert 'id="sse-answer"' in response.text
             assert "Prompt: Hello" in response.text
             assert "<html" not in response.text.lower()
 
@@ -93,16 +93,24 @@ class TestStreamEventStream:
 
     async def test_stream_is_event_stream(self, example_app) -> None:
         async with TestClient(example_app) as client:
-            result = await client.sse("/stream?prompt=Hello", max_events=100)
+            result = await client.sse(
+                "/stream?prompt=Hello", max_events=100, request_type="partial"
+            )
         assert result.status == 200
         assert result.headers.get("content-type") == "text/event-stream"
 
     async def test_stream_tokens_are_rendered_html(self, example_app) -> None:
         async with TestClient(example_app) as client:
-            result = await client.sse("/stream?prompt=Hello", max_events=100)
+            result = await client.sse(
+                "/stream?prompt=Hello", max_events=100, request_type="partial"
+            )
 
         token_events = [e for e in result.events if (e.event or "message") == "message"]
-        assert token_events  # at least one token streamed
+        assert token_events
+        assert all(
+            e.data.startswith('<hx-partial hx-target="#sse-answer" hx-swap="beforeend">')
+            for e in token_events
+        )
         joined = "".join(e.data for e in token_events)
         plain = re.sub(r"<[^>]+>", "", joined)
         assert "You asked: Hello" in plain
@@ -111,8 +119,10 @@ class TestStreamEventStream:
 
     async def test_stream_closes_cleanly(self, example_app) -> None:
         async with TestClient(example_app) as client:
-            result = await client.sse("/stream?prompt=Hello", max_events=100)
-        assert result.events[-1].event == "close"
+            result = await client.sse(
+                "/stream?prompt=Hello", max_events=100, request_type="partial"
+            )
+        assert [e.event for e in result.events if e.event] == ["close"]
 
 
 class TestSSEWiring:
@@ -130,10 +140,9 @@ class TestSSEWiring:
             )
             connects, swaps = extract_sse_attrs(panel.text)
             assert connects == ["/stream?prompt=Hello"]
-            assert "message" in swaps
-            result = await client.sse(connects[0], max_events=100)
-            emitted = {evt.event or "message" for evt in result.events}
-            assert not (swaps - emitted)
+            assert not swaps
+            result = await client.sse(connects[0], max_events=100, request_type="partial")
+            assert any('hx-target="#sse-answer"' in evt.data for evt in result.events)
 
 
 @pytest.mark.issue(454)
@@ -157,7 +166,9 @@ class TestIssue454Acceptance:
                     "HX-Request": "true",
                 },
             )
-            assert 'sse-connect="/stream?prompt=What%20is%20Chirp%3F"' in panel.text
+            assert 'hx-sse:connect="/stream?prompt=What%20is%20Chirp%3F"' in panel.text
 
-            stream = await client.sse("/stream?prompt=What%20is%20Chirp%3F", max_events=100)
+            stream = await client.sse(
+                "/stream?prompt=What%20is%20Chirp%3F", max_events=100, request_type="partial"
+            )
             assert stream.events[-1].event == "close"

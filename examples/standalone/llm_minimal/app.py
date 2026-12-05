@@ -26,14 +26,15 @@ from chirp import (
     EventStream,
     Fragment,
     Request,
-    SSEEvent,
     Template,
     TemplateStream,
 )
 
 TEMPLATES_DIR = Path(__file__).parent / "templates"
 
-config = AppConfig(template_dir=TEMPLATES_DIR, worker_mode="async", sse_close_event="close")
+config = AppConfig(
+    template_dir=TEMPLATES_DIR, worker_mode="async", htmx=True, sse_close_event="close"
+)
 app = App(config=config)
 
 USE_OLLAMA = os.environ.get("USE_OLLAMA", "0") in ("1", "true", "yes")
@@ -112,10 +113,11 @@ async def stream(request: Request) -> EventStream:
 
     prompt = (request.query.get("prompt") or "").strip() or "What is Chirp?"
 
-    async def generate() -> AsyncIterator[Fragment | SSEEvent]:
+    async def generate() -> AsyncIterator[Fragment]:
         async for token in get_stream(prompt):
-            yield Fragment("response.html", "token", token=token)
-        yield SSEEvent(event="close", data="done")
+            yield Fragment(
+                "response.html", "token", target="sse-answer", swap="beforeend", token=token
+            )
 
     return EventStream(generate())
 
