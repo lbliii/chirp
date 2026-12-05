@@ -1,7 +1,6 @@
 <html>
 <head>
   <title>Book Search</title>
-  <script src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.10/dist/htmx.min.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { font-family: system-ui, sans-serif; max-width: 700px; margin: 2rem auto; padding: 0 1rem; color: #1e293b; }
@@ -29,29 +28,21 @@
 <body>
 <h1>Book Search</h1>
 
-<form class="search-form"
+<form class="search-form" method="get" action="{{ url_for('index') }}"
       hx-get="{{ url_for('index') }}" hx-target="#results" hx-swap="outerHTML"
-      hx-push-url="true" hx-trigger="submit">
+      hx-push-url="true"
+      hx-trigger="submit, input changed delay:300ms target:input, change target:select">
   <div class="search-row">
     <input type="text" name="q" value="{{ query ?? '' }}"
-           placeholder="Search by title or author..."
-           hx-get="{{ url_for('index') }}" hx-target="#results" hx-swap="outerHTML"
-           hx-push-url="true" hx-trigger="input changed delay:300ms"
-           hx-include="closest form">
+           placeholder="Search by title or author...">
   </div>
   <div class="filters">
-    <select name="genre"
-            hx-get="{{ url_for('index') }}" hx-target="#results" hx-swap="outerHTML"
-            hx-push-url="true" hx-trigger="change"
-            hx-include="closest form">
+    <select name="genre">
       {% for key, label in genres %}
       <option value="{{ key }}" {{ 'selected' if genre == key else '' }}>{{ label }}</option>
       {% end %}
     </select>
-    <select name="sort"
-            hx-get="{{ url_for('index') }}" hx-target="#results" hx-swap="outerHTML"
-            hx-push-url="true" hx-trigger="change"
-            hx-include="closest form">
+    <select name="sort">
       {% for key, label in sort_options %}
       <option value="{{ key }}" {{ 'selected' if sort == key else '' }}>{{ label }}</option>
       {% end %}

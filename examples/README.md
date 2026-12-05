@@ -67,6 +67,7 @@ Use `examples/chirpui` when you want to learn or validate:
   [SSE Reconnect](standalone/sse_reconnect/),
   [Islands Swap](standalone/islands_swap/),
   [MutationResult](standalone/mutation_result/),
+  [Book Search](standalone/search/),
   and [Ollama](standalone/ollama/) inherit htmx 4.0.2 through `AppConfig(htmx=True)`.
 - [DevTools](standalone/devtools_htmx4/) exercises the managed default alongside
   explicitly pinned 2.x and beta browser fixtures. The managed counter also

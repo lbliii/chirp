@@ -43,18 +43,18 @@
   },
   "root": ".",
   "scanned_files": 232,
-  "files_with_findings": 39,
-  "total_findings": 171,
+  "files_with_findings": 38,
+  "total_findings": 168,
   "categories": {
     "ext": 53,
-    "inheritance": 10,
+    "inheritance": 7,
     "old-event": 36,
     "removed-attr": 47,
     "removed-header": 2,
     "renamed-attr": 23
   },
   "surfaces": {
-    "examples": 130,
+    "examples": 127,
     "framework": 36,
     "tests": 5
   },
@@ -869,27 +869,6 @@
       "line": 121,
       "category": "ext",
       "message": "sse-swap \u2192 removed \u2014 SSE now integrates with standard htmx request pipeline",
-      "surface": "examples"
-    },
-    {
-      "path": "examples/standalone/search/templates/search.html",
-      "line": 32,
-      "category": "inheritance",
-      "message": "hx-target needs :inherited suffix (descendant on line 36 has hx-get)",
-      "surface": "examples"
-    },
-    {
-      "path": "examples/standalone/search/templates/search.html",
-      "line": 32,
-      "category": "inheritance",
-      "message": "hx-swap needs :inherited suffix (descendant on line 36 has hx-get)",
-      "surface": "examples"
-    },
-    {
-      "path": "examples/standalone/search/templates/search.html",
-      "line": 32,
-      "category": "inheritance",
-      "message": "hx-push-url needs :inherited suffix (descendant on line 36 has hx-get)",
       "surface": "examples"
     },
     {

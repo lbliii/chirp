@@ -20,6 +20,7 @@ A self-hosted layout has one authority for the version, its marked core script. 
 | Resume the deploy feed after event 2 | The browser sends `Last-Event-ID: 2` and appends events 3–5 once, in order. | The last event closes the stream without another retry. |
 | Reload the counter widget | The outgoing island releases its click handler. The replacement mounts once and increments once per click. | A second reload repeats the same lifecycle. |
 | Add, toggle, and delete a task | The list and count update in place while the surrounding page stays mounted. | With JavaScript disabled, adding a task submits a native form and follows its redirect. |
+| Filter and sort the book catalog, then go Back | The URL, text input, genre, sort order, and results agree after Back and Forward. | A copied URL opens the same search in a fresh tab. |
 | Generate an SSE app with the default configuration | Its layout, SSE attributes, and emitted stream agree with the configured pin. | Set its managed pin to 2.0.10 and exercise its legacy SSE dialect. |
 
 Use HTTP assertions for negotiation and browser assertions for mutations, focus, and request count. Offline browser tests should load hash-verified bytes for the selected release. Mock the model service to make chat tests deterministic.
@@ -39,7 +40,7 @@ The recorded URL should be `https://github.com/lbeezr/pounce.git`, with `vcs_inf
 
 ## Review the migration inventory
 
-The pinned 4.0.2 upgrade checker reports 171 matches across 39 of 232 scanned files. It consumes static HTML and JavaScript. Rendered-page tests also exercise Python-generated layouts, tool logs and conditional branches. Reproduce the inventory from the repository root:
+The pinned 4.0.2 upgrade checker reports 168 matches across 38 of 232 scanned files. It consumes static HTML and JavaScript. Rendered-page tests also exercise Python-generated layouts, tool logs and conditional branches. Reproduce the inventory from the repository root:
 
 ```sh
 python scripts/htmx4_upgrade_check.py . --check docs/audits/htmx4-default-inventory.json
@@ -47,7 +48,7 @@ python scripts/htmx4_upgrade_check.py . --check docs/audits/htmx4-default-invent
 
 | Matches | Scope and disposition |
 | ---: | --- |
-| 121 | Standalone examples with their own htmx core and ChirpUI examples using unmanaged layouts. These keep the legacy client, its extensions, and the matching server dialect. They are examples of template-owned provisioning. |
+| 118 | Standalone examples with their own htmx core and ChirpUI examples using unmanaged layouts. These keep the legacy client, its extensions, and the matching server dialect. They are examples of template-owned provisioning. |
 | 1 | Contacts uses the native 4.0.2 `hx-disable` attribute to disable its Add button during submission. |
 | 5 | The explicit 2.0.10 managed rollback example uses the legacy SSE extension. Its browser test verifies the matching client, stream, and terminal event. |
 | 3 | The DevTools inheritance fixture intentionally demonstrates implicit inheritance. The Ollama composer has two inheritance matches on its nested form controls. The bundled compatibility extension supplies inheritance, and Chromium exercises submission during streaming. |

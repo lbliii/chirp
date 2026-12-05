@@ -39,6 +39,34 @@ class TestSearchPage:
             # Fragment should not include the full page shell
             assert "<h1>" not in response.text
 
+    async def test_managed_page_and_native_partial_share_results(self, example_app) -> None:
+        url = "/?q=python&genre=programming&sort=title"
+        async with TestClient(example_app) as client:
+            page = await client.get(url)
+            partial = await client.get(
+                url,
+                headers={
+                    "HX-Request": "true",
+                    "HX-Request-Type": "partial",
+                    "HX-Target": "results",
+                },
+            )
+
+        assert page.status == partial.status == 200
+        assert page.text.count('data-chirp="htmx"') == 1
+        assert page.text.count("htmx.org@4.0.2/dist/htmx.min.js") == 1
+        assert "htmx.org@2." not in page.text
+        assert 'method="get" action="/"' in page.text
+        assert 'value="python"' in page.text
+        assert 'value="programming" selected' in page.text
+        assert 'value="title" selected' in page.text
+        assert_is_fragment(partial)
+        assert 'id="results"' in partial.text
+        assert "2 books found" in partial.text
+        assert partial.text.index("Fluent Python") < partial.text.index("Python Crash Course")
+        assert "<form" not in partial.text
+        assert 'data-chirp="htmx"' not in partial.text
+
 
 class TestTextSearch:
     """GET /?q= — filter by title or author."""
