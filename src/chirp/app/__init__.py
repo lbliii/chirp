@@ -9,6 +9,7 @@ from kida import Environment
 
 from chirp._internal.asgi import Receive, Scope, Send
 from chirp.config import AppConfig
+from chirp.context import _current_app
 from chirp.contracts.types import Severity
 from chirp.errors import ConfigurationError, ConsumedAppError
 from chirp.pages.types import LayoutChain, LayoutPreset, OutletSwapMode, PageRoute, Section
@@ -1107,7 +1108,8 @@ class App:
         )
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        await self._runtime.handle(scope, receive, send)
+        with _current_app.set(self):
+            await self._runtime.handle(scope, receive, send)
 
     def handle_sync(self, raw: object) -> object | None:
         """Fused sync path — bypass ASGI for simple request-response handlers.

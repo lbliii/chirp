@@ -159,6 +159,10 @@ refreshes both inputs before computing the result. The first page render follows
 the same dependency order using initial values. If a computation fails, dependent
 signals keep their last value and independent branches continue updating.
 
+A mutation handler can return `SignalEmit(("balance", amount))` to publish through
+the App serving the request and return HTTP 204. Session-scoped signals use the
+current request’s audience key.
+
 ### Bindings — `signal()`, `signal_block()`, `signal_connect()`
 
 Three template globals, registered automatically when any signal exists:

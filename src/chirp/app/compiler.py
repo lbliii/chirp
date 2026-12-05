@@ -632,9 +632,6 @@ class AppCompiler:
                 htmx4=self._runtime.htmx_manifest.tier == "4-preview",
             ).items():
                 self._mutable.template_globals.setdefault(name, fn)
-            from chirp.realtime.emit_bridge import register_emit_impl
-
-            register_emit_impl(cast("App", app).emit)
 
         self._runtime.router = router
         self._runtime.discovered_routes = list(self._mutable.discovered_routes)
