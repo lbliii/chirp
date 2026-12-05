@@ -18,6 +18,7 @@ Usage::
 
 from __future__ import annotations
 
+import json
 from collections.abc import AsyncIterator
 from typing import TYPE_CHECKING
 
@@ -48,8 +49,7 @@ def _invocation_log_template_source(*, connect_path: str) -> str:
     ``invocation_log`` block is a ready-to-embed sink for console pages
     (sibling #982) — it is not a full page and carries no browse/keystore UI.
     """
-    # Paths are framework-owned constants; escape quotes for attribute safety.
-    path = connect_path.replace('"', "")
+    path = json.dumps(connect_path)
     return f"""\
 {{% block {DEFAULT_INVOCATION_LOG_BLOCK} %}}
 <div class="chirp-invocation-row" data-call-id="{{{{ event.call_id }}}}">
@@ -60,12 +60,8 @@ def _invocation_log_template_source(*, connect_path: str) -> str:
 {{% end %}}
 
 {{% block invocation_log %}}
-<div id="{DEFAULT_INVOCATION_LOG_TARGET}"
-     hx-ext="sse"
-     sse-connect="{path}"
-     hx-disinherit="hx-target hx-swap">
-  <div sse-swap="message" hx-target="this" hx-swap="afterbegin"></div>
-</div>
+{{% from "chirp/invocation_log.html" import invocation_log_sink %}}
+{{{{ invocation_log_sink({path}, target="{DEFAULT_INVOCATION_LOG_TARGET}") }}}}
 {{% end %}}
 """
 
@@ -81,8 +77,7 @@ def tool_event_stream(
 
     Each successful tool invocation already emits a :class:`ToolCallEvent` on
     the app's :class:`ToolEventBus`. This helper turns that subscription into
-    the standard Chirp SSE return type so consoles can ``sse-connect`` without
-    hand-rolling the generator.
+    the standard Chirp SSE return type for a mounted live-log sink.
     """
 
     async def generate() -> AsyncIterator[Fragment]:

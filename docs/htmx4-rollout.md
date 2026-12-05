@@ -1,10 +1,10 @@
 # Shipping htmx 4 in Chirp
 
-An application selects upstream 4.0.2 with `AppConfig(htmx=True, htmx_version="4.0.2")`. This is the first milestone toward changing the framework default. Issue [#551](https://github.com/lbliii/chirp/issues/551) owns that release decision.
+`AppConfig(htmx=True)` selects the exact 4.0.2 bundle on this fork. Managed injection stays opt-in. Generated applications that use managed htmx inherit the same default.
 
 ## Provision one browser runtime
 
-At freeze time the exact pin selects core, the htmx 2 compatibility extension, and the native SSE extension from one package release. On 4.0.2 the end-of-body core script executes during parsing. Both extensions run before DOMContentLoaded, when core first processes the page. The existing `4-preview` marker identifies the integration on both 4.0.2 and beta5. The version marker distinguishes the two. Keep the beta5 opt-in for applications that still use its SSE lifecycle names. Keep 2.0.10 as the baseline for new applications during this milestone.
+At freeze time the exact pin selects core, the htmx 2 compatibility extension, and the native SSE extension from one package release. On 4.0.2 the end-of-body core script executes during parsing. Both extensions run before DOMContentLoaded, when core first processes the page. The existing `4-preview` marker identifies the integration on both 4.0.2 and beta5. The version marker distinguishes the two. Keep the beta5 opt-in for applications that still use its SSE lifecycle names. Applications serving a marked, self-hosted 2.x core must explicitly select `htmx_version="2.0.10"` before upgrading.
 
 A self-hosted layout has one authority for the version, its marked core script. Check its policy and both companion scripts against that core. Select the version in AppConfig as well when using typed v4 SSE. In a managed application, a manual core marker suppresses all injected scripts, so a manual bundle must also agree with the configured version. For both paths, exercise a complete stable bundle and then change just one extension or the policy to beta5. A mismatch must surface in diagnostics.
 
@@ -15,14 +15,37 @@ A self-hosted layout has one authority for the version, its marked core script. 
 | Load a managed page and click a fragment action | The browser loads exactly one matching bundle. The action replaces its target and the surrounding shell keeps its identity. | Unsupported v4 pins fail during freeze. An application selecting 2.0.10 gets its existing core. |
 | Receive a live update | A rendered block reaches its target. The app can observe the SSE connection opening and closing through Chirp's lifecycle bridge. | A beta5 application still uses beta5 lifecycle events. A named SSE message remains an event. |
 | Submit the Ollama example's streaming form | The POST streams the submitted message and assistant output into the transcript. No second GET starts that completion. | A second draft typed while tokens arrive retains its value, focus, and selection. Non-streaming mode still completes and a blank submission starts no model work. |
-| Opt a generated SSE app into 4.0.2 | Its layout, SSE attributes, and emitted stream agree with the configured pin. | Generate the same project with its original defaults and verify its existing browser dialect. |
+| Generate an SSE app with the default configuration | Its layout, SSE attributes, and emitted stream agree with the configured pin. | Set its managed pin to 2.0.10 and exercise its legacy SSE dialect. |
 
 Use HTTP assertions for negotiation and browser assertions for mutations, focus, and request count. Offline browser tests should load hash-verified bytes for the selected release. Mock the model service to make chat tests deterministic.
 
-## Promote the default
+The generated finite SSE example also exposed an intermittent HTTP/1.1 connection reuse problem in Pounce 0.9.2. During repeated Chromium loads, a request after the stylesheet occasionally failed to reach the application. Both 4.0.2 and the 2.0.10 rollback showed the same symptom. The focused browser test uses a fresh transport connection to verify the rendered message, single subscription, and named close. Production keeps the configured server behavior.
 
-1. Evaluate the remaining generators and first-party examples as generated source, rendered pages, and browser journeys. Classify each as migrated or as a deliberate compatibility fixture. Cover forms and CSRF, shell navigation and focus, out-of-band regions, streaming, islands, and JavaScript-disabled submission. The scaffold and example migration scopes are tracked in [#688](https://github.com/lbliii/chirp/issues/688) and [#689](https://github.com/lbliii/chirp/issues/689).
-2. Run the unit, contract and browser suites on the selected release and the declared rollback configuration. Review the stable upstream checker inventory, including its blind spots in Python-generated HTML. Exercise the supported QUERY client or document its independent release boundary.
-3. Collect the release gate's candidate/final soak and pinned downstream canary evidence. Update the default, generated examples, support window and migration instructions together after maintainer review. [Release gate](https://github.com/lbliii/chirp/issues/551) · [Migration documentation scope](https://github.com/lbliii/chirp/issues/690)
+## Review the migration inventory
 
-An application can roll back its managed pin to 2.0.10 after restoring the corresponding template attributes and SSE event dialect. Re-run the same browser journey on that configuration.
+The pinned 4.0.2 upgrade checker reports 187 matches across 41 of 232 scanned files. It consumes static HTML and JavaScript. Rendered-page tests also exercise Python-generated layouts, tool logs and conditional branches. Reproduce the inventory from the repository root:
+
+```sh
+python scripts/htmx4_upgrade_check.py . --check docs/audits/htmx4-default-inventory.json
+```
+
+| Matches | Scope and disposition |
+| ---: | --- |
+| 138 | Standalone examples with their own htmx core and ChirpUI examples using unmanaged layouts. These keep the legacy client, its extensions, and the matching server dialect. They are examples of template-owned provisioning. |
+| 5 | The explicit 2.0.10 managed rollback example uses the legacy SSE extension. Its browser test verifies the matching client, stream, and terminal event. |
+| 3 | The DevTools inheritance fixture intentionally demonstrates implicit inheritance. The Ollama composer has two inheritance matches on its nested form controls. The bundled compatibility extension supplies inheritance, and Chromium exercises submission during streaming. |
+| 22 | DevTools collectors and error diagnostics recognize both generations of lifecycle events and identify removed response headers. These occurrences enable inspection of legacy apps. |
+| 14 | Shared SSE and invocation-log templates, skill console, shell actions, and focus handoff support both dialects. The checker reads both branches together and flags the native v4 `hx-disable` selector too. Runtime tests exercise actual default and rollback output. |
+| 5 | Boundary fixtures intentionally describe legacy SSE markup. |
+
+The [per-file inventory](audits/htmx4-default-inventory.json) records each location and checker message. Shipped default-path fixes include the shell action’s request-time disabled state, focus handoff after a swap, and newest-first tool log streaming. Use the browser tests to detect regressions in behavior that the static checker cannot distinguish.
+
+## Compatibility window and release evidence
+
+The fork supports the explicit 2.0.10 rollback through the first minor release series that ships the new default, including patch releases. Chirp's runtime and scaffold maintainers own the legacy markup, wire framing, and browser checks during that window. Retiring the pin requires a subsequent release decision, a migration notice, and a passing migration of every first-party consumer that still depends on the legacy dialect.
+
+A marked core suppresses the whole injected bundle. An existing app that sets `htmx=True` and serves its own htmx 2 core must specify `htmx_version="2.0.10"` before taking this upgrade, even if the URL of its core does not include a version. To migrate, remove the manual core and old SSE extension or supply the matched 4.0.2 bundle. Convert `sse-connect` and `sse-swap` together with their server event framing, run `app.check()`, and exercise a real swap. For rollback, restore the old pin and the corresponding templates together.
+
+The pinned downstream release canary exercises eleven cases against an installed Chirp wheel. Its unmodified constructor requests managed htmx and its layout supplies a legacy core. Four cases encounter startup contract errors with the new default. All eleven pass when the consumer explicitly selects 2.0.10. Keep the raw result visible until the consumer adopts the pin or migrates. [Canary workflow and ownership](release-policy.md#furatena-compatibility-canary)
+
+Upstream published alpha and beta packages followed by 4.0.0, 4.0.1, and 4.0.2. Its package history and Git tags contain no 4.0.0 release candidate. The fork uses browser evidence for its supported beta and the released 4.0.2 bundle. The original release-candidate soak criterion is inapplicable to this release sequence. [Published package history](https://registry.npmjs.org/htmx.org) · [Upstream release checklist](https://github.com/lbliii/chirp/issues/551)

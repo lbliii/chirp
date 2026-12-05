@@ -1,41 +1,36 @@
-"""Chirp-managed htmx — Mode A provisioning with ``AppConfig(htmx=True)``.
-
-This example writes ``hx-*`` attributes in its template and ships **no** htmx
-``<script>`` tag of its own. ``AppConfig(htmx=True)`` makes Chirp the single htmx
-authority: the inject middleware appends the htmx runtime before ``</body>`` on
-every full-page response (with a per-request CSP nonce, dedup'd on
-``data-chirp="htmx"``), so the buttons below actually fire.
-
-Because ``htmx=True`` provisions htmx app-wide, ``app.check()`` stays clean even
-though the template uses ``hx-post``. Flip the flag off and the same template
-trips the ``htmx_provisioned`` contract (a ``WARNING``): the attributes would be
-inert and the UI silently dead, with no console error to point at the cause. The
-other provisioning path is to ship your own htmx ``<script>`` in the layout
-chain — either satisfies the contract.
-
-Run:
-    PYTHONPATH=src python examples/standalone/htmx_managed/app.py
-"""
+"""A counter with Chirp-managed htmx and an isolated htmx 2 rollback demo."""
 
 from pathlib import Path
+from threading import Lock
 
-from chirp import App, AppConfig, EventStream, Fragment, SSEEvent, Template
+from chirp import App, AppConfig, EventStream, Fragment, Page, SSEEvent, Template
 
 TEMPLATES_DIR = Path(__file__).parent / "templates"
 
-# htmx=True → Chirp injects the htmx runtime. No hand-rolled <script> anywhere.
+# Chirp supplies the default htmx bundle for the counter.
 config = AppConfig(template_dir=TEMPLATES_DIR, htmx=True)
 app = App(config=config)
 
-# A trivial in-process counter so the example is fully runnable and stateful
-# without any external store. (Single-process demo state — not for production.)
+rollback_app = App(
+    AppConfig(
+        template_dir=TEMPLATES_DIR.parent / "rollback_templates",
+        htmx=True,
+        htmx_version="2.0.10",
+        sse_close_event="close",
+    )
+)
+
+# Each demo keeps its own counter for the lifetime of the process.
 _state = {"count": 0}
+_rollback_state = {"count": 0}
+_counter_lock = Lock()
 
 
 @app.route("/")
 def index():
     """Render the page shell. Chirp injects htmx before </body>."""
-    return Template("counter.html", count=_state["count"])
+    with _counter_lock:
+        return Template("counter.html", count=_state["count"])
 
 
 @app.route("/increment", methods=["POST"])
@@ -46,41 +41,42 @@ def increment():
     never declares an htmx ``<script>``; Chirp's Mode A injection is what makes
     the ``hx-post`` on the button work at all.
     """
-    _state["count"] += 1
-    return Fragment("counter.html", "counter", count=_state["count"])
+    with _counter_lock:
+        _state["count"] += 1
+        return Fragment("counter.html", "counter", count=_state["count"])
 
 
-@app.route("/baseline")
+@rollback_app.route("/baseline")
 def baseline():
     """Render the browser baseline for htmx 2.0.10 and its SSE extension."""
-    return Template(
-        "baseline.html",
-        count=_state["count"],
-        panel="home",
-        status="ready",
-        status_oob="",
-    )
+    with _counter_lock:
+        return Template(
+            "baseline.html",
+            count=_rollback_state["count"],
+            panel="home",
+            status="ready",
+            status_oob="",
+        )
 
 
-@app.route("/baseline/increment", methods=["POST"])
+@rollback_app.route("/baseline/increment", methods=["POST"])
 def baseline_increment():
     """Return one normal fragment plus an out-of-band status update."""
-    _state["count"] += 1
-    return Fragment(
-        "baseline.html",
-        "counter",
-        count=_state["count"],
-        status_oob=f"count {_state['count']}",
-    )
+    with _counter_lock:
+        _rollback_state["count"] += 1
+        count = _rollback_state["count"]
+    return Fragment("baseline.html", "counter", count=count, status_oob=f"count {count}")
 
 
-@app.route("/baseline/boosted")
+@rollback_app.route("/baseline/boosted")
 def baseline_boosted():
     """Return the target block selected by boosted navigation."""
-    return Fragment("baseline.html", "panel", panel="boosted")
+    with _counter_lock:
+        count = _rollback_state["count"]
+    return Page("baseline.html", "panel", panel="boosted", count=count, status="ready")
 
 
-@app.route("/baseline/events")
+@rollback_app.route("/baseline/events", referenced=True)
 def baseline_events():
     """Emit one deterministic event that proves SSE extension provisioning."""
 

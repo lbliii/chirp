@@ -726,8 +726,8 @@ deduplication) for you.
 - **htmx** — set `AppConfig(htmx=True)`. **Opt-in, default off.** Chirp injects the
   exact managed htmx bundle (explicit jsDelivr `/dist` paths, per-request CSP
   nonce), dedups the complete bundle on `data-chirp="htmx"`, and mirrors the
-  Alpine injector. The default `2.0.10` bundle is core-only. Select `4.0.2` for htmx 4
-  core followed by `htmx-2-compat` and `hx-sse`. The earlier exact pin
+  Alpine injector. The default `4.0.2` bundle loads core, `htmx-2-compat`, and `hx-sse`.
+  An explicit `2.0.10` pin selects the legacy core. The earlier exact pin
   `4.0.0-beta5` remains available. Unsupported v4 pins fail during freeze.
   `use_chirp_ui(app)` does not auto-enable it because the chirp-ui layouts already
   ship their own htmx tag.
@@ -747,7 +747,7 @@ including on streaming HTML.
 The htmx injector mirrors `AlpineInject` exactly: buffered + `StreamingResponse`
 HTML, explicit jsDelivr `/dist` paths, one live per-request CSP nonce across the
 bundle, `data-chirp="htmx"` whole-bundle dedup, and the same render-intent gating.
-See [[docs/build-apps/ui-extensions/htmx4-preview|htmx 4 preview provisioning]]
+See [[docs/build-apps/ui-extensions/htmx4-preview|managed htmx provisioning]]
 for self-host markers and rollback.
 
 `HTMLInject` does not run on streaming bodies; Alpine and htmx streaming are handled

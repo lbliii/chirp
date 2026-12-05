@@ -1,5 +1,5 @@
 ---
-title: Opt into htmx 4
+title: Managed htmx and rollback
 description: Run htmx 4.0.2 with Chirp, validate self-hosted assets, and roll back to the htmx 2 baseline
 draft: false
 weight: 39
@@ -10,14 +10,14 @@ keywords: [htmx 4, htmx-2-compat, hx-sse, rollback, self-hosting]
 category: guide
 ---
 
-## Opt in exactly
+## Enable managed htmx
 
-Select htmx 4.0.2 explicitly in your application configuration.
+Enable managed loading to use the fork’s default htmx 4.0.2 bundle.
 
 ```python
 from chirp import App, AppConfig
 
-app = App(AppConfig(htmx=True, htmx_version="4.0.2"))
+app = App(AppConfig(htmx=True))
 ```
 
 Chirp injects these classic scripts once, in order, at the end of the body.
@@ -28,7 +28,7 @@ Chirp injects these classic scripts once, in order, at the end of the body.
 
 All three URLs use the selected package version. Each script carries the same
 request CSP nonce and exact tier/version metadata. The `4-preview` marker
-identifies Chirp’s opt-in integration for both 4.0.2 and the earlier
+identifies Chirp’s v4 integration for both 4.0.2 and the earlier
 `4.0.0-beta5` pin. Existing apps can keep selecting beta5 explicitly. A core marker already in
 the document suppresses the entire managed bundle, not just the first script.
 
@@ -73,7 +73,7 @@ not add a configurable CDN base or infer extension versions.
 
 The managed bundle applies the following browser policy.
 
-| Surface | Chirp preview contract |
+| Surface | Managed htmx 4 contract |
 | --- | --- |
 | Inheritance | `htmx-2-compat` temporarily restores implicit inheritance; `app.check()` warns so templates can move to `:inherited`. |
 | Error swaps | 4xx HTML swaps, including `ValidationError` 422 fragments. 5xx does not swap unless a local `hx-status:5xx` target opts in. |
@@ -96,7 +96,7 @@ enable `sse_lifecycle` and listen for `chirp:sse:connected` or
 `chirp:sse:disconnected` on the connection element.
 
 Managed injection emits the marked policy metadata before core. A self-hosted
-preview must copy that exact meta tag before its three scripts; `app.check()`
+v4 app must copy that exact meta tag before its three scripts; `app.check()`
 rejects a missing, late, duplicated, or mismatched policy.
 
 ## Fail before the browser
@@ -109,9 +109,13 @@ An `ERROR` means the selected browser tier cannot safely execute the markup:
 managed and manual core would load twice, preview roles are incomplete or
 mixed, versions disagree, htmx 4-only attributes are paired with htmx 2,
 legacy SSE/WebSocket attributes are paired with htmx 4, or an old event has no
-compatibility mapping. The htmx 2 `hx-disable` attribute is also an error in
-preview because htmx 4 gives that name a different meaning; rename it to
-`hx-ignore` before upgrading.
+compatibility mapping. Use `hx-ignore` to ignore a subtree. The bare legacy `hx-disable` produces a
+contract error. With htmx 4, `hx-disable="this"` disables the control during its request.
+
+Replace `hx-select="unset"` on fragment actions before switching to 4.0.2.
+A fragment without an `<unset>` element can leave the primary target empty
+even while its out-of-band updates succeed. Scope the navigation selector to
+navigation links or select an element present in the fragment.
 
 A `WARNING` identifies migration debt that the provisioned `htmx-2-compat`
 extension keeps working temporarily: renamed/removed htmx 2 attributes, old
@@ -143,5 +147,10 @@ Return to the verified baseline and remove htmx 4-only markup:
 app = App(AppConfig(htmx=True, htmx_version="2.0.10"))
 ```
 
-Run `app.check()` before rollout. Chirp's default and generated scaffolds stay
-on 2.0.10 until the separate htmx 4 GA release gate is satisfied.
+If a layout serves a marked 2.x core, select this pin before upgrading Chirp.
+For a legacy SSE page, load the htmx 2 SSE extension and restore its
+`hx-ext="sse"`, `sse-connect`, and `sse-swap` attributes. Run `app.check()`
+and exercise the rendered page in a browser. The fork supports the explicit
+2.0.10 pin through the first minor release series that ships this default,
+including its patch releases. Later removal requires a migration notice and a
+separate maintainer decision.

@@ -67,7 +67,8 @@ class TestHtmxInjection:
             response = await client.get("/")
             assert response.status == 200
             assert 'data-chirp="htmx"' in response.text
-            assert "cdn.jsdelivr.net/npm/htmx.org@2.0.10/dist/htmx.min.js" in response.text
+            for path in ("htmx.min.js", "ext/htmx-2-compat.min.js", "ext/hx-sse.min.js"):
+                assert response.text.count(f"cdn.jsdelivr.net/npm/htmx.org@4.0.2/dist/{path}") == 1
 
     async def test_not_injected_when_htmx_disabled(self) -> None:
         """htmx=False (default) does not inject."""

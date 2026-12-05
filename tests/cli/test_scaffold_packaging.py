@@ -42,7 +42,18 @@ def test_generated_metadata_declares_existing_files(tmp_path: Path, monkeypatch,
         assert (project / (module + ".py")).is_file()
     for files in build["data-files"].values():
         assert all((project / file).is_file() for file in files)
-    assert "uv sync --locked" in (project / "README.md").read_text()
+    readme = (project / "README.md").read_text()
+    assert "uv sync --locked" in readme
+    sources = metadata.get("tool", {}).get("uv", {}).get("sources", {})
+    if profile in ("minimal", "skill"):
+        assert "bengal-chirp" not in sources
+        assert "git+https://github.com/lbeezr/chirp.git" not in readme
+    else:
+        assert sources["bengal-chirp"] == {
+            "git": "https://github.com/lbeezr/chirp.git",
+            "branch": "main",
+        }
+        assert "git+https://github.com/lbeezr/chirp.git@main" in readme
 
 
 @pytest.mark.issue(1060)

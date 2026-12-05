@@ -34,19 +34,15 @@ def test_manifest_preserves_disabled_and_historical_non4_behavior() -> None:
     assert managed.rollback_version == HTMX_ROLLBACK_VERSION
 
 
-def test_verified_rollback_and_scaffold_default_remain_htmx2() -> None:
-    from pathlib import Path
+def test_managed_default_and_explicit_rollback_select_matching_bundles() -> None:
+    defaults = AppConfig(htmx=True)
+    manifest = compile_htmx_manifest(enabled=defaults.htmx, version=defaults.htmx_version)
+    assert manifest.version == HTMX4_GA_VERSION
+    assert [asset.role for asset in manifest.assets] == ["core", "compat", "sse"]
 
-    assert AppConfig().htmx_version == HTMX_ROLLBACK_VERSION
     rollback = compile_htmx_manifest(enabled=True, version=HTMX_ROLLBACK_VERSION)
     assert rollback.tier == "2-managed"
     assert [asset.role for asset in rollback.assets] == ["core"]
-
-    scaffold = (Path(__file__).resolve().parents[1] / "src/chirp/cli/templates/v2.py").read_text(
-        encoding="utf-8"
-    )
-    assert "htmx.org@2.0.10/dist/htmx.min.js" in scaffold
-    assert "4.0.0-beta5" not in scaffold
 
 
 @pytest.mark.parametrize(
@@ -104,7 +100,7 @@ def test_unknown_or_malformed_htmx4_pin_fails_before_serving(version: str) -> No
     def index():
         return "<html><body>never served</body></html>"
 
-    with pytest.raises(ConfigurationError, match="exact provisional pin"):
+    with pytest.raises(ConfigurationError, match="supported exact pin"):
         app.freeze()
 
 

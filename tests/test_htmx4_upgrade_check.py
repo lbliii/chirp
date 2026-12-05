@@ -53,6 +53,9 @@ docs/guide.html:9: [old-event] old event name
 def test_repository_file_collection_excludes_local_environments(tmp_path: Path) -> None:
     script = _script()
     (tmp_path / "page.html").write_text("<main></main>", encoding="utf-8")
+    built = tmp_path / "build" / "lib" / "chirp"
+    built.mkdir(parents=True)
+    (built / "page.html").write_text("<main></main>", encoding="utf-8")
     (tmp_path / "notes.md").write_text("not scanned", encoding="utf-8")
     (tmp_path / ".venv" / "lib").mkdir(parents=True)
     (tmp_path / ".venv" / "lib" / "dependency.html").write_text("ignored", encoding="utf-8")

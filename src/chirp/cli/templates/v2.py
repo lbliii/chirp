@@ -30,6 +30,7 @@ _debug = os.environ.get("CHIRP_DEBUG", "1" if _env != "production" else "0") not
 )
 
 config = AppConfig.from_env(
+    htmx=True,
     csp_nonce_enabled=True,
     static_dir=ROOT / "static",
     secret_key=_secret,
@@ -123,6 +124,7 @@ _debug = os.environ.get("CHIRP_DEBUG", "1" if _env != "production" else "0") not
 # csp_nonce_enabled=True auto-wires CSPNonceMiddleware (with 'unsafe-eval' for
 # Alpine), keeping the csp_nonce contract clean while Alpine stays functional.
 config = AppConfig.from_env(
+    htmx=True,
     csp_nonce_enabled=True,
     static_dir=ROOT / "static",
     secret_key=_secret,
@@ -247,16 +249,16 @@ V2_LAYOUT_HTML = """\
     <link rel="stylesheet" href="/static/css/components.css">
     <link rel="stylesheet" href="/static/css/patterns.css">
     <link rel="stylesheet" href="/static/css/pages.css">
-    <script src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.10/dist/htmx.min.js" defer></script>
     <script src="/static/js/theme.js" defer></script>
 </head>
 <body>
     {% set user = current_user() %}
-    <nav class="app-nav" hx-boost="true" hx-target="#page-root" hx-select="#page-root">
+    <nav class="app-nav" hx-boost="true" hx-target="#page-root"
+         hx-select="#page-root" hx-swap="outerHTML">
         <a href="/">Home</a>
         {% if user.is_authenticated %}
         <a href="/dashboard">Dashboard</a>
-        <form hx-target="#page-root" hx-select="#page-root" method="post" action="/logout" style="margin:0">
+        <form hx-boost="false" method="post" action="/logout" style="margin:0">
             {{ csrf_field() }}
             <button type="submit">Logout</button>
         </form>
@@ -264,7 +266,7 @@ V2_LAYOUT_HTML = """\
         <a href="/login">Login</a>
         {% end %}
         <form method="post" action="/theme" class="theme-control" data-theme-control
-              hx-boost="false" hx-target="#page-root" hx-select="#page-root">
+              hx-boost="false">
             {{ csrf_field() }}
             <input type="hidden" name="next" value="{{ current_path }}">
             <fieldset>
@@ -283,21 +285,14 @@ V2_LAYOUT_HTML = """\
 
 V2_LAYOUT_CHIRPUI_HTML = """\
 {# target: body #}
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{% block title %}App{% endblock %}</title>
-    <link rel="stylesheet" href="/static/chirpui.css">
-    <link rel="stylesheet" href="/static/theme.css">
-    <link rel="stylesheet" href="/static/style.css">
-    <!-- htmx is the core hypermedia transport; this layout's dashboard uses
-         hx-* and the SSE extension, so both scripts ship here. -->
-    <script src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.10/dist/htmx.min.js" data-chirp="htmx"></script>
-    <script src="https://unpkg.com/htmx-ext-sse@2.2.2/sse.js"></script>
-</head>
-<body>
+{% extends "chirp/layouts/shell.html" %}
+{% block title %}App{% end %}
+{% block head %}
+<link rel="stylesheet" href="/static/chirpui.css">
+<link rel="stylesheet" href="/static/theme.css">
+<link rel="stylesheet" href="/static/style.css">
+{% end %}
+{% block shell %}
     {% set user = current_user() %}
     {% from "chirpui/layout.html" import container, stack, block %}
     {% call container() %}
@@ -319,8 +314,7 @@ V2_LAYOUT_CHIRPUI_HTML = """\
     <main>{% block content %}{% endblock %}</main>
     {% end %}
     {% end %}
-</body>
-</html>
+{% end %}
 """
 
 V2_INDEX_PAGE_PY = """\
@@ -551,7 +545,7 @@ V2_DASHBOARD_CHIRPUI_HTML = """\
 {% block refresh_counter %}<strong>Count: {{ count ?? 0 }}</strong>{% end %}
 {% end %}
 <div id="refresh-stamp" class="chirpui-text-muted">{% block refresh_stamp %}<small>{{ stamp ?? "Never refreshed" }}</small>{% end %}</div>
-<form hx-post="/dashboard/refresh" hx-select="unset" hx-target="#refresh-counter" hx-swap="innerHTML" style="margin:0">
+<form hx-post="/dashboard/refresh" hx-target="#refresh-counter" hx-swap="innerHTML" style="margin:0">
     {{ csrf_field() }}
     <button type="submit" class="chirpui-btn chirpui-btn--sm">Refresh</button>
 </form>
@@ -559,11 +553,10 @@ V2_DASHBOARD_CHIRPUI_HTML = """\
 {% end %}
 {% call block() %}
 {% call card(title="Live Clock") %}
-<div hx-ext="sse" sse-connect="/time" hx-disinherit="hx-target hx-swap">
-    <div sse-swap="time_block" hx-target="this">
-        {% block time_block %}<span>{{ now ?? "Connecting..." }}</span>{% end %}
-    </div>
-</div>
+{% from "chirp/sse.html" import sse_scope %}
+{% call sse_scope("/time", swap="time_block", sink_class="clock-output") %}
+    {% block time_block %}<span>{{ now ?? "Connecting..." }}</span>{% end %}
+{% end %}
 {% end %}
 {% end %}
 {% end %}

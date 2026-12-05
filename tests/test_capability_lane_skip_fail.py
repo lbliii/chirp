@@ -34,6 +34,7 @@ _EXPECTED_CI_LANES = (
     "config-capability",
     "ai-bedrock-capability",
     "browser-smoke",
+    "managed-htmx-browser",
     "query-interop",
     "test-postgres",
     "data-pg-gil-gate",

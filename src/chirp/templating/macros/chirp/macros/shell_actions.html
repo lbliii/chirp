@@ -23,13 +23,22 @@
   </ul>
 </details>
 {% elif action.kind == "form" %}
+{% let htmx4 = (__chirp_htmx_tier__ | default("2-managed")) == "4-preview" %}
+{% let disinherit = (action.hx_disinherit or "").split() %}
 <form id="{{ aid }}" method="{{ action.form_method }}" action="{{ action.form_action }}" data-chirp-shell-kind="form" data-chirp-shell-action="{{ action.id }}"{% if action.variant %} data-variant="{{ action.variant }}"{% end %}
       {% if action.hx_post %}hx-post="{{ action.hx_post }}"{% end %}
       {% if action.hx_target %}hx-target="{{ action.hx_target }}"{% end %}
       {% if action.hx_swap %}hx-swap="{{ action.hx_swap }}"{% end %}
+      {% if htmx4 %}
+      {% if ("*" in disinherit or "hx-target" in disinherit) and not action.hx_target and "hx-target" not in action.attrs %}hx-target="this"{% end %}
+      {% if ("*" in disinherit or "hx-swap" in disinherit) and not action.hx_swap and "hx-swap" not in action.attrs %}hx-swap=""{% end %}
+      {% if ("*" in disinherit or "hx-select" in disinherit) and "hx-select" not in action.attrs %}hx-select=""{% end %}
+      {% if action.hx_post and "hx-disable" not in (action.attrs | replace("hx-disabled-elt", "")) %}hx-disable="find [data-chirp-shell-submit]"{% end %}
+      {% else %}
       {% if action.hx_disinherit %}hx-disinherit="{{ action.hx_disinherit }}"{% end %}
-      {% if action.hx_post and "hx-sync" not in action.attrs %}hx-sync="this:drop"{% end %}
       {% if action.hx_post and "hx-disabled-elt" not in action.attrs %}hx-disabled-elt="find button, find input[type=submit]"{% end %}
+      {% end %}
+      {% if action.hx_post and "hx-sync" not in action.attrs %}hx-sync="this:drop"{% end %}
       {{ action.attrs | html_attrs }}>
   {% if action.include_csrf and csrf_field is defined %}
   {{ csrf_field() }}

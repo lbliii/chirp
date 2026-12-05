@@ -21,7 +21,6 @@ from chirp import (
     EventStream,
     Fragment,
     Request,
-    SSEEvent,
     Template,
     TemplateStream,
     secure_stack,
@@ -30,6 +29,7 @@ from chirp import (
 TEMPLATES_DIR = ROOT / "templates"
 app = App(
     AppConfig.from_env(
+        htmx=True,
         csp_nonce_enabled=True,
         template_dir=TEMPLATES_DIR,
         worker_mode="async",
@@ -78,8 +78,9 @@ async def stream(request: Request) -> EventStream:
 
     async def generate():
         async for token in simulated_stream(prompt):
-            yield Fragment("response.html", "token", text_chunk=token)
-        yield SSEEvent(event="close", data="done")
+            yield Fragment(
+                "sse_panel.html", "token", target="stream_token", swap="beforeend", text_chunk=token
+            )
 
     return EventStream(generate())
 
@@ -89,14 +90,10 @@ if __name__ == "__main__":
 """
 
 STREAM_INDEX_HTML = """\
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <title>{{ title }} — streaming</title>
-  <script src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.10/dist/htmx.min.js"></script>
-  <script src="https://unpkg.com/htmx-ext-sse@2.2.2/sse.js"></script>
-  <style>
+{% extends "chirp/layouts/shell.html" %}
+{% block title %}{{ title }} — streaming{% end %}
+{% block head %}
+  <style nonce="{{ csp_nonce() }}">
     body { font-family: system-ui, sans-serif; max-width: 40rem; margin: 2rem auto; padding: 0 1rem; }
     form { display: flex; gap: 0.5rem; margin: 0.5rem 0 1rem; }
     input { flex: 1; padding: 0.5rem; }
@@ -104,15 +101,14 @@ STREAM_INDEX_HTML = """\
     .hint { color: #64748b; font-size: 0.875rem; }
     .prompt { color: #475569; margin-bottom: 0.5rem; }
   </style>
-</head>
-<body>
-<main>
+{% end %}
+{% block content %}
   <h1>{{ title }}</h1>
   <p class="hint">Simulated tokens — no API keys required.</p>
 
   <h2>TemplateStream</h2>
   <p class="hint">Plain form POST → full-page chunked HTML.</p>
-  <form action="/ask" method="post" hx-target="body" hx-select="unset">
+  <form action="/ask" method="post">
     {{ csrf_field() }}
     <input name="prompt" aria-label="Prompt" placeholder="Hello" autocomplete="off">
     <button type="submit">Stream</button>
@@ -120,19 +116,14 @@ STREAM_INDEX_HTML = """\
 
   <h2>EventStream</h2>
   <p class="hint">htmx POST → Fragment panel → parametric SSE.</p>
-  <form hx-post="/stream/start"
-        hx-target="#sse-section"
-        hx-swap="innerHTML"
-        hx-on::after-request="if(event.detail.successful) this.reset()"
-        method="post">
+  <form action="/ask" method="post" hx-post="/stream/start"
+        hx-target="#sse-section" hx-swap="innerHTML">
     {{ csrf_field() }}
     <input name="prompt" aria-label="Prompt" placeholder="Hello" autocomplete="off">
     <button type="submit">Stream SSE</button>
   </form>
   <div id="sse-section"><p class="hint">Submit to stream here.</p></div>
-</main>
-</body>
-</html>
+{% end %}
 """
 
 STREAM_RESPONSE_HTML = """\
@@ -144,7 +135,6 @@ STREAM_RESPONSE_HTML = """\
   <p class="prompt">Prompt: {{ prompt }}</p>
   <div class="response">{% async for chunk in stream %}{{ chunk }}{% end %}</div>
   <p><a href="/">← Back</a></p>
-  {% block token %}<span>{{ text_chunk }}</span>{% endblock %}
 </main>
 </body>
 </html>
@@ -152,11 +142,12 @@ STREAM_RESPONSE_HTML = """\
 
 STREAM_SSE_PANEL_HTML = """\
 {% block sse_panel %}
-<div hx-ext="sse" sse-connect="{{ stream_url }}" sse-close="close" hx-disinherit="hx-target hx-swap" style="display: contents">
-  <p class="prompt">Prompt: {{ prompt }}</p>
-  <div class="response" sse-swap="message" hx-target="this" hx-swap="beforeend"></div>
-</div>
+<p class="prompt">Prompt: {{ prompt }}</p>
+{% from "chirp/sse.html" import sse_scope %}
+{{ sse_scope(stream_url, swap="stream_token", sink_class="response", close="close", swap_style="beforeend") }}
 {% endblock %}
+
+{% block token %}<span>{{ text_chunk }}</span>{% end %}
 """
 
 STREAM_CONFTEST_PY = """\
@@ -222,5 +213,13 @@ class TestStreamScaffold:
                 }},
             )
             assert response.status == 200
-            assert 'hx-swap="beforeend"' in response.text
+            assert 'hx-sse:connect="/stream?prompt=Hello"' in response.text
+            assert 'id="stream_token"' in response.text
+            stream = await client.sse("/stream?prompt=Hello", request_type="partial")
+            assert stream.events[-1].event == "close"
+            assert stream.events[0].event is None
+            assert stream.events[0].data.startswith(
+                '<hx-partial hx-target="#stream_token" hx-swap="beforeend">'
+            )
+            assert "Tokens" in "".join(event.data for event in stream.events)
 """

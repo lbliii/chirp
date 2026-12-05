@@ -127,27 +127,6 @@ class TestChirpNewDefaultV2:
         theme = (tmp_path / "myapp" / "static" / "theme.css").read_text()
         assert "app-theme-starter.css" in theme
 
-    def test_generated_v2_chirpui_layout_ships_htmx(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """The chirpui layout's dashboard uses hx-*/sse-*, so it must ship htmx.
-
-        Regression for #150: a layout emitting hx-*/sse-* with no htmx script
-        is dead in a browser. htmx + the SSE extension must be provisioned, in
-        the <head> (before the deferred body that uses them).
-        """
-        from chirp.cli import _new
-
-        monkeypatch.chdir(tmp_path)
-        monkeypatch.setattr(_new, "_has_chirpui", lambda: True)
-        main(["new", "myapp", "--with-chirpui"])
-
-        layout = (tmp_path / "myapp" / "pages" / "_layout.html").read_text()
-        assert "htmx.org@" in layout
-        assert "htmx-ext-sse@" in layout
-        # htmx must be provisioned in the head, before </head>.
-        assert layout.index("htmx.org@") < layout.index("</head>")
-
     def test_generated_v2_files_are_valid_python(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -328,9 +307,9 @@ class TestChirpNewSSE:
         assert (project / "static" / "style.css").is_file()
         assert (project / "tests" / "test_app.py").is_file()
 
-    @pytest.mark.parametrize("managed", [False, True], ids=["default-2", "managed-4"])
+    @pytest.mark.parametrize("rollback", [False, True], ids=["default-4", "rollback-2"])
     async def test_generated_sse_app_renders_layout_and_stream(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, managed: bool
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, rollback: bool
     ) -> None:
         import runpy
         import sys
@@ -342,18 +321,11 @@ class TestChirpNewSSE:
 
         project = tmp_path / "sseapp"
         app_path = project / "app.py"
-        if managed:
-            # Opt in through the real scaffold's AppConfig.from_env call.
+        if rollback:
             source = app_path.read_text()
-            config_arg = 'worker_mode="async"'
+            config_arg = "htmx=True,"
             assert config_arg in source
-            app_path.write_text(
-                source.replace(
-                    config_arg,
-                    f'{config_arg}, htmx=True, htmx_version="4.0.2"',
-                    1,
-                )
-            )
+            app_path.write_text(source.replace(config_arg, 'htmx=True, htmx_version="2.0.10",', 1))
         monkeypatch.setenv("CHIRP_SECRET_KEY", "sse-scaffold-test-secret-key")
         monkeypatch.chdir(project)
         monkeypatch.syspath_prepend(str(project))
@@ -366,7 +338,7 @@ class TestChirpNewSSE:
         async with TestClient(app) as client:
             page = await client.get("/")
             stream = await client.sse(
-                "/stream", request_type="partial" if managed else None, max_events=1
+                "/stream", request_type=None if rollback else "partial", max_events=2
             )
 
         assert page.status == 200
@@ -374,9 +346,11 @@ class TestChirpNewSSE:
         assert stream.status == 200
         assert stream.headers["content-type"].startswith("text/event-stream")
         assert 'class="sse-output"' in page.text
-        assert len(stream.events) == 1
-        update = stream.events[0]
-        if managed:
+        update, close = stream.events
+        assert close.event == "close"
+        assert close.data == "complete"
+        assert page.text.index('class="sse-output"') > page.text.index('id="page-content"')
+        if not rollback:
             assert update.event is None
             assert update.data == (
                 '<hx-partial hx-target="#stream_block"><p>Hello from SSE!</p></hx-partial>'
@@ -386,6 +360,7 @@ class TestChirpNewSSE:
             assert page.text.count("hx-sse.min.js") == 1
             assert 'hx-sse:connect="/stream" hx-target="#stream_block"' in page.text
             assert 'id="stream_block"' in page.text
+            assert 'hx-sse:close="close"' in page.text
             assert "htmx-ext-sse@" not in page.text
             assert "htmx.org@2." not in page.text
         else:
@@ -395,6 +370,7 @@ class TestChirpNewSSE:
             assert "htmx-ext-sse@" in page.text
             assert 'sse-connect="/stream"' in page.text
             assert 'sse-swap="stream_block"' in page.text
+            assert 'sse-close="close"' in page.text
             assert "htmx.org@4." not in page.text
 
 

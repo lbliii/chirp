@@ -87,7 +87,7 @@ async def stream():
 
 Yielding a `Fragment` covers the common case. The rendered HTML is always the
 data; only its client envelope changes. Htmx 2 maps `target` to a named
-`sse-swap` channel. The exact htmx 4 preview sends unnamed HTML and maps an
+`sse-swap` channel. Managed htmx 4 sends unnamed HTML and maps an
 explicit `target` to a validated `<hx-partial hx-target="#...">`. Most apps
 construct `SSEEvent` only for literal named DOM events, ids, or retry metadata.
 Likewise, `EventStream(generator, event_type="notice")` names plain string and
@@ -159,16 +159,15 @@ clients may need to reload the page.
 
 ## Real-Time HTML with htmx
 
-### Htmx 4 preview
+### Managed htmx 4
 
-The managed preview provisions the version-matched `hx-sse` extension. Use
+The default managed bundle provisions the version-matched `hx-sse` extension. Use
 native connection markup; do not mix the removed htmx 2 attributes into the
 same connection:
 
 ```html
-<section hx-sse:connect="/notifications" hx-target="#notification-feed">
-  <div id="notification-feed">Server-rendered seed</div>
-</section>
+<div hx-sse:connect="/notifications" hx-target="#notification-feed"></div>
+<div id="notification-feed">Server-rendered seed</div>
 ```
 
 An untargeted yielded `Fragment` is an unnamed HTML message and follows the
@@ -187,12 +186,22 @@ rendered fragments and selector-unsafe targets fail loudly instead of clearing
 visible HTML. A named `SSEEvent(event="notification", ...)` is a DOM event on
 the connection source; it is not an HTML swap.
 
-Preview SSE responses remain `Cache-Control: no-cache` and add
+Managed htmx 4 SSE responses remain `Cache-Control: no-cache` and add
 `Vary: Accept, HX-Request-Type` because the same route can serve the native
 fetch dialect or a generic/legacy SSE client.
 
-`sse_scope()` selects this markup automatically for the exact preview and keeps
-the htmx 2 shape below for the rollback tier.
+Keep the connection source and swap target as siblings so replaced content cannot
+inherit the connection. The `sse_scope()` macro renders a source and a sink in
+the selected dialect. A finite feed can close on a named terminal event and
+append each fragment to the sink:
+
+```html
+{% from "chirp/sse.html" import sse_scope %}
+{{ sse_scope("/notifications", close="close", swap_style="beforeend") }}
+```
+
+Set `AppConfig(sse_close_event="close", htmx=True)` to emit that event when
+the generator finishes.
 
 ### Htmx 2 rollback tier
 

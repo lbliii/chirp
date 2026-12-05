@@ -16,8 +16,9 @@ with `SSE_DELAY=0.5` for faster demos).
 ## What it demonstrates
 
 - **Lifecycle events** — `SSEEvent(..., event="status")` on a named channel separate from fragment payloads.
-- **Fragment blocks over SSE** — yielded `Fragment("feed.html", "notification", ...)` renders the `{% fragment notification %}` block and pushes HTML on the default `message` channel.
-- **Child sink wiring** — `sse-swap="message"` lives on a child `<div>`, not on the `sse-connect` wrapper (required for `sse_self_swap` contract compliance).
+- **Fragment blocks over SSE.** Each yielded `Fragment("feed.html", "notification", ...)` renders the named block as unnamed HTML data.
+- **Native htmx 4.0.2 SSE.** `AppConfig(htmx=True)` loads the managed bundle. The connection uses `hx-sse:connect` with an explicit `hx-target="#notifications"` and appends each fragment using `hx-swap="beforeend"`.
+- **Completion.** Chirp emits the configured `done` event at EOF and the matching `hx-sse:close="done"` ends the browser connection.
 
 ## Test
 

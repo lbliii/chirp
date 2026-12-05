@@ -15,8 +15,12 @@ CI_WORKFLOW = ROOT / ".github/workflows/ci.yml"
 
 
 @pytest.mark.issue(543)
-def test_default_is_verified_htmx_2010() -> None:
-    assert AppConfig().htmx_version == "2.0.10"
+def test_managed_rollback_selects_the_verified_htmx_2010_core() -> None:
+    from chirp.app.htmx_manifest import compile_htmx_manifest
+
+    config = AppConfig(htmx=True, htmx_version="2.0.10")
+    manifest = compile_htmx_manifest(enabled=config.htmx, version=config.htmx_version)
+    assert [asset.url for asset in manifest.assets] == [EXPECTED_URL]
 
 
 @pytest.mark.issue(543)

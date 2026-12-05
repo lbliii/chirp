@@ -81,3 +81,25 @@ def example_app(request: pytest.FixtureRequest):
             sys.path.remove(str(app_dir))
         sys.modules.pop(module_name, None)
         _purge_example_modules()
+
+
+@pytest.fixture(scope="module")
+def browser():
+    sync_api = pytest.importorskip("playwright.sync_api")
+    with sync_api.sync_playwright() as playwright:
+        try:
+            chromium = playwright.chromium.launch(headless=True)
+        except sync_api.Error as exc:
+            pytest.skip(f"Chromium not installed for Playwright: {exc}")
+        try:
+            yield chromium
+        finally:
+            chromium.close()
+
+
+@pytest.fixture
+def example_browser_url(example_app):
+    from pounce.testing import TestServer
+
+    with TestServer(example_app, compression=False) as server:
+        yield server.url

@@ -62,6 +62,7 @@ class ASGIRuntime:
                 ready_path=self._config.ready_path,
                 probe_state=self._mutable,
                 hypermedia_program=self._runtime.hypermedia_program,
+                htmx_manifest=self._runtime.htmx_manifest,
             )
         return self._compiled_handler
 

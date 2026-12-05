@@ -101,6 +101,22 @@ THEME_CSS_STUB = """/* Optional app-owned ChirpUI token overrides.
    Loaded after /static/themes/app-theme-starter.css. See chirp-ui docs/APP-THEME.md. */
 """
 
+CHIRP_FORK_URL = "https://github.com/lbeezr/chirp.git"
+
+MANAGED_HTMX_INSTALL = f"""\
+Generated hypermedia apps resolve the Chirp fork through `tool.uv.sources`.
+The first `uv lock` records the exact revision from the fork's `main` branch.
+
+If using pip, which ignores `tool.uv.sources`, install the project with Chirp
+from the fork or with a wheel built from the same revision.
+
+```sh
+python -m pip install . 'bengal-chirp @ git+{CHIRP_FORK_URL}@main'
+python -m pip install . /path/to/bengal_chirp-0.10.0-py3-none-any.whl
+```
+
+"""
+
 PROJECT_README = """\
 # {name}
 
@@ -115,7 +131,7 @@ itself is offline and does not resolve or generate a dependency lock.
 The Chirp dependency is bounded to the current minor release; review framework
 release notes and regenerate the lock when changing that range.
 
-## Develop and verify
+{managed_htmx_install}## Develop and verify
 
 ```sh
 uv sync --locked
@@ -136,8 +152,9 @@ Set `CHIRP_ENV=production` and a strong random `CHIRP_SECRET_KEY`, configure
 pins browsers to HTTPS, so enable it deliberately. Then run `uv run chirp check app:app --deploy` before
 `uv run python app.py`. The default scaffold's admin/password account exists
 only in development: connect an application-owned user store before deployment.
-The AI profile also requires provider credentials; the skill profile needs a
-persistent `CHIRP_SKILL_PRIVATE_KEY` for stable signatures across restarts.
+The AI profile uses a streaming POST with htmx 4 and a full-page form response
+when JavaScript is unavailable or htmx 2.0.10 is selected. It also requires
+provider credentials. The skill profile needs a persistent `CHIRP_SKILL_PRIVATE_KEY` for stable signatures across restarts.
 
 Dependency and security follow-up: [#856](https://github.com/lbliii/chirp/issues/856),
 [#899](https://github.com/lbliii/chirp/issues/899), and

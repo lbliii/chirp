@@ -17,7 +17,9 @@ from chirp import App, AppConfig, EventStream, Fragment, SSEEvent, Template
 TEMPLATES_DIR = Path(__file__).parent / "templates"
 EVENT_DELAY = float(os.environ.get("SSE_DELAY", "1.5"))
 
-config = AppConfig(template_dir=TEMPLATES_DIR, worker_mode="async", sse_close_event="close")
+config = AppConfig(
+    template_dir=TEMPLATES_DIR, worker_mode="async", htmx=True, sse_close_event="done"
+)
 app = App(config=config)
 
 # ---------------------------------------------------------------------------

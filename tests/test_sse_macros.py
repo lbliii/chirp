@@ -77,3 +77,19 @@ class TestSseScope:
                 '{% from "chirp/sse.html" import sse_scope %}'
                 '{{ sse_scope("/stream", swap="status panel") }}',
             )
+
+    @pytest.mark.parametrize(
+        ("tier", "close_attr"),
+        [("2-managed", "sse-close"), ("4-preview", "hx-sse:close")],
+    )
+    def test_finite_append_scope_with_initial_content(self, tier: str, close_attr: str) -> None:
+        html = _render(
+            _make_env(tier=tier),
+            '{% from "chirp/sse.html" import sse_scope %}'
+            '{% call sse_scope("/stream", swap="status", close="done", swap_style="beforeend") %}'
+            "<p>Waiting</p>{% end %}",
+        )
+        assert f'{close_attr}="done"' in html
+        assert 'hx-swap="beforeend"' in html
+        assert 'class="sse-sink"' in html
+        assert "<p>Waiting</p>" in html

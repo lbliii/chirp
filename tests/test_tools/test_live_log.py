@@ -9,10 +9,11 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from kida import DictLoader
 
-from chirp import App, AppConfig
+from chirp import App, AppConfig, Fragment
 from chirp.skill import (
     DEFAULT_INVOCATION_LOG_PATH,
     Skill,
+    mount_console,
     mount_skills,
 )
 from chirp.testing import TestClient
@@ -218,6 +219,40 @@ class TestLiveInvocationLogIssue983:
                 assert DEFAULT_INVOCATION_LOG_TEMPLATE  # packaged template name in use
 
         asyncio.run(_probe())
+
+    @pytest.mark.parametrize(
+        "config", [AppConfig(htmx=True), AppConfig(htmx=True, htmx_version="2.0.10"), AppConfig()]
+    )
+    async def test_console_and_generated_log_render_the_same_sse_dialect(
+        self, config: AppConfig
+    ) -> None:
+        app = App(config)
+        registry = mount_skills(
+            app, (_make_skill("alpha", "echo"),), invocation_log_path="monitor/feed/"
+        )
+        mount_console(app, registry)
+
+        @app.route("/generated")
+        def generated():
+            return Fragment(DEFAULT_INVOCATION_LOG_TEMPLATE, "invocation_log")
+
+        async with TestClient(app) as client:
+            console = await client.get("/console/alpha")
+            generated_response = await client.get("/generated")
+
+        for result in (console, generated_response):
+            assert result.status == 200
+            assert 'id="chirp-invocation-log"' in result.text
+            assert 'hx-swap="afterbegin"' in result.text
+            if config.htmx and config.htmx_version == "4.0.2":
+                assert 'hx-sse:connect="/monitor/feed"' in result.text
+                assert 'hx-target="#chirp-invocation-log-rows"' in result.text
+                assert 'id="chirp-invocation-log-rows"' in result.text
+                assert 'sse-swap="message"' not in result.text
+            else:
+                assert 'sse-connect="/monitor/feed"' in result.text
+                assert 'sse-swap="message" hx-target="this"' in result.text
+                assert 'hx-sse:connect="/monitor/feed"' not in result.text
 
     def test_mount_skills_can_disable_invocation_log(self) -> None:
         skill = _make_skill("solo", "ping")

@@ -136,8 +136,8 @@ def compile_htmx_manifest(*, enabled: bool, version: str) -> HtmxProvisioningMan
     if is_htmx4_version(version):
         pins = " or ".join(repr(pin) for pin in HTMX4_PREVIEW_PINS)
         msg = (
-            f"Unsupported htmx 4 preview pin {version!r}. "
-            f"Use an exact provisional pin ({pins}), or roll back to "
+            f"Unsupported htmx 4 pin {version!r}. "
+            f"Use a supported exact pin ({pins}), or roll back to "
             f"the verified baseline {HTMX_ROLLBACK_VERSION!r}."
         )
         raise ConfigurationError(msg)

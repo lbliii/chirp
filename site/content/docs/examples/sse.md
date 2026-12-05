@@ -39,6 +39,7 @@ from chirp import App, AppConfig, EventStream, Fragment, SSEEvent, Template
 config = AppConfig(
     template_dir=Path(__file__).parent / "templates",
     worker_mode="async",
+    htmx=True,
     sse_close_event="close",
 )
 app = App(config=config)
@@ -82,11 +83,10 @@ if __name__ == "__main__":
 *Source: [`examples/standalone/sse/app.py`](https://github.com/lbliii/chirp/blob/main/examples/standalone/sse/app.py).*
 
 Set `worker_mode="async"` — the stream holds a connection open and awaits between
-events. This maintained example follows Chirp's htmx 2 default: a `Fragment`'s
-target becomes the named event consumed by `sse-swap`. The exact htmx 4 preview
-instead emits `hx-sse:connect`; its rendered fragments are unnamed HTML and an
-explicit target becomes a DOM id inside `<hx-partial>`. Named `SSEEvent`s remain
-literal DOM events. See the SSE guide for the side-by-side migration contract.
+events. The managed 4.0.2 bundle uses `hx-sse:connect` and swaps
+rendered fragments as unnamed HTML. An explicit fragment target addresses a DOM id
+through `<hx-partial>`. A named `SSEEvent` dispatches a browser event. On the
+explicit 2.0.10 rollback, legacy templates consume named events with `sse-swap`.
 
 ## Run it
 

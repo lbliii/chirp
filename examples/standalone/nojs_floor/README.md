@@ -33,9 +33,9 @@ PYTHONPATH=src python examples/standalone/nojs_floor/app.py
 ```
 
 Then open <http://localhost:8000>. To experience the floor, disable JavaScript
-in your browser (or delete the `<script src=".../htmx.org...">` line in
-`templates/page.html`) and confirm create, edit, and delete still work — you'll
-see full-page reloads via `303` instead of in-place htmx swaps.
+in your browser and confirm create, edit, and delete still work. With JavaScript
+enabled, `AppConfig(htmx=True)` loads Chirp's managed htmx 4.0.2 bundle and the
+same forms submit in place.
 
 ## Test it
 
@@ -43,9 +43,10 @@ see full-page reloads via `303` instead of in-place htmx swaps.
 uv run pytest examples/standalone/nojs_floor/ -q
 ```
 
-The tests in `test_app.py` drive the **no-JS path only** — they never send the
-`HX-Request` header — and assert the `303` redirects, the followed-redirect
-state changes, and the `422` re-rendered validation errors.
+The HTTP tests cover plain redirects and validation, and the enhanced response
+that retargets a 422 to the form. The browser smoke exercises plain form
+submission with JavaScript disabled and an in-place validation and save with
+the managed client.
 
 ## Dependencies
 

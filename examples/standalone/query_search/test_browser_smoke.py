@@ -14,9 +14,9 @@ from pathlib import Path
 
 import pytest
 
-sync_api = pytest.importorskip("playwright.sync_api")
-PlaywrightError = sync_api.Error
-sync_playwright = sync_api.sync_playwright
+from tests.helpers.htmx_browser import HTMX_GA, htmx_browser_assets, route_browser_assets
+
+pytest.importorskip("playwright.sync_api")
 pytestmark = pytest.mark.issue(534)
 
 _EXAMPLE_DIR = Path(__file__).parent
@@ -67,19 +67,6 @@ def base_url() -> Iterator[str]:
             proc.kill()
 
 
-@pytest.fixture(scope="module")
-def browser():
-    with sync_playwright() as playwright:
-        try:
-            chromium = playwright.chromium.launch(headless=True)
-        except PlaywrightError as exc:
-            pytest.skip(f"Chromium not installed for Playwright: {exc}")
-        try:
-            yield chromium
-        finally:
-            chromium.close()
-
-
 def test_javascript_disabled_submits_the_bookmarkable_get_subset(base_url: str, browser) -> None:
     context = browser.new_context(java_script_enabled=False)
     page = context.new_page()
@@ -103,6 +90,8 @@ def test_javascript_disabled_submits_the_bookmarkable_get_subset(base_url: str, 
 
 def test_htmx_enhancement_sends_query_and_swaps_results(base_url: str, browser) -> None:
     page = browser.new_page()
+    assets = htmx_browser_assets(HTMX_GA)
+    loaded, unexpected = route_browser_assets(page, base_url, assets)
     query_requests = []
     page.on(
         "request",
@@ -110,7 +99,7 @@ def test_htmx_enhancement_sends_query_and_swaps_results(base_url: str, browser) 
     )
     try:
         page.goto(base_url, wait_until="load", timeout=_TIMEOUT_MS)
-        page.wait_for_function("() => !!window.htmx", timeout=_TIMEOUT_MS)
+        assert page.evaluate("window.htmx.version") == HTMX_GA
         page.locator('select[name="topic"]').select_option("security")
         page.locator('[data-query-topic][value="web"]').check()
         page.locator("#year-from").fill("2025")
@@ -123,6 +112,8 @@ def test_htmx_enhancement_sends_query_and_swaps_results(base_url: str, browser) 
 
         assert len(query_requests) == 1
         assert "topics=web" in (query_requests[0].post_data or "")
+        assert sorted(loaded) == sorted(assets)
+        assert not unexpected
         assert page.url.rstrip("/") == base_url
         assert "Nonce-Safe Conditional HTML" in page.locator("#results").inner_text()
     finally:

@@ -219,7 +219,7 @@ def test_ga_manual_bundle_checks_exact_pin_at_real_app_entrypoint(
         _app(tmp_path, mixed, htmx=managed, version=HTMX4_GA_VERSION).check()
     output = capsys.readouterr().out
     assert "page.html" in output
-    assert "exact preview pin '4.0.2'" in output
+    assert "exact htmx 4 pin '4.0.2'" in output
     assert "URL pin is '4.0.0-beta5'" in output
 
 

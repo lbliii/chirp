@@ -58,6 +58,11 @@ COLLECT_GROUPS: dict[str, list[str]] = {
     "browser_smoke_paths": [
         "examples/chirpui/lucky_cat/test_browser_smoke.py",
         "examples/standalone/htmx_managed/test_browser_smoke.py",
+        "examples/standalone/nojs_floor/test_browser_smoke.py",
+        "examples/standalone/query_search/test_browser_smoke.py",
+        "examples/standalone/sse/test_browser_smoke.py",
+        "tests/test_htmx4_managed_helpers_browser.py",
+        "tests/cli/test_scaffold_htmx_browser.py",
         "examples/standalone/devtools_htmx4/test_browser_smoke.py",
         "examples/standalone/ollama/test_browser.py",
         "examples/standalone/webmcp_form/test_browser_smoke.py",

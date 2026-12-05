@@ -13,14 +13,14 @@
     <span class="count">{{ count }}</span>
     <button id="increment" hx-post="/baseline/increment" hx-target="#counter" hx-swap="outerHTML">Increment</button>
   </section>
-  {% if status_oob %}<p id="status" hx-swap-oob="innerHTML">{{ status_oob }}</p>{% end %}
+  {% if status_oob ?? false %}<p id="status" hx-swap-oob="innerHTML">{{ status_oob }}</p>{% end %}
   {% endblock %}
   <p id="status">{{ status }}</p>
 
-  <a id="boost" href="/baseline/boosted" hx-boost="true" hx-target="#panel">Boosted</a>
+  <a id="boost" href="/baseline/boosted" hx-boost="true" hx-target="#panel" hx-swap="outerHTML">Boosted</a>
   {% block panel %}<section id="panel">{{ panel }}</section>{% endblock %}
 
-  <section id="sse" hx-ext="sse" sse-connect="/baseline/events" hx-disinherit="hx-target hx-swap">
+  <section id="sse" hx-ext="sse" sse-connect="/baseline/events" sse-close="close" hx-disinherit="hx-target hx-swap">
     <span id="sse-output" sse-swap="message" hx-target="this">waiting</span>
   </section>
 </body>

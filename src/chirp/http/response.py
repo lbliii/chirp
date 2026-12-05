@@ -8,13 +8,14 @@ import contextvars
 import json as json_module
 import mimetypes
 from collections.abc import AsyncIterator, Iterator, Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
 from chirp.http.cookies import SetCookie
 
 if TYPE_CHECKING:
+    from chirp.http.handoff import FocusHandoff
     from chirp.http.request import Request
 
 type RenderIntent = Literal["unknown", "full_page", "fragment"]
@@ -37,6 +38,8 @@ class Response:
     headers: tuple[tuple[str, str], ...] = ()
     cookies: tuple[SetCookie, ...] = ()
     render_intent: RenderIntent = "unknown"  # unknown | full_page | fragment
+    _focus_handoff: FocusHandoff | None = field(default=None, repr=False, kw_only=True)
+    _focus_handoff_rendered: bool = field(default=False, repr=False, kw_only=True)
 
     # -- Chainable transformations --
 
