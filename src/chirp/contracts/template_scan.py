@@ -113,7 +113,7 @@ class QueryClientReference:
 class _LoadedTemplateSource:
     name: str
     source: str
-    filename: str | None
+    identity: tuple[str, str]
 
 
 class CanonicalTemplateSources(dict[str, str]):
@@ -164,7 +164,7 @@ class TemplateSourceInventory:
         referenced_names = set(referenced)
         grouped: dict[tuple[str, str], list[_LoadedTemplateSource]] = {}
         for entry in self.entries:
-            grouped.setdefault(_template_identity(entry), []).append(entry)
+            grouped.setdefault(entry.identity, []).append(entry)
 
         selected: list[tuple[str, str, tuple[str, ...]]] = []
         alias_to_canonical: dict[str, str] = {}
@@ -193,17 +193,16 @@ class TemplateSourceInventory:
         )
 
 
-def _template_identity(entry: _LoadedTemplateSource) -> tuple[str, str]:
-    filename = entry.filename
+def _template_identity(name: str, filename: str | None) -> tuple[str, str]:
     if filename is not None:
         try:
             path = Path(os.fsdecode(filename)).resolve()
         except TypeError, OSError, ValueError:
-            return ("logical", entry.name)
+            return ("logical", name)
         else:
             if path.is_file():
                 return ("physical", os.path.normcase(str(path)))
-    return ("logical", entry.name)
+    return ("logical", name)
 
 
 def _javascript_call_suffix(source: str, start: int) -> str:
@@ -594,7 +593,9 @@ def _load_one(loader: Any, name: str) -> _LoadedTemplateSource | None:
     """Load one logical template while retaining loader provenance."""
     try:
         source, filename = loader.get_source(name)
-        return _LoadedTemplateSource(name=name, source=source, filename=filename)
+        return _LoadedTemplateSource(
+            name=name, source=source, identity=_template_identity(name, filename)
+        )
     except Exception:
         logging.getLogger("chirp.contracts").debug(
             "Template source loading failed for %s",

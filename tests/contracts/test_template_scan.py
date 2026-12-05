@@ -33,6 +33,8 @@ def test_nested_choice_loader_canonicalizes_one_physical_file_by_reference(
     )
 
     inventory = load_template_inventory(env)
+    # A file disappearing after capture must not split its two logical names.
+    (nested / "x.html").unlink()
 
     assert set(inventory.sources) == {
         "partials/x.html",

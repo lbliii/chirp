@@ -127,8 +127,6 @@ from .template_scan import (
     extract_targets_from_source,
     extract_template_references,
     extract_wizard_form_ids,
-    load_template_inventory,
-    load_template_sources,
     resolve_template_reference,
 )
 from .types import CheckResult, ContractCoverage, ContractIssue, Severity
@@ -512,30 +510,27 @@ def check_hypermedia_surface(app: App, *, deploy: bool = False) -> CheckResult:
     check_inline_templates(router, result)
 
     template_sources = snapshot.template_sources
-    if kida_env is not None and kida_env.loader is not None and not template_sources:
-        template_sources = load_template_sources(kida_env)
     template_aliases = getattr(kida_env, "template_aliases", None) if kida_env is not None else None
     alias_to_canonical: dict[str, str] = {}
     aliases_by_canonical: dict[str, tuple[str, ...]] = {}
-    if kida_env is not None and kida_env.loader is not None:
-        inventory = load_template_inventory(kida_env)
-        if inventory.sources == template_sources:
-            referenced_for_identity = (
-                set(referenced_templates_from_routes)
-                | set(snapshot.page_templates)
-                | set(snapshot.page_leaf_templates)
+    inventory = snapshot._template_inventory
+    if inventory is not None and inventory.sources == template_sources:
+        referenced_for_identity = (
+            set(referenced_templates_from_routes)
+            | set(snapshot.page_templates)
+            | set(snapshot.page_leaf_templates)
+        )
+        if snapshot._hypermedia_program is not None:
+            referenced_for_identity.update(snapshot._hypermedia_program.declared_template_names)
+        for template_name, source in template_sources.items():
+            referenced_for_identity.update(
+                resolve_template_reference(reference, template_name, template_aliases)
+                for reference in extract_template_references(source)
             )
-            if snapshot._hypermedia_program is not None:
-                referenced_for_identity.update(snapshot._hypermedia_program.declared_template_names)
-            for template_name, source in inventory.sources.items():
-                referenced_for_identity.update(
-                    resolve_template_reference(reference, template_name, template_aliases)
-                    for reference in extract_template_references(source)
-                )
-            canonical_scan = inventory.canonicalize(referenced_for_identity)
-            template_sources = canonical_scan.sources
-            alias_to_canonical = canonical_scan.alias_to_canonical
-            aliases_by_canonical = canonical_scan.aliases_by_canonical
+        canonical_scan = inventory.canonicalize(referenced_for_identity)
+        template_sources = canonical_scan.sources
+        alias_to_canonical = canonical_scan.alias_to_canonical
+        aliases_by_canonical = canonical_scan.aliases_by_canonical
     template_issue_start = len(result.issues)
     result.issues.extend(check_query_contracts(router, template_sources, middleware_list))
     if kida_env is not None and kida_env.loader is not None:

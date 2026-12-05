@@ -26,6 +26,7 @@ if TYPE_CHECKING:
     from chirp.app._signal_graph import _SignalGraph
     from chirp.app._suspense_dag import _SuspenseDeferDAG
     from chirp.app.htmx_manifest import HtmxProvisioningManifest
+    from chirp.contracts.template_scan import TemplateSourceInventory
     from chirp.data.database import Database
     from chirp.data.schema.types import SchemaSnapshot
     from chirp.health import HealthCheck
@@ -369,3 +370,7 @@ class ContractCheckSnapshot:
     _htmx_manifest: HtmxProvisioningManifest | None = None
     #: Internal frozen signal transport selection; not exposed to custom checks.
     _signal_backplane_descriptor: _SignalBackplaneDescriptor | None = None
+    #: Alias provenance from the same loader listing as the plugin-facing source map.
+    _template_inventory: TemplateSourceInventory | None = field(
+        default=None, kw_only=True, repr=False, compare=False
+    )

@@ -1284,11 +1284,11 @@ class App:
         self._assert_contracts_ready()
         assert self._runtime_state.router is not None
         kida_env = self._runtime_state.kida_env
-        ts: dict[str, str] = {}
+        inventory = None
         if kida_env is not None and kida_env.loader is not None:
-            from chirp.contracts.template_scan import load_template_sources
+            from chirp.contracts.template_scan import load_template_inventory
 
-            ts = load_template_sources(kida_env)
+            inventory = load_template_inventory(kida_env)
         schema = _build_contract_schema(self._mutable_state.migrations_dir)
         return ContractCheckSnapshot(
             router=self._runtime_state.router,
@@ -1312,7 +1312,8 @@ class App:
             mount_app_skips=list(self._mutable_state.mount_app_skips),
             plugin_quarantines=list(self._mutable_state.plugin_quarantines),
             debug_wiring=self._runtime_state.debug_wiring,
-            template_sources=ts,
+            template_sources=inventory.sources if inventory is not None else {},
+            _template_inventory=inventory,
             extras=dict(self._mutable_state.contract_check_data),
             signal_names=(
                 self._mutable_state.signal_registry.names
