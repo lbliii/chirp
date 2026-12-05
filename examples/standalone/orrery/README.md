@@ -4,8 +4,8 @@ Railway dogfood host for **10 wrapped skills** (issue #985 / epic #964). One
 Chirp process mounts the astronomy demos (`gaze`, `resolve`, `star`) alongside
 seven signed, deterministic trust-workflow demos via `mount_skills`, serves an
 aggregated `/mcp` + `/skills` discovery, and a hypermedia `/console`. The home
-page streams live invocations from `ToolEventBus` so an agent call shows up
-immediately.
+page uses managed htmx 4.0.2 to open one SSE connection. Each invocation from
+`ToolEventBus` appears at the top of the feed.
 
 ## Trust-workflow skills
 
