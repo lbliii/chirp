@@ -20,7 +20,7 @@ from .types import ContractIssue, Severity
 _SOURCE_VERSION = re.compile(r"(?:^|/)htmx\.org@([^/?#]+)", re.IGNORECASE)
 _CDN_SOURCE = re.compile(
     r"^(?:https?:)?//(?:cdn\.jsdelivr\.net/npm|unpkg\.com)/htmx\.org"
-    r"(?:@(?P<version>[^/?#]+))?(?:/(?P<path>[^?#]*))?(?:[?#].*)?$",
+    r"(?:@(?P<version>[^/?#]*))?(?:/(?P<path>[^?#]*))?(?:[?#].*)?$",
     re.IGNORECASE,
 )
 _QUEUE_MODIFIER = re.compile(r"(?:^|\s)queue:(?:all|first|last|none)(?=\s|$)", re.IGNORECASE)
@@ -347,7 +347,7 @@ class _TemplateParser(HTMLParser):
                 self._elements.append(_Element(tag, line, attribute_names))
             return
 
-        src = values.get("src", "")
+        src = values.get("src", "").strip()
         self._inline_script = not src
         marker = values.get("data-chirp") or None
         extension = values.get("data-chirp-htmx-extension") or None
@@ -1032,7 +1032,7 @@ def _check_preview_bundle(
                         line=item.line,
                     )
                 )
-            elif item.is_async:
+            elif item.role in {"compat", "sse"} and item.is_async:
                 issues.append(
                     _issue(
                         template,
@@ -1041,8 +1041,8 @@ def _check_preview_bundle(
                         line=item.line,
                     )
                 )
-        cdn_source = _CDN_SOURCE.match(item.src.strip())
-        if not item.src.strip() or (cdn_source is not None and not cdn_source["version"]):
+        cdn_source = _CDN_SOURCE.match(item.src)
+        if not item.src or (cdn_source is not None and not cdn_source["version"]):
             issues.append(
                 _issue(
                     template,

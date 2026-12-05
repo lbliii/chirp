@@ -14,7 +14,7 @@ A self-hosted layout has one authority for the version, its marked core script. 
 | --- | --- | --- |
 | Load a managed page and click a fragment action | The browser loads exactly one matching bundle. The action replaces its target and the surrounding shell keeps its identity. | Unsupported v4 pins fail during freeze. An application selecting 2.0.10 gets its existing core. |
 | Receive a live update | A rendered block reaches its target. The app can observe the SSE connection opening and closing through Chirp's lifecycle bridge. | A beta5 application still uses beta5 lifecycle events. A named SSE message remains an event. |
-| Submit the Ollama example's streaming form | The POST streams the submitted message and assistant output into the transcript. No second GET starts that completion. | Non-streaming mode still completes and a blank submission starts no model work. |
+| Submit the Ollama example's streaming form | The POST streams the submitted message and assistant output into the transcript. No second GET starts that completion. | A second draft typed while tokens arrive retains its value, focus, and selection. Non-streaming mode still completes and a blank submission starts no model work. |
 | Opt a generated SSE app into 4.0.2 | Its layout, SSE attributes, and emitted stream agree with the configured pin. | Generate the same project with its original defaults and verify its existing browser dialect. |
 
 Use HTTP assertions for negotiation and browser assertions for mutations, focus, and request count. Offline browser tests should load hash-verified bytes for the selected release. Mock the model service to make chat tests deterministic.

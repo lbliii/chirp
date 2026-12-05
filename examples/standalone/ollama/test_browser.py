@@ -94,11 +94,18 @@ def _exercise_chat(page, url: str, gates: Path) -> None:
     with page.expect_request(lambda request: request.url == f"{url}/feed"):
         page.goto(url, wait_until="load")
     assert page.evaluate("window.htmx?.version") == "4.0.2", errors
-    page.locator('input[name="message"]').fill("First <prompt>")
+    composer = page.locator('input[name="message"]')
+    composer.fill("First <prompt>")
     page.get_by_role("button", name="Send").click()
     page.locator(".msg-user", has_text="First <prompt>").wait_for()
     assert page.locator(".msg-streaming").text_content() == ""
     assert page.locator("#welcome").count() == 0
+    assert composer.input_value() == ""
+
+    original_input = composer.element_handle()
+    composer.fill("Draft for later")
+    composer.focus()
+    composer.evaluate("input => input.setSelectionRange(6, 9)")
 
     (gates / "first-token").touch()
     page.locator("#activity-rows .tool-name", has_text="get_current_time").wait_for()
@@ -111,7 +118,10 @@ def _exercise_chat(page, url: str, gates: Path) -> None:
         "document.querySelector('.msg-streaming').textContent === 'Hello <world>!'"
     )
     page.locator(".msg-streaming .cursor").wait_for(state="detached")
-    assert page.locator('input[name="message"]').input_value() == ""
+    assert composer.evaluate("(input, original) => input === original", original_input)
+    assert composer.input_value() == "Draft for later"
+    assert composer.evaluate("input => input === document.activeElement")
+    assert composer.evaluate("input => [input.selectionStart, input.selectionEnd]") == [6, 9]
     chat = [request for request in requests if request.url.startswith(f"{url}/chat")]
     assert [(request.method, request.url) for request in chat] == [("POST", f"{url}/chat")]
     assert chat[0].headers["hx-request-type"] == "partial"
