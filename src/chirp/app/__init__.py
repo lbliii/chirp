@@ -1121,16 +1121,17 @@ class App:
         from pounce.sync_protocol import RawRequest
 
         self._ensure_frozen()
-        if self._router is None:
+        if self._router is None or self._middleware:
             return None
         from chirp.server.sync_handler import handle_sync as _handle_sync
 
-        return _handle_sync(
-            raw=raw,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
-            router=self._router,
-            middleware=self._middleware,
-            providers=self._mutable_state.providers,
-        )
+        with _app_runtime.set(self._runtime_state):
+            return _handle_sync(
+                raw=raw,  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+                router=self._router,
+                middleware=self._middleware,
+                providers=self._mutable_state.providers,
+            )
 
     async def _handle_lifespan(self, scope: Scope, receive: Receive, send: Send) -> None:
         await self._lifecycle.handle_lifespan(scope, receive, send)

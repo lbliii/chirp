@@ -74,12 +74,14 @@ async def test_translations_follow_app_during_handlers_nested_renders_and_stream
     import json
     import threading
 
-    from chirp import Stream, Template
+    from chirp import EventStream, Stream, Suspense, Template
     from chirp.i18n import get_catalog, init_catalog, t
 
     monkeypatch.setattr("chirp.i18n._catalog", None)
     standalone = init_catalog(str(tmp_path))
     render_barrier = threading.Barrier(2, timeout=5)
+
+    deferred_barrier = asyncio.Barrier(2)
 
     def make_app(label):
         directory = tmp_path / label
@@ -117,6 +119,27 @@ async def test_translations_follow_app_during_handlers_nested_renders_and_stream
         def stream():
             return Stream("stream.html")
 
+        (directory / "defer.html").write_text(
+            "<main>{{ t('message') }}</main>"
+            "{% block loaded %}{% if loaded is deferred %}pending{% else %}"
+            "<p>{{ loaded }}|{% trans %}message{% endtrans %}</p>{% end %}{% end %}"
+        )
+
+        async def deferred_translation():
+            await asyncio.wait_for(deferred_barrier.wait(), timeout=5)
+            return t("message")
+
+        @app.route("/suspense")
+        def suspense():
+            return Suspense("defer.html", loaded=deferred_translation())
+
+        @app.route("/events")
+        async def events():
+            async def generate():
+                yield await deferred_translation()
+
+            return EventStream(generate())
+
         return app
 
     a, b = make_app("first"), make_app("second")
@@ -139,6 +162,23 @@ async def test_translations_follow_app_during_handlers_nested_renders_and_stream
         for path in ("/", "/stream"):
             results = await asyncio.gather(first.get(path, headers=spanish), second.get(path))
             assert [r.text for r in results] == expected
+
+        pages = await asyncio.gather(
+            first.get("/suspense", headers=spanish), second.get("/suspense")
+        )
+        for page, translated in zip(pages, ("first-es", "second-en"), strict=True):
+            assert page.status == 200
+            assert f"<main>{translated}</main>" in page.text
+            assert f"<p>{translated}|{translated}</p>" in page.text
+
+        streams = await asyncio.gather(
+            first.sse("/events", headers=spanish, max_events=1),
+            second.sse("/events", max_events=1),
+        )
+        assert [[event.data for event in stream.events] for stream in streams] == [
+            ["first-es"],
+            ["second-en"],
+        ]
 
     assert get_catalog() is standalone
     assert t("message") == "message"
@@ -165,3 +205,30 @@ async def test_sync_handler_stream_context_is_owned_by_the_dispatch_task():
         "inline",
         "worker",
     ]
+
+
+def test_fused_handler_calls_use_the_owning_catalog(tmp_path, monkeypatch):
+    import json
+
+    from pounce.sync_protocol import RawRequest
+
+    from chirp.i18n import t
+
+    (tmp_path / "en.json").write_text(json.dumps({"message": "owned"}))
+    app = App(AppConfig(i18n_enabled=True, i18n_directory=str(tmp_path), template_dir=None))
+    calls = []
+
+    @app.route("/")
+    def home():
+        calls.append("handler")
+        return t("message")
+
+    raw = RawRequest(b"GET", b"/", b"", (), b"", ("localhost", 80), ("localhost", 80), b"1.1")
+    # The compiled middleware requires ASGI. An empty chain below isolates
+    # the eligible handler path without changing the production App configuration.
+    assert app.handle_sync(raw) is None
+    assert calls == []
+    monkeypatch.setattr(app, "_middleware", ())
+    response = app.handle_sync(raw)
+    assert response.body == b"owned"
+    assert calls == ["handler"]
