@@ -92,3 +92,69 @@ class TestAppFreezeLifecycle:
         assert all("Cannot modify the app" in message for message in result.results)
         assert not app._mutable_state.freeze_exclude
         assert not app._mutable_state.freeze_param_providers
+
+
+@pytest.mark.parametrize("failing", [False, True])
+def test_first_request_and_concurrent_freeze_wait_for_debug_validation(tmp_path, failing):
+    import asyncio
+    from concurrent.futures import ThreadPoolExecutor
+
+    from chirp import AppConfig
+    from chirp.contracts import ContractIssue, Severity
+    from chirp.testing import TestClient
+
+    app = App(AppConfig(template_dir=str(tmp_path), debug=True))
+    checking = threading.Event()
+    finish = threading.Event()
+    entering = threading.Barrier(3, timeout=STRESS_TIMEOUT)
+    calls = []
+
+    @app.route("/", name="home")
+    def home():
+        calls.append("handler")
+        return "ok"
+
+    @app.register_contract_check
+    def check(snapshot, result):
+        assert app.url_for("home") == "/"
+        calls.append("check")
+        checking.set()
+        assert finish.wait(STRESS_TIMEOUT)
+        if failing:
+            result.issues.append(ContractIssue(Severity.ERROR, "setup", "fixture failed"))
+
+    def competing_freeze():
+        entering.wait()
+        app.freeze()
+
+    def first_request():
+        entering.wait()
+        return asyncio.run(TestClient(app).get("/")).text
+
+    with ThreadPoolExecutor(max_workers=3) as workers:
+        owner = workers.submit(app.freeze)
+        try:
+            assert checking.wait(STRESS_TIMEOUT)
+            contender = workers.submit(competing_freeze)
+            request = workers.submit(first_request)
+            entering.wait()
+            with pytest.raises(TimeoutError):
+                request.result(timeout=0.05)
+            assert not contender.done()
+            assert calls == ["check"]
+        finally:
+            finish.set()
+        if failing:
+            for future in (owner, contender, request):
+                with pytest.raises(SystemExit) as error:
+                    future.result(timeout=STRESS_TIMEOUT)
+                assert error.value.code == 1
+            assert calls == ["check"]
+            with pytest.raises(SystemExit) as retry:
+                app.freeze()
+            assert retry.value.code == 1
+        else:
+            owner.result(timeout=STRESS_TIMEOUT)
+            contender.result(timeout=STRESS_TIMEOUT)
+            assert request.result(timeout=STRESS_TIMEOUT).startswith("ok")
+            assert calls == ["check", "handler"]

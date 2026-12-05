@@ -102,3 +102,89 @@ class TestAppFreeze:
         app._ensure_frozen()
         app._ensure_frozen()  # Should not raise
         assert app._frozen is True
+
+
+async def test_failed_debug_freeze_excludes_all_startup_and_ingress(tmp_path):
+    from pounce.sync_protocol import RawRequest
+
+    from chirp.contracts import ContractIssue, Severity
+    from chirp.testing import TestClient
+
+    app = App(AppConfig(debug=True, template_dir=str(tmp_path)))
+    calls = []
+
+    @app.register_contract_check
+    def fail(snapshot, result):
+        result.issues.append(ContractIssue(Severity.ERROR, "setup", "fixture failed"))
+
+    @app.route("/")
+    def home():
+        calls.append("http")
+        return "ok"
+
+    app.on_startup(lambda: calls.append("startup"))
+    app.on_worker_startup(lambda: calls.append("worker"))
+    app.on_worker_shutdown(lambda: calls.append("shutdown"))
+
+    errors = []
+    for _ in range(2):
+        with pytest.raises(SystemExit) as error:
+            app.freeze()
+        errors.append(error.value)
+    assert errors[0].code == errors[1].code == 1
+    assert errors[0] is not errors[1]
+
+    async def receive():
+        return {"type": "lifespan.startup"}
+
+    async def send(message):
+        calls.append(message["type"])
+
+    for kind in ("lifespan", "pounce.worker.startup"):
+        with pytest.raises(SystemExit):
+            await app({"type": kind}, receive, send)
+    with pytest.raises(SystemExit):
+        await TestClient(app).get("/")
+    raw = RawRequest(b"GET", b"/", b"", (), b"", ("localhost", 80), ("localhost", 80), b"1.1")
+    with pytest.raises(SystemExit):
+        app.handle_sync(raw)
+    assert calls == []
+    await app({"type": "pounce.worker.shutdown"}, receive, send)
+    assert calls == ["shutdown"]
+
+
+@pytest.mark.timeout(10)
+async def test_debug_validation_can_probe_the_compiled_app_from_another_thread(
+    tmp_path, monkeypatch, capsys
+):
+    import sys
+    from types import ModuleType, SimpleNamespace
+
+    # This optional check exercises an actual lifespan + GET through TestClient.
+    # Keep the assertion independent of the installed chirp-ui package and assets.
+    ui = ModuleType("chirp_ui")
+    monkeypatch.setattr(
+        ui,
+        "check_alpine_runtime",
+        lambda html: (
+            SimpleNamespace(factories_used=("menu",), ok=False, problems=(), missing=("menu",))
+            if html.startswith("interactive")
+            else SimpleNamespace(factories_used=())
+        ),
+        raising=False,
+    )
+    monkeypatch.setitem(sys.modules, "chirp_ui", ui)
+    app = App(AppConfig(debug=True, template_dir=str(tmp_path)))
+    app.set_contract_check_data("chirpui_components", ("menu",))
+    seen = []
+
+    @app.route("/")
+    def index():
+        seen.append("probe")
+        return "interactive"
+
+    with pytest.raises(SystemExit) as error:
+        app.freeze()
+    assert error.value.code == 1
+    assert seen == ["probe"]
+    assert "missing registration script for: menu" in capsys.readouterr().err

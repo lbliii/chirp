@@ -79,6 +79,7 @@ class LifecycleCoordinator:
                     return
 
     async def handle_worker_startup(self) -> None:
+        self._ensure_frozen()
         for hook in self._state.worker_startup_hooks:
             await _run_hook(hook)
 

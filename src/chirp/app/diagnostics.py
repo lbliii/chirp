@@ -1,6 +1,7 @@
 """Diagnostics and contract checking for App."""
 
 import time
+from contextvars import ContextVar
 from typing import TYPE_CHECKING
 
 from chirp.config import AppConfig
@@ -11,6 +12,10 @@ if TYPE_CHECKING:
     from chirp.contracts.types import CheckResult
     from chirp.routing.route import Route
     from chirp.templating.fragment_target_registry import FragmentTargetRegistry
+
+
+# Only the contract rule's own full-stack GET may enter before validation finishes.
+_validation_probe: ContextVar[App | None] = ContextVar("chirp_validation_probe", default=None)
 
 
 def route_table(app: App, *, discover: bool = False) -> tuple[Route, ...] | None:
@@ -25,9 +30,10 @@ def route_table(app: App, *, discover: bool = False) -> tuple[Route, ...] | None
         if not discover:
             return None
         with app._freeze_lock:
-            if not runtime.frozen:
+            if app._freeze_owner is None and not runtime.contracts_ready:
                 app._assert_not_consumed()
                 return app._compiler.preview_router(app).route_table
+        app._ensure_compiled_for_inspection()
     return runtime.router.route_table if runtime.router is not None else None
 
 

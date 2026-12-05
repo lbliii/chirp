@@ -46,12 +46,14 @@ def _probe_get_paths(snapshot: ContractCheckSnapshot) -> tuple[str, ...]:
 
 
 async def _fetch_html(app: App, path: str) -> tuple[int, str]:
+    from chirp.app.diagnostics import _validation_probe
     from chirp.testing import TestClient
 
-    async with TestClient(app) as client:
-        response = await client.get(path)
-        text = response.text if hasattr(response, "text") else str(response.body)
-        return response.status, text
+    # Installed on the actual probe task, including when _run_probe uses a new thread.
+    with _validation_probe.set(app):
+        async with TestClient(app) as client:
+            response = await client.get(path)
+            return response.status, response.text
 
 
 def _run_probe(coro):

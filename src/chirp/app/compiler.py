@@ -550,12 +550,7 @@ class AppCompiler:
             routes, build_runtime_debug_wiring(self._config), self._route_signal_registry()
         )
 
-    def freeze(
-        self,
-        app: object,
-        run_debug_checks: Callable[[], None],
-        sync_runtime_aliases: Callable[[], None],
-    ) -> None:
+    def freeze(self, app: object) -> None:
         self._runtime.contracts_ready = False
         self._register_domains(app)
 
@@ -893,8 +888,4 @@ class AppCompiler:
         self._mutable.fragment_target_registry.freeze()
         self._runtime.fragment_target_registry = self._mutable.fragment_target_registry
 
-        self._runtime.frozen = True
-
-        sync_runtime_aliases()
-        if self._config.debug and not self._config.skip_contract_checks:
-            run_debug_checks()
+        self._runtime.contracts_ready = True
