@@ -2,7 +2,6 @@
 <head>
   <title>Pokedex</title>
   <meta name="view-transition" content="same-origin">
-  <script src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.10/dist/htmx.min.js"></script>
   <style>
     :root {
       --bg: #1a1a2e;
@@ -272,9 +271,9 @@
 </div>
 {% end %}
 
-{% def pokemon_card(p) %}
+{% def pokemon_card(p, state) %}
 {% set primary_type = p.types.split(",")[0] %}
-{% set detail_url = url_for("pokemon.detail", pokemon_id=p.id) %}
+{% set detail_url = url_for("pokemon.detail", pokemon_id=p.id, q=state.q, type=state.type, view=state.view, page=state.page) %}
 <a href="{{ detail_url }}" hx-get="{{ detail_url }}" hx-target="#main" hx-push-url="true">
 <div class="card" style="background: linear-gradient(135deg, {{ primary_type | type_color }}25, var(--card) 55%)">
   <span class="card-id">#{{ p.id }}</span>
@@ -295,9 +294,9 @@
 </a>
 {% end %}
 
-{% def pokemon_row(p) %}
+{% def pokemon_row(p, state) %}
 {% set primary_type = p.types.split(",")[0] %}
-{% set detail_url = url_for("pokemon.detail", pokemon_id=p.id) %}
+{% set detail_url = url_for("pokemon.detail", pokemon_id=p.id, q=state.q, type=state.type, view=state.view, page=state.page) %}
 <a href="{{ detail_url }}" hx-get="{{ detail_url }}" hx-target="#main" hx-push-url="true">
 <div class="list-row" style="background: linear-gradient(90deg, {{ primary_type | type_color }}18, var(--card) 40%)">
   <img class="list-row-sprite" src="{{ p.id | sprite }}" alt="{{ p.name }}" width="48" height="48" loading="lazy">
@@ -325,34 +324,24 @@
 
 <div class="header">
   <h1><span>Poke</span>dex</h1>
-  {% set current_view = view ?? "grid" %}
-  <div class="view-controls" style="display:flex;gap:0.4rem;margin-left:1rem;">
-    <button class="type-btn {{ 'active' if current_view == 'grid' else '' }}" style="background:#555;"
-            hx-get="{{ url_for('index', view='grid') }}" hx-target="#main" hx-push-url="true"
-            hx-include="[name=q],[name=type]">Grid</button>
-    <button class="type-btn {{ 'active' if current_view == 'list' else '' }}" style="background:#555;"
-            hx-get="{{ url_for('index', view='list') }}" hx-target="#main" hx-push-url="true"
-            hx-include="[name=q],[name=type]">List</button>
-  </div>
-  <span class="count">{{ total ?? "" }}{{ " Pokemon" if (total ?? none) else "" }}</span>
 </div>
 
-<div id="main">
+<main id="main">
 {# ── Detail view ────────────────────────────────────────────────── #}
 
 {% block pokemon_detail %}
 {% if (detail ?? none) %}
 <div class="detail-container">
   <div class="detail-nav">
-    {% set index_url = url_for("index") %}
+    {% set index_url = url_for("index", q=browse.q, type=browse.type, view=browse.view, page=browse.page) %}
     <a href="{{ index_url }}" hx-get="{{ index_url }}" hx-target="#main" hx-push-url="true" class="back-link">&larr; All Pokemon</a>
     <div class="nav-spacer"></div>
     {% if (prev_id ?? none) %}
-    {% set prev_url = url_for("pokemon.detail", pokemon_id=prev_id) %}
+    {% set prev_url = url_for("pokemon.detail", pokemon_id=prev_id, q=browse.q, type=browse.type, view=browse.view, page=browse.page) %}
     <a href="{{ prev_url }}" hx-get="{{ prev_url }}" hx-target="#main" hx-push-url="true">&larr; #{{ prev_id }}</a>
     {% end %}
     {% if (next_id ?? none) %}
-    {% set next_url = url_for("pokemon.detail", pokemon_id=next_id) %}
+    {% set next_url = url_for("pokemon.detail", pokemon_id=next_id, q=browse.q, type=browse.type, view=browse.view, page=browse.page) %}
     <a href="{{ next_url }}" hx-get="{{ next_url }}" hx-target="#main" hx-push-url="true">#{{ next_id }} &rarr;</a>
     {% end %}
   </div>
@@ -400,37 +389,31 @@ requestAnimationFrame(function() {
 
 {% block pokemon_grid %}
 {% set v = view ?? "grid" %}
-<input type="hidden" name="view" value="{{ v }}">
+{% set state = {"q": search or none, "type": current_type or none, "view": v, "page": page} %}
 <div class="controls">
-  <div class="search-bar">
-    {% set grid_index_url = url_for("index") %}
-    <input type="search"
-           name="q"
-           placeholder="Search Pokemon..."
-           value="{{ search ?? '' }}"
-           hx-get="{{ grid_index_url }}"
-           hx-target="#main"
-           hx-trigger="input changed delay:300ms, search"
-           hx-push-url="true"
-           hx-include=".type-btn.active,[name=view]"
-           autocomplete="off">
+  {% set grid_url = url_for("index", view="grid", q=state.q, type=state.type) %}
+  {% set list_url = url_for("index", view="list", q=state.q, type=state.type) %}
+  <div class="view-controls">
+    <a class="type-btn {{ 'active' if v == 'grid' else '' }}" href="{{ grid_url }}" hx-get="{{ grid_url }}" hx-target="#main" hx-push-url="true">Grid</a>
+    <a class="type-btn {{ 'active' if v == 'list' else '' }}" href="{{ list_url }}" hx-get="{{ list_url }}" hx-target="#main" hx-push-url="true">List</a>
   </div>
+  <span class="count">{{ total }} Pokemon</span>
+  <form class="search-bar" method="get" action="/" hx-get="/" hx-target="#main" hx-push-url="true"
+        hx-trigger="submit, input changed delay:300ms">
+    <input type="hidden" name="view" value="{{ v }}">
+    <input type="hidden" name="type" value="{{ current_type }}">
+    <input type="search" name="q" aria-label="Search Pokemon" placeholder="Search Pokemon..."
+           value="{{ search }}" autocomplete="off">
+    <button type="submit">Search</button>
+  </form>
   <div class="type-filters">
-    <button class="type-btn {{ 'active' if not current_type else '' }}"
-            style="background: #555;"
-            hx-get="{{ grid_index_url }}"
-            hx-target="#main"
-            hx-push-url="true"
-            hx-include="[name=q],[name=view]">All</button>
+    {% set all_url = url_for("index", q=state.q, view=v) %}
+    <a class="type-btn {{ 'active' if not current_type else '' }}" href="{{ all_url }}"
+       hx-get="{{ all_url }}" hx-target="#main" hx-push-url="true">All</a>
     {% for t in all_types %}
-    <button class="type-btn {{ 'active' if current_type == t else '' }}"
-            name="type"
-            value="{{ t }}"
-            style="background: {{ t | type_color }}"
-            hx-get="{{ url_for('index', type=t) }}"
-            hx-target="#main"
-            hx-push-url="true"
-            hx-include="[name=q],[name=view]">{{ t }}</button>
+    {% set type_url = url_for("index", type=t, q=state.q, view=v) %}
+    <a class="type-btn {{ 'active' if current_type == t else '' }}" href="{{ type_url }}"
+       hx-get="{{ type_url }}" hx-target="#main" hx-push-url="true" style="background: {{ t | type_color }}">{{ t }}</a>
     {% end %}
   </div>
 </div>
@@ -446,13 +429,13 @@ requestAnimationFrame(function() {
   {% if v == "list" %}
   <div class="pokemon-list">
     {% for p in pokemon %}
-    {{ pokemon_row(p) }}
+    {{ pokemon_row(p, state) }}
     {% end %}
   </div>
   {% else %}
   <div class="pokemon-grid">
     {% for p in pokemon %}
-    {{ pokemon_card(p) }}
+    {{ pokemon_card(p, state) }}
     {% end %}
   </div>
   {% end %}
@@ -462,12 +445,9 @@ requestAnimationFrame(function() {
   {% set search_param = search or none %}
 
   {% if page < total_pages and v == "grid" %}
-  <div hx-get="{{ url_for('index', page=page + 1, view=v, type=type_param, q=search_param) }}"
-       hx-trigger="revealed"
-       hx-target=".pokemon-grid"
-       hx-swap="beforeend"
-       hx-select=".pokemon-grid > *"
-       style="height:1px;"></div>
+  <div class="grid-more" hx-get="{{ url_for('index', page=page + 1, view=v, type=type_param, q=search_param) }}"
+       hx-trigger="intersect once" hx-target=".pokemon-grid" hx-swap="beforeend"
+       hx-select=".pokemon-grid > a" style="height:1px;"></div>
   {% end %}
 
   <div class="pagination">
@@ -487,7 +467,7 @@ requestAnimationFrame(function() {
   {% end %}{# unless #}
 </div>
 {% endblock %}
-</div>{# #main #}
+</main>
 
 </body>
 </html>
