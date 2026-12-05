@@ -24,10 +24,13 @@ block, then external nonce-safe JavaScript reads that exact target during
 JSON side channel is used.
 The native SSE proof covers unnamed main HTML, targeted partials, OOB-only
 updates, named DOM events, `Last-Event-ID` reconnect, source-element cleanup,
-and bounded DevTools metadata on the exact managed bundle. The signal browser
-proof updates two bindings, replaces the sinks and connection, and confirms one
-swap after reconnect. The generated SSE example runs under both 4.0.2 and the
-explicit 2.0.10 rollback and checks that each opens and closes a single stream.
+and bounded DevTools metadata on the exact managed bundle. Both preview streams
+use empty connection elements with sibling swap targets so compatibility
+inheritance cannot open extra connections when streamed HTML is inserted.
+The signal browser proof updates two bindings, replaces the sinks and
+connection, and confirms one swap after reconnect. The generated SSE example
+runs under both 4.0.2 and the explicit 2.0.10 rollback and checks that each opens
+and closes a single stream.
 
 Run the server from this directory:
 

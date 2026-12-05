@@ -705,6 +705,17 @@ def test_native_sse_reconnect_partials_oob_named_events_and_cleanup(
 ) -> None:
     base_url, version = managed_runtime
     page = browser.new_page()
+    feed_url = f"{base_url}/events"
+    hold_url = f"{base_url}/events/hold"
+    stream_requests: dict[str, list[tuple[str, str | None]]] = {feed_url: [], hold_url: []}
+
+    def record_stream_request(request) -> None:
+        if request.url in stream_requests:
+            stream_requests[request.url].append(
+                (request.method, request.headers.get("last-event-id"))
+            )
+
+    page.on("request", record_stream_request)
     if version == HTMX_GA:
         loaded, unexpected = route_browser_assets(page, base_url, ga_assets)
     try:
@@ -774,6 +785,10 @@ def test_native_sse_reconnect_partials_oob_named_events_and_cleanup(
             }""",
             timeout=_TIMEOUT_MS,
         )
+        assert stream_requests == {
+            feed_url: [("GET", None), ("GET", "3")],
+            hold_url: [("GET", None)],
+        }
     finally:
         page.close()
 
