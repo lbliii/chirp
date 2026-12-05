@@ -1,14 +1,11 @@
 {% extends "base.html" %}
 
-{% block title %}Checkout — Personal Info{% endblock %}
-
 {% block content %}
 <h1>Personal Information</h1>
 
-{% block step_form %}
 {% from "_fields.html" import field with context %}
 
-<form method="post" action="/step/1" hx-validate="true">
+<form method="post" action="/step/1" novalidate>
 
   <div class="row">
     <div>{{ field("first_name", "First name", placeholder="Jane") }}</div>
@@ -22,5 +19,4 @@
     <button type="submit" class="btn btn-primary">Continue to shipping &rarr;</button>
   </div>
 </form>
-{% endblock %}
 {% endblock %}

@@ -126,6 +126,7 @@ LANE_REGISTRY: dict[str, CapabilityLane] = {
             "contacts/test_browser_smoke.py",
             "reactive_tasks/test_browser_smoke.py",
             "mutation_result/test_browser_smoke.py",
+            "wizard/test_browser_smoke.py",
             "search/test_browser_smoke.py",
             "islands_swap/test_browser_smoke.py",
             "sse_reconnect/test_browser_smoke.py",

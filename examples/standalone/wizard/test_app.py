@@ -96,7 +96,7 @@ class TestStep1Validation:
                 body=b"first_name=Jane&last_name=Doe&email=jane%40example.com&phone=",
                 headers={**_FORM_CT, "Cookie": f"chirp_session={cookie}"},
             )
-            assert response.status == 302
+            assert response.status == 303
             assert "/step/2" in response.header("location", "")
 
 
@@ -148,7 +148,7 @@ class TestStep2Validation:
                 body=b"address=123+Main+St&city=San+Francisco&state=CA&zip_code=94102",
                 headers={**_FORM_CT, "Cookie": f"chirp_session={cookie}"},
             )
-            assert response.status == 302
+            assert response.status == 303
             assert "/step/3" in response.header("location", "")
 
 
