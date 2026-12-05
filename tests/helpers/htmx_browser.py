@@ -47,6 +47,34 @@ def htmx_browser_assets(version: str) -> dict[str, bytes]:
     return assets
 
 
+def chirpui_browser_assets() -> dict[str, bytes]:
+    assets = htmx_browser_assets(HTMX_GA)
+    alpine_dir = Path(__file__).parents[1] / "cli/browser_assets/alpine-3.15.8"
+    alpine_digests = {
+        (
+            "alpinejs",
+            "cdn.min.js",
+        ): "899842782a7fd16fcc2d7a7c877ff9ec159394044c87b158b2ef132786606932",
+        (
+            "@alpinejs/mask",
+            "mask.min.js",
+        ): "abc24912432a6b23deea5b6facab7d42cebee9addef12940c52beafa97186cc8",
+        (
+            "@alpinejs/intersect",
+            "intersect.min.js",
+        ): "b1abfbdea4404f7101de26ef6e2e65f4efae73be7b3302141eecf27def68560e",
+        (
+            "@alpinejs/focus",
+            "focus.min.js",
+        ): "688e5cd6daf9f0e496a3cc57a11496f6ba47937818289d7ec4f8ead5102ea9a9",
+    }
+    for (package, filename), digest in alpine_digests.items():
+        content = (alpine_dir / filename).read_bytes()
+        assert hashlib.sha256(content).hexdigest() == digest
+        assets[f"https://cdn.jsdelivr.net/npm/{package}@3.15.8/dist/cdn.min.js"] = content
+    return assets
+
+
 def route_browser_assets(
     page: Page, base_url: str, assets: dict[str, bytes]
 ) -> tuple[list[str], list[str]]:

@@ -26,6 +26,7 @@ config = AppConfig(
     template_dir=PAGES_DIR,
     static_dir=STATIC_DIR,
     islands=True,
+    htmx=True,
     debug=True,
 )
 app = App(config=config)
