@@ -1,1 +1,0 @@
-Contract checks can inspect the service types registered with `app.provide()` through `snapshot.provider_types`. The context signature and cascade checks use this same set to validate typed parameters.

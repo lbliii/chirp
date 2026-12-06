@@ -1,1 +1,0 @@
-Contacts Shell uses managed htmx 4.0.2. Deleting a contact preserves another row’s unsaved draft and selection. With JavaScript disabled, Edit opens the row and Save submits its form with server-side validation.

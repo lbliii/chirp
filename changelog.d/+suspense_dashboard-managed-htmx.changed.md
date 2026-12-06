@@ -1,1 +1,0 @@
-Suspense now streams independent blocks as each loader finishes on asyncio, including Pounce. The standalone dashboard demonstrates this with managed htmx 4.0.2. Templates with opaque dependencies and other AnyIO backends retain their batched behavior.

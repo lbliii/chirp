@@ -1,1 +1,0 @@
-`chirp routes` can list a cold app's routes, including lazy pages and framework routes, without compiling templates, parsing migrations, or running debug contract checks. `chirp check` still performs full contract validation.

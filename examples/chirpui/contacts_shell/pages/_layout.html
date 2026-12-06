@@ -17,15 +17,7 @@
     color: var(--chirpui-text);
   }
 </style>
-<script nonce="{{ csp_nonce() }}">
-  // ChirpUI 0.11's CSRF listener receives the compatibility event with a v4 context.
-  document.addEventListener("htmx:configRequest", function(event) {
-    const requestHeaders = event.detail.ctx?.request?.headers;
-    if (!event.detail.headers && requestHeaders) {
-      event.detail.headers = requestHeaders;
-    }
-  }, true);
-</script>
+{% include "chirp/compat/chirpui_csrf.html" %}
 {% end %}
 
 {% block title_oob %}
