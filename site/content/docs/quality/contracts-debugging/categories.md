@@ -702,3 +702,12 @@ No-op when `kida_env` is `None` (registry drift still runs).
 | `plugin_quarantine` | ERROR | Fix the plugin whose `register()` raised during `app.mount()`. The plugin was quarantined (skipped) so the app could still boot — leaving it half-configured — and a WARNING was logged at mount time. The message names the prefix, plugin, and original error. |
 | `mcp_legacy` | INFO | Migrate MCP clients from handshake-era `2024-11-05` to `2026-07-28` (`params._meta` + SEP-2243 routing headers). Chirp bridges legacy clients until `2027-07-28`; the INFO surfaces when `@app.tool()` has registered tools and `/mcp` is mounted. |
 | `skill_contract` | ERROR / WARNING | Mounted `chirp.skill` tools must be signable and correctly scoped: missing signing key or incomplete freeze-time manifest → `ERROR`; unknown required scope (when a scope registry exists) and scoped tools without `AuthMiddleware` → env-aware (`ERROR` production / `WARNING` staging / silent development). Registered by `use_skill` via `register_contract_check`. |
+
+If the application has GET handlers that need data or services unavailable during
+startup, set `use_chirp_ui(app, alpine_probe_path="/dashboard")` to probe just
+one representative page during debug startup and `app.check()`. Choose a
+concrete local GET path that is available without credentials, safely returns
+HTTP 200 HTML, and exercises the interactive ChirpUI components you want to check. If that path cannot be
+probed, the check reports an issue for that path. With the default
+`alpine_probe_path=None`, the check tries eligible GET routes until it finds
+a rendered page that uses ChirpUI Alpine factories.
