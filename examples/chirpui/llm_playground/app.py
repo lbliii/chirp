@@ -8,10 +8,9 @@ import os
 from pathlib import Path
 from urllib.parse import quote
 
-import chirp_ui
 import httpx
 
-from chirp import App, AppConfig, EventStream, Fragment, Request, SSEEvent, Template, use_chirp_ui
+from chirp import App, AppConfig, EventStream, Fragment, Request, Template, use_chirp_ui
 from chirp.ai import LLM
 from chirp.ai.streaming import stream_to_fragments
 from chirp.markdown import register_markdown_filter
@@ -20,10 +19,17 @@ from chirp.middleware.static import StaticFiles
 TEMPLATES_DIR = Path(__file__).parent / "templates"
 PLAYGROUND_STATIC = Path(__file__).parent / "static" / "playground"
 
-app = App(AppConfig(template_dir=TEMPLATES_DIR, debug=True, delegation=True))
+app = App(
+    AppConfig(
+        template_dir=TEMPLATES_DIR,
+        debug=True,
+        delegation=True,
+        htmx=True,
+        sse_close_event="done",
+    )
+)
 app.add_middleware(StaticFiles(directory=str(PLAYGROUND_STATIC), prefix="/static/playground"))
 use_chirp_ui(app)
-chirp_ui.register_filters(app)
 register_markdown_filter(app)
 
 OLLAMA_BASE = os.environ.get("OLLAMA_BASE", "http://localhost:11434")
@@ -88,7 +94,6 @@ async def ask_stream(request: Request) -> EventStream:
     async def generate():
         if not prompt:
             yield Fragment("playground.html", "response", text="No prompt provided.")
-            yield SSEEvent(event="done", data="complete")
             return
 
         llm = LLM(f"ollama:{model_name}")
@@ -100,7 +105,6 @@ async def ask_stream(request: Request) -> EventStream:
         )
         async for frag in fragments:
             yield frag
-        yield SSEEvent(event="done", data="complete")
 
     return EventStream(generate())
 

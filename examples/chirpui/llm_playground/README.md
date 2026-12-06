@@ -1,23 +1,27 @@
-# LLM Playground — Model Comparison
+# LLM Playground
 
-Compare 2 models side-by-side with streaming responses. Built with chirp-ui — holy-light theme, empty_state, model cards with badges.
+Compare two Ollama models side by side with the same prompt. Each card renders
+its response as Markdown while the model generates it.
 
 ## Run
 
 ```bash
 pip install chirp[ai,markdown] chirp-ui
-ollama pull llama3.2    # or your preferred model
+ollama pull llama3.2
+ollama pull mistral
 ollama serve            # in another terminal
 
 PYTHONPATH=src python examples/chirpui/llm_playground/app.py
 ```
 
-Open http://127.0.0.1:8000
+Open http://127.0.0.1:8000, choose two models, and submit a prompt with **Compare**.
 
-## Features
+## How streaming works
 
-- **Side-by-side comparison** — 2 models stream in parallel
-- **chirp-ui showcase** — holy-light theme, container, grid, model_card, streaming_block, empty_state
-- **Responsive** — 2 cols desktop, 1 col mobile
-- **Zero JavaScript** — htmx + SSE
-- **Assets from package** — chirpui.css and themes served from chirp-ui
+- Chirp manages htmx 4.0.2 and its native SSE extension. `use_chirp_ui()` supplies
+  the managed Alpine scripts and the ChirpUI component runtime for the theme toggle.
+- `POST /ask` swaps in two cards. Each uses `hx-sse:connect` to open its own
+  stream and `hx-target` to update only its response body. Each HTML fragment
+  contains the Markdown rendered from that model's accumulated tokens.
+- At EOF, Chirp emits `done` and the matching `hx-sse:close="done"` closes that
+  connection. A blank prompt returns a prompt message without opening streams.

@@ -9,18 +9,16 @@
 {% call container() %}
 <div class="chirpui-grid chirpui-grid--cols-2">
   <article class="chirpui-card chirpui-model-card chirpui-model-card--a"
-           hx-ext="sse"
-           sse-connect="{{ stream_url_a }}"
-           sse-close="done"
-           hx-disinherit="hx-target hx-swap"
            aria-label="Model response A">
     <header class="chirpui-card__header">
       <span class="chirpui-text-muted chirpui-font-sm">A</span>
       <p class="chirpui-model-card__title" style="margin: 0;">{{ model_a }}</p>
     </header>
+    <div hx-sse:connect="{{ stream_url_a }}" hx-sse:close="done"
+         hx-target="#response-a" hx-swap="innerHTML" hidden></div>
     <div class="chirpui-card__body">
       {% call message_bubble(align="left") %}
-      <div sse-swap="message" hx-target="this" aria-live="polite" aria-atomic="true">
+      <div id="response-a" aria-live="polite" aria-atomic="true">
         <span class="chirpui-text-muted">Generating…</span>
         {{ typing_indicator() }}
       </div>
@@ -28,18 +26,16 @@
     </div>
   </article>
   <article class="chirpui-card chirpui-model-card chirpui-model-card--b"
-           hx-ext="sse"
-           sse-connect="{{ stream_url_b }}"
-           sse-close="done"
-           hx-disinherit="hx-target hx-swap"
            aria-label="Model response B">
     <header class="chirpui-card__header">
       <span class="chirpui-text-muted chirpui-font-sm">B</span>
       <p class="chirpui-model-card__title" style="margin: 0;">{{ model_b }}</p>
     </header>
+    <div hx-sse:connect="{{ stream_url_b }}" hx-sse:close="done"
+         hx-target="#response-b" hx-swap="innerHTML" hidden></div>
     <div class="chirpui-card__body">
       {% call message_bubble(align="left") %}
-      <div sse-swap="message" hx-target="this" aria-live="polite" aria-atomic="true">
+      <div id="response-b" aria-live="polite" aria-atomic="true">
         <span class="chirpui-text-muted">Generating…</span>
         {{ typing_indicator() }}
       </div>

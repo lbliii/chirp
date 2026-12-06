@@ -142,6 +142,7 @@ LANE_REGISTRY: dict[str, CapabilityLane] = {
             "islands_swap/test_browser_smoke.py",
             "chirpui/islands_shell/test_browser_smoke.py",
             "chirpui/contacts_shell/test_browser_smoke.py",
+            "chirpui/llm_playground/test_browser_smoke.py",
             "chirpui/sortable_reorder/test_browser_smoke.py",
             "chirpui/forum_shell/test_browser_smoke.py",
             "optimistic_apply/test_browser_smoke.py",
