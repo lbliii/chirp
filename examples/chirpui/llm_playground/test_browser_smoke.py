@@ -1,60 +1,77 @@
 """Drive Compare through the real htmx bundle and local Ollama-compatible streams."""
 
-import asyncio
 import json
-from threading import Event
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from threading import Event, Thread
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
-from chirp import App, AppConfig, EventStream, Request
 from tests.helpers.htmx_browser import HTMX_GA, chirpui_browser_assets, route_browser_assets
 
 pytest.importorskip("playwright")
 
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 from playwright.sync_api import expect
-from pounce.testing import TestServer
 
 _MODELS = ("fake-alpha", "fake-beta")
 
 
 @pytest.fixture
 def fake_ollama(monkeypatch, example_module):
-    app = App(AppConfig(worker_mode="async"))
     requests = []
     beta_start = Event()
     finish = {model: Event() for model in _MODELS}
 
-    @app.route("/api/tags")
-    def tags():
-        return {"models": [{"name": model} for model in _MODELS]}
-
-    @app.route("/v1/chat/completions", methods=["POST"])
-    async def completions(request: Request):
-        body = await request.json()
-        model = body["model"]
-        requests.append((model, body["messages"][-1]["content"]))
-
-        async def tokens():
-            if model == _MODELS[1] and not await asyncio.to_thread(beta_start.wait, 15):
+    class OllamaHandler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.path != "/api/tags":
+                self.send_error(404)
                 return
-            yield json.dumps({"choices": [{"delta": {"content": f"{model} first"}}]})
-            if await asyncio.to_thread(finish[model].wait, 15):
-                yield json.dumps({"choices": [{"delta": {"content": " last"}}]})
-                yield "[DONE]"
+            payload = json.dumps({"models": [{"name": model} for model in _MODELS]}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
 
-        return EventStream(tokens())
+        def do_POST(self):
+            if self.path != "/v1/chat/completions":
+                self.send_error(404)
+                return
+            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            model = body["model"]
+            requests.append((model, body["messages"][-1]["content"]))
 
-    with TestServer(app, compression=False) as server:
-        monkeypatch.setenv("OLLAMA_BASE", server.url)
-        monkeypatch.setattr(example_module, "OLLAMA_BASE", server.url)
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.end_headers()
+            if model == _MODELS[1] and not beta_start.wait(15):
+                return
+            self._send_sse(json.dumps({"choices": [{"delta": {"content": f"{model} first"}}]}))
+            if finish[model].wait(15):
+                self._send_sse(json.dumps({"choices": [{"delta": {"content": " last"}}]}))
+                self._send_sse("[DONE]")
+
+        def _send_sse(self, data):
+            self.wfile.write(f"data: {data}\n\n".encode())
+
+    # Keep the Ollama stub independent of the browser-facing ASGI SSE server.
+    with ThreadingHTTPServer(("127.0.0.1", 0), OllamaHandler) as server:
+        server.daemon_threads = False
+        listener = Thread(target=server.serve_forever, kwargs={"poll_interval": 0.05})
+        listener.start()
+        base_url = f"http://127.0.0.1:{server.server_port}"
         try:
+            monkeypatch.setenv("OLLAMA_BASE", base_url)
+            monkeypatch.setattr(example_module, "OLLAMA_BASE", base_url)
             yield requests, beta_start, finish
         finally:
             beta_start.set()
             for gate in finish.values():
                 gate.set()
+            server.shutdown()
+            listener.join()
 
 
 def _is_stream(request):
