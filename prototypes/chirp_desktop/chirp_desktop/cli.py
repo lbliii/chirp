@@ -6,14 +6,16 @@ import argparse
 import importlib
 import keyword
 import re
+import struct
 import sys
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Literal
 
 _PACKAGE_RESOURCE = "package:"
-_CONFIG_KEYS = frozenset({"app", "entry", "name", "bundle-id", "resources"})
+_CONFIG_KEYS = frozenset({"app", "entry", "name", "bundle-id", "resources", "icon"})
+_PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 
 
 @dataclass(frozen=True, slots=True)
@@ -35,6 +37,7 @@ class Project:
     name: str
     bundle_id: str
     resources: tuple[Resource, ...]
+    icon: Path | None = None
 
 
 def read_project(directory: Path) -> Project:
@@ -81,7 +84,8 @@ def read_project(directory: Path) -> Project:
             "Set bundle-id to a reverse-domain identifier, for example com.example.notes."
         )
     resources = _resources(root, config.get("resources", []), manifest)
-    return Project(root, kind, module, attribute, name, bundle_id, resources)
+    icon = _icon_from_config(root, config.get("icon"), manifest)
+    return Project(root, kind, module, attribute, name, bundle_id, resources, icon)
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -107,9 +111,16 @@ def main(argv: list[str] | None = None) -> None:
         metavar="FILE",
         help="Embed a module that defines verify(window), used when the app is launched with --smoke-test.",
     )
+    build.add_argument(
+        "--icon",
+        type=Path,
+        help="1024x1024 PNG or .icns for the bundle. Overrides icon in pyproject.toml.",
+    )
     args = parser.parse_args(argv)
     try:
         project = read_project(args.project)
+        if args.action == "build" and args.icon is not None:
+            project = replace(project, icon=validate_icon(args.icon))
         if args.action == "build":
             from chirp_desktop.build import build_bundle, plan_bundle
 
@@ -176,6 +187,67 @@ def _resources(root: Path, raw: object, manifest: Path) -> tuple[Resource, ...]:
             raise ValueError(f"Missing desktop resource {item}, expected at {source}.")
         collected.append(Resource(source.resolve(), dest))
     return tuple(collected)
+
+
+def validate_icon(path: Path) -> Path:
+    """Return a resolved 1024x1024 PNG or ``.icns`` file."""
+    resolved = path.expanduser().resolve()
+    if not resolved.is_file():
+        raise ValueError(f"Icon file not found: {path}.")
+    _validate_icon_file(resolved)
+    return resolved
+
+
+def _icon_from_config(root: Path, raw: object, manifest: Path) -> Path | None:
+    if raw is None:
+        return None
+    if not isinstance(raw, str) or not raw or raw != raw.strip():
+        raise ValueError(
+            f"Set icon in {manifest} to a project-relative 1024x1024 PNG or an .icns file."
+        )
+    relative = Path(raw)
+    source = root / relative
+    if (
+        relative.is_absolute()
+        or ".." in relative.parts
+        or not relative.parts
+        or not source.resolve().is_relative_to(root)
+    ):
+        raise ValueError(f"Icon must stay inside the project: {raw}")
+    if not source.is_file():
+        raise ValueError(f"Missing desktop icon {raw}, expected at {source}.")
+    return validate_icon(source)
+
+
+def _validate_icon_file(path: Path) -> None:
+    suffix = path.suffix.lower()
+    if suffix == ".png":
+        size = _png_size(path)
+        if size is None:
+            raise ValueError(f"{path} is not a PNG.")
+        width, height = size
+        if (width, height) != (1024, 1024):
+            raise ValueError(f"{path} must be a 1024x1024 PNG, not {width}x{height}.")
+        return
+    if suffix == ".icns":
+        try:
+            magic = path.read_bytes()[:4]
+        except OSError as exc:
+            raise ValueError(f"Could not read icon {path}.") from exc
+        if magic != b"icns":
+            raise ValueError(f"{path} is not an .icns file.")
+        return
+    raise ValueError(f"Icon must be a 1024x1024 PNG or an .icns file: {path}")
+
+
+def _png_size(path: Path) -> tuple[int, int] | None:
+    try:
+        header = path.read_bytes()[:24]
+    except OSError:
+        return None
+    if len(header) < 24 or not header.startswith(_PNG_MAGIC) or header[12:16] != b"IHDR":
+        return None
+    return struct.unpack(">II", header[16:24])
 
 
 def _file_dest(relative: Path) -> str:

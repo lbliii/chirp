@@ -9,7 +9,8 @@ The Ollama example's window is named **Chirp Ollama Chat**. A separate coding
 workspace called Perch is not this package; see the open questions below.
 
 PyShip is not used. macOS packaging is a PyInstaller `--windowed` bundle.
-Windows installers stay deferred.
+Windows installers stay deferred. Signing, notarization, and the
+`desktop-v*` tag are in [RELEASING.md](RELEASING.md).
 
 ## What a project configures
 
@@ -21,7 +22,14 @@ app = "app:app"            # a Chirp application object
 name = "My App"
 bundle-id = "com.example.myapp"
 resources = ["templates"]  # copied into the bundle next to the app module
+icon = "icon.png"          # 1024x1024 PNG, or an .icns; optional
 ```
+
+`icon` is a project-relative 1024x1024 PNG or an `.icns` file. On macOS,
+`build` turns a PNG into an `.icns` with `sips` and `iconutil`, passes that
+file to PyInstaller `--icon`, and sets `CFBundleIconFile`. `--icon` on the
+command line overrides the config. Without an icon the bundle uses the
+generic macOS icon. `build --dry-run` prints the planned icon on any host.
 
 `entry = "main:main"` is the other shape. Use it when the app has to see the
 native window, which is how CSV Inspector presents the macOS save dialog.
@@ -77,6 +85,11 @@ uv venv --python 3.14t .venv-desktop
 uv pip install --python .venv-desktop/bin/python \
   -e '.[ai,markdown,sessions]' \
   -e 'prototypes/chirp_desktop[build]'
+
+# That -e install is PEP 660. PyInstaller does not follow it on its own.
+# chirp-desktop build passes the chirp_desktop source with --paths, adds
+# --collect-submodules chirp_desktop, and names chirp_desktop.host and
+# chirp_desktop.session as hidden imports. A non-editable install also works.
 
 # Plan only. Safe anywhere, including this Mac before the long build.
 .venv-desktop/bin/chirp-desktop build \
@@ -166,7 +179,9 @@ the process is frozen, and whether the GIL is enabled after the edit.
 - Managed htmx stays on the CDN until `prepare_assets` rewrites the pin, and
   the rewritten bytes match the manifest hashes.
 - `chirp-desktop build --dry-run` for the Ollama example and the CSV inspector:
-  name, bundle id, entry script, hidden imports, and resource destinations.
+  name, bundle id, entry script, hidden imports, resource destinations,
+  `--paths` to the `chirp_desktop` source, `--collect-submodules chirp_desktop`,
+  and `CFBundleIconFile`.
 - `build` on a non-Mac host exits with an error instead of writing a fake `.app`.
 - The Ollama page explains a down server, an empty library, and a bad model list.
 - CSV import, edit, and export over HTTP, and the atomic file replace used by
@@ -189,9 +204,9 @@ the process is frozen, and whether the GIL is enabled after the edit.
   `chirp-desktop`, matching the rest of the Bengal package names. The product
   words "Chirp Desktop" and the demo name "Perch" are not settled. This branch
   does not ship Perch. It ships the existing Ollama chat as "Chirp Ollama Chat".
-- **Packaging.** PyInstaller is the build that already produced one Mac app.
-  Signing, notarization, and updates are still the app author's step. PyShip
-  remains a Windows-installer question, not the Mac path.
+- **Packaging.** PyInstaller is the Mac build. Signing, notarization, the
+  Apple secrets, and the `desktop-v*` tag are in
+  [RELEASING.md](RELEASING.md). PyShip remains a Windows-installer question.
 - **Public htmx seam.** Offline managed assets import Chirp modules that are
   not in `from chirp import ...`. A supported `AppConfig` switch would retire
   that import. It is not added here, because it would be a public contract.

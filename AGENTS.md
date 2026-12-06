@@ -35,6 +35,7 @@ Do not open `.stewards/PROTOCOL.md` or `.stewards/manifest.toml` unless the task
 - Before finalizing agent-authored public files, remove customer names, private people or project names, private quotes, endpoints, and internal scale or cost figures.
 - For htmx, OOB, Suspense, SSE, or shell failures, use Chirp DevTools (`debug=True`, Ctrl+Shift+D, `window.ChirpHtmxDebug`) before guessing.
 - No silent except, unexplained type-ignore, vague error, speculative config, undocumented public behavior, or adjacent refactor unless it is the fix.
+- Chirp Desktop macOS signing, notarization, secrets, and `desktop-v*` releases are documented in [prototypes/chirp_desktop/RELEASING.md](prototypes/chirp_desktop/RELEASING.md).
 
 ## Protects (constitution)
 

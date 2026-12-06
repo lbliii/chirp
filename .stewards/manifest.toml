@@ -31,6 +31,7 @@ operating_rules = [
   "Before finalizing agent-authored public files, remove customer names, private people or project names, private quotes, endpoints, and internal scale or cost figures.",
   "For htmx, OOB, Suspense, SSE, or shell failures, use Chirp DevTools (`debug=True`, Ctrl+Shift+D, `window.ChirpHtmxDebug`) before guessing.",
   "No silent except, unexplained type-ignore, vague error, speculative config, undocumented public behavior, or adjacent refactor unless it is the fix.",
+  "Chirp Desktop macOS signing, notarization, secrets, and `desktop-v*` releases are documented in [prototypes/chirp_desktop/RELEASING.md](prototypes/chirp_desktop/RELEASING.md).",
 ]
 
 stop_and_ask = [
@@ -575,6 +576,19 @@ owns.tests = ["scripts/backlog.py"]
 owns.docs = ["plan/", "docs/rfcs/"]
 edges = [{ to = "root", type = "prioritizes", what = "future work" }, { to = "docs", type = "graduates-to", what = "shipped explanation" }]
 
+[[steward]]
+id = "chirp_desktop"
+path = "prototypes/chirp_desktop/AGENTS.md"
+point_of_view = "Keep the macOS desktop prototype buildable from an editable install and releasable as a signed, notarized app."
+guardrails = [
+  "PyInstaller plans pass the chirp_desktop source tree and collect its submodules so a PEP 660 editable install is frozen.",
+  "Signing, notarization, the Developer ID identity, and secret names live in prototypes/chirp_desktop/RELEASING.md. Do not copy secret values into the repo.",
+]
+owns.code = ["prototypes/chirp_desktop/"]
+owns.tests = ["prototypes/chirp_desktop/tests/"]
+owns.docs = ["prototypes/chirp_desktop/README.md", "prototypes/chirp_desktop/RELEASING.md"]
+edges = [{ to = "examples", type = "packages", what = "Ollama chat window" }]
+
 [[invariant]]
 id = "root-public-surface"
 steward = "root"
@@ -984,6 +998,15 @@ severity = "P1"
 verification = "manual"
 evidence_file = "plan/roadmap.md"
 anchor = "GitHub"
+
+[[invariant]]
+id = "desktop-release-identity"
+steward = "chirp_desktop"
+statement = "macOS desktop releases sign with the documented Developer ID identity and notarize only when the release secrets are present."
+severity = "P1"
+verification = "manual"
+evidence_file = "prototypes/chirp_desktop/RELEASING.md"
+anchor = "Developer ID Application: Lawrence Lane (P7MTH6R43K)"
 
 [[invariant]]
 id = "plan-live-hierarchy"
