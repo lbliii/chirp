@@ -160,6 +160,7 @@ jobs:
           examples/standalone/islands_swap/test_browser_smoke.py
           examples/chirpui/islands_shell/test_browser_smoke.py
           examples/chirpui/contacts_shell/test_browser_smoke.py
+          examples/chirpui/forum_shell/test_browser_smoke.py
           examples/standalone/optimistic_apply/test_browser_smoke.py
           examples/standalone/orrery/test_browser_smoke.py
           examples/standalone/sse_reconnect/test_browser_smoke.py
@@ -646,4 +647,4 @@ jobs:
           PYTHON_GIL: "0"
           CHIRP_CAPABILITY_LANE: "chirp-ui-compat-shells"
         run: |
-          uv run pytest examples/chirpui/contacts_shell examples/chirpui/forum_shell examples/chirpui/pages_shell --ignore=examples/chirpui/contacts_shell/test_browser_smoke.py -q --tb=short --timeout=60 -m "not slow"
+          uv run pytest examples/chirpui/contacts_shell examples/chirpui/forum_shell examples/chirpui/pages_shell --ignore=examples/chirpui/contacts_shell/test_browser_smoke.py --ignore=examples/chirpui/forum_shell/test_browser_smoke.py -q --tb=short --timeout=60 -m "not slow"

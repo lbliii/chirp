@@ -16,7 +16,7 @@ sys.modules.pop("forum_store", None)
 
 from forum_store import reset_store, store
 
-app = App(AppConfig(template_dir=PAGES_DIR, debug=True))
+app = App(AppConfig(template_dir=PAGES_DIR, debug=True, htmx=True))
 use_chirp_ui(app)
 app.register_oob_region(
     "unread_count_oob",

@@ -43,18 +43,18 @@
   },
   "root": ".",
   "scanned_files": 233,
-  "files_with_findings": 33,
-  "total_findings": 138,
+  "files_with_findings": 34,
+  "total_findings": 139,
   "categories": {
     "ext": 38,
     "inheritance": 12,
-    "old-event": 35,
+    "old-event": 36,
     "removed-attr": 28,
     "removed-header": 2,
     "renamed-attr": 23
   },
   "surfaces": {
-    "examples": 97,
+    "examples": 98,
     "framework": 36,
     "tests": 5
   },
@@ -85,6 +85,13 @@
       "line": 192,
       "category": "renamed-attr",
       "message": "hx-disable \u2192 rename to hx-ignore (hx-disable now means 'disable during request')",
+      "surface": "examples"
+    },
+    {
+      "path": "examples/chirpui/forum_shell/pages/_layout.html",
+      "line": 22,
+      "category": "old-event",
+      "message": "old event name \"htmx:configRequest\" \u2192 \"htmx:config:request\"",
       "surface": "examples"
     },
     {
