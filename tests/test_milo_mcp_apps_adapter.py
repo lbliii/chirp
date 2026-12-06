@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 from milo import CLI, MCPAppToolMeta
 
-from chirp import App, ConfigurationError
+from chirp import App, AppConfig, CheckResult, ConfigurationError, ContractCheckSnapshot
 from chirp.ext.milo import MiloMCPAppBinding, use_milo
 
 
@@ -394,6 +394,43 @@ class TestMiloMCPAppAdapter:
         app.freeze()
 
         assert calls == 0
+
+    def test_bindings_become_available_after_startup_validation(self, tmp_path: Path) -> None:
+        (tmp_path / "tools.html").write_text(
+            "{% block inspect_tool %}<main>{{ title }}</main>{% endblock %}",
+            encoding="utf-8",
+        )
+        app = App(AppConfig(template_dir=tmp_path, debug=True))
+        adapter = use_milo(app, _configured_cli(), allowlist=("inspect",))
+        calls = 0
+        validated = False
+
+        def context() -> dict[str, str]:
+            nonlocal calls
+            calls += 1
+            return {"title": "Inspection"}
+
+        adapter.bind("inspect", template="tools.html", block="inspect_tool", context=context)
+
+        def check(_snapshot: ContractCheckSnapshot, _result: CheckResult) -> None:
+            nonlocal validated
+            with pytest.raises(RuntimeError, match="Cannot modify the app"):
+                adapter.bind("inspect", template="tools.html", block="other", context=context)
+            with pytest.raises(RuntimeError, match=r"not available until.*frozen"):
+                _ = adapter.bindings
+            with pytest.raises(RuntimeError, match="requires a frozen Chirp app"):
+                adapter.render_resource("inspect")
+            assert calls == 0
+            validated = True
+
+        app.register_contract_check(check)
+        app.freeze()
+
+        assert validated
+        assert calls == 0
+        assert [binding.operation_id for binding in adapter.bindings] == ["inspect"]
+        assert adapter.render_resource("inspect") == "<main>Inspection</main>"
+        assert calls == 1
 
     def test_concurrent_freeze_publishes_one_snapshot(self) -> None:
         app = App()

@@ -1,4 +1,4 @@
-"""ASGI lifespan and worker lifecycle coordination."""
+"""App registration, runtime publication, ASGI lifespan and worker lifecycle."""
 
 import contextlib
 import inspect
@@ -15,6 +15,16 @@ from .state import MutableAppState
 
 if TYPE_CHECKING:
     from chirp.app import App
+
+
+def ensure_registration_open(app: App) -> None:
+    """Apply App's registration guard to a setup operation on an extension."""
+    app._check_not_frozen()
+
+
+def is_runtime_published(app: App) -> bool:
+    """Return whether freeze completed successfully, without starting or waiting for it."""
+    return app._runtime_state.frozen
 
 
 async def _run_hook(hook: Callable[..., Any]) -> None:

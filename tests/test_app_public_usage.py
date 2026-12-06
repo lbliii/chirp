@@ -29,7 +29,9 @@ def _assert_public_app_usage(root: Path) -> None:
     assert not violations, "\n".join(violations)
 
 
-@pytest.mark.parametrize("module", ["ext/chirp_ui.py", "skill/mount.py", "cli/_shapes_codegen.py"])
+@pytest.mark.parametrize(
+    "module", ["ext/chirp_ui.py", "ext/milo.py", "skill/mount.py", "cli/_shapes_codegen.py"]
+)
 def test_integrations_use_app_interfaces(module: str) -> None:
     root = Path(__file__).resolve().parents[1]
     assert not _private_app_accesses(root, Path("src/chirp") / module)

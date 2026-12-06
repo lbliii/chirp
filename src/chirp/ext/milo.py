@@ -12,6 +12,7 @@ import inspect
 from collections.abc import Awaitable, Callable, Iterable, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from functools import partial
 from typing import TYPE_CHECKING, Any
 
 from chirp.errors import ConfigurationError
@@ -281,6 +282,8 @@ def use_milo(
     allowlist: Iterable[str],
 ) -> MiloMCPAppAdapter:
     """Register the lazy Chirp-to-Milo MCP Apps adapter for one application."""
+    from chirp.app.lifecycle import ensure_registration_open, is_runtime_published
+
     milo_cli_type = _load_milo_cli()
     if not isinstance(cli, milo_cli_type):
         msg = "use_milo() requires a milo.CLI instance owned by the caller."
@@ -299,8 +302,8 @@ def use_milo(
     adapter = MiloMCPAppAdapter(
         cli,
         allowlist=normalized,
-        check_not_frozen=app._check_not_frozen,
-        is_frozen=lambda: app._runtime_state.frozen,
+        check_not_frozen=partial(ensure_registration_open, app),
+        is_frozen=partial(is_runtime_published, app),
     )
     app.register_domain(adapter)
     return adapter
