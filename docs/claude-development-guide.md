@@ -246,6 +246,9 @@ def my_check(snapshot, result):
     components = snapshot.extras["components"]  # → ["card", "modal"]
 ```
 
+Setup code can read one value with `app.get_contract_check_data("components", ())`
+and continue registering checks. The default applies only when the key is absent.
+
 ### Severity overrides
 
 ```python

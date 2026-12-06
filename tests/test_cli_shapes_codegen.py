@@ -12,8 +12,8 @@ Two modes, both proven here:
 
 All names are NEUTRAL public examples (``Board`` / ``BoardView`` / ``Card`` /
 ``Member``) per the Public-Safe filter. ``resolve_app`` is monkeypatched at its
-source module (``chirp.cli._resolve``) so the audit runs against an in-test fake
-app without importing a real module.
+source module (``chirp.cli._resolve``) so the audit runs against an in-test App
+without importing a user module.
 """
 
 from __future__ import annotations
@@ -21,10 +21,13 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import pytest
 
+from chirp import App
 from chirp.cli._shapes_codegen import run_shapes_codegen
+from chirp.contracts import check_hypermedia_surface
 from chirp.data import register_shape, shape
 
 # A module whose dataclass fields are a SUPERSET of an explicit-column SELECT's
@@ -172,20 +175,14 @@ def _register_known_shape() -> None:
     register_shape("CodegenBoardDetail", _CodegenBoardDetail)
 
 
-def _fake_app(surface_contracts: dict[str, str]) -> SimpleNamespace:
-    """A minimal app shape exposing ``_mutable_state.contract_check_data``."""
-    return SimpleNamespace(
-        _mutable_state=SimpleNamespace(contract_check_data={"surface_contracts": surface_contracts})
-    )
-
-
 class TestShapesCodegenAudit:
     def test_audit_reports_drift_and_exits_nonzero(
         self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
     ) -> None:
         """A surface name with no backing Shape is reported; exit code is non-zero."""
         _register_known_shape()
-        app = _fake_app({"board-page": "CodegenBoardDetial"})  # typo -> drift
+        app = App()
+        app.set_contract_check_data("surface_contracts", {"board-page": "CodegenBoardDetial"})
         monkeypatch.setattr("chirp.cli._resolve.resolve_app", lambda _import: app)
 
         with pytest.raises(SystemExit) as exc_info:
@@ -194,28 +191,53 @@ class TestShapesCodegenAudit:
         assert exc_info.value.code != 0
         out = capsys.readouterr().out
         assert "CodegenBoardDetial" in out
-        # The reused L2 logic offers the closest-match suggestion.
-        assert "CodegenBoardDetail" in out
+        assert "Did you mean 'CodegenBoardDetail'?" in out
+        (issue,) = (
+            issue
+            for issue in check_hypermedia_surface(app).issues
+            if issue.category == "shapecheck"
+        )
+        assert issue.message in out
+        assert issue.details
+        assert issue.details in out
 
     def test_audit_clean_registry_exits_zero(
         self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
     ) -> None:
-        """A surface name that resolves to a registered Shape exits 0."""
+        """Audit reads only surface contracts and filters out malformed entries."""
         _register_known_shape()
-        app = _fake_app({"board-page": "CodegenBoardDetail"})  # exists
+        app = App()
+        app.set_contract_check_data(
+            "surface_contracts",
+            {"board-page": "CodegenBoardDetail", 1: "MissingShape", "malformed": 2},
+        )
         monkeypatch.setattr("chirp.cli._resolve.resolve_app", lambda _import: app)
 
-        with pytest.raises(SystemExit) as exc_info:
+        with (
+            patch.object(
+                App,
+                "get_contract_check_data",
+                autospec=True,
+                side_effect=App.get_contract_check_data,
+            ) as lookup,
+            pytest.raises(SystemExit) as exc_info,
+        ):
             run_shapes_codegen(_audit_args("app:app"))
 
         assert exc_info.value.code == 0
-        assert "no Shape drift" in capsys.readouterr().out
+        assert "1 surface contract(s), no Shape drift." in capsys.readouterr().out
+        assert {call.args[1] for call in lookup.call_args_list} == {"surface_contracts"}
+
+        app.set_contract_check_data("surface_contracts", {"new-page": "CodegenBoardDetail"})
+        assert app.get_contract_check_data("surface_contracts") == {
+            "new-page": "CodegenBoardDetail"
+        }
 
     def test_audit_no_surface_contracts_exits_zero(
         self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
     ) -> None:
         """An app with no surface_contracts registered has nothing to audit -> 0."""
-        app = _fake_app({})
+        app = App()
         monkeypatch.setattr("chirp.cli._resolve.resolve_app", lambda _import: app)
 
         with pytest.raises(SystemExit) as exc_info:

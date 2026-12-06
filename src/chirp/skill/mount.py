@@ -353,11 +353,9 @@ def _register_skill_contract(app: App, description: SkillContractRecord) -> None
     """Append skill descriptors and register ``skill_contract`` once per app."""
     from chirp.contracts.rules_skill_contract import SkillContractCheck
 
-    extras = getattr(app._mutable_state, "contract_check_data", {})
-    existing = list(extras.get("skills", ()))
-    existing.append(description)
-    app.set_contract_check_data("skills", tuple(existing))
-    if extras.get("_skill_contract_registered"):
+    existing = app.get_contract_check_data("skills", ())
+    app.set_contract_check_data("skills", (*existing, description))
+    if app.get_contract_check_data("_skill_contract_registered"):
         return
     app.register_contract_check(SkillContractCheck(app))
     app.set_contract_check_data("_skill_contract_registered", True)

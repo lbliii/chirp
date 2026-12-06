@@ -5,12 +5,13 @@ from __future__ import annotations
 import json
 from dataclasses import FrozenInstanceError, replace
 from typing import Any
+from unittest.mock import patch
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from chirp import App
-from chirp.contracts.rules_skill_contract import SkillContractRecord
+from chirp.contracts.rules_skill_contract import SkillContractCheck, SkillContractRecord
 from chirp.skill import (
     Envelope,
     Manifest,
@@ -97,6 +98,36 @@ def test_use_skill_registers_the_public_description() -> None:
     use_skill(app, skill)
     record = app._contract_check_snapshot().extras["skills"][0]
     assert record.version == "from-description"
+
+
+def test_use_skill_appends_declarations_and_registers_one_check() -> None:
+    first = Skill("first", version="1.0", key_id="first")
+    second = Skill("second", version="2.0", key_id="second")
+
+    def handler() -> str:
+        return "ok"
+
+    first.tool("first_tool")(handler)
+    second.tool("second_tool")(handler)
+
+    app = App()
+    with (
+        patch.object(
+            App, "get_contract_check_data", autospec=True, side_effect=App.get_contract_check_data
+        ) as lookup,
+        patch.object(
+            App, "register_contract_check", autospec=True, side_effect=App.register_contract_check
+        ) as register,
+    ):
+        use_skill(app, first)
+        use_skill(app, second)
+
+    assert {call.args[1] for call in lookup.call_args_list} == {
+        "skills",
+        "_skill_contract_registered",
+    }
+    assert app.get_contract_check_data("skills") == (first.description, second.description)
+    assert [type(call.args[1]) for call in register.call_args_list] == [SkillContractCheck]
 
 
 @pytest.mark.issue(970)

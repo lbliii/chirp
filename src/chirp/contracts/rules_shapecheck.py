@@ -783,7 +783,7 @@ def _binding_read_fields(
     return read_fields, read_accessor
 
 
-def _check_registry_drift(
+def check_shape_registry_drift(
     surface_contracts: Mapping[str, Any],
     registry: Mapping[str, type],
 ) -> list[ContractIssue]:
@@ -988,7 +988,7 @@ def _check_shapecheck(snapshot: ContractCheckSnapshot) -> list[ContractIssue]:
 
     # --- Registry drift (#166, ERROR) -- runs with or without any extras. ---
     if isinstance(surface_contracts, dict):
-        issues.extend(_check_registry_drift(surface_contracts, registry))
+        issues.extend(check_shape_registry_drift(surface_contracts, registry))
 
     # Shapes this app actually uses (for the scope-injectability check): every
     # surface-contract target that resolves to a real registered Shape. Route

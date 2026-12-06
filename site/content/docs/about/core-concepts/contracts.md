@@ -151,6 +151,10 @@ def component_check(snapshot, result):
     components = snapshot.extras["components"]  # → ["card", "modal"]
 ```
 
+During setup, `app.get_contract_check_data("components", ())` returns the registered
+object itself without freezing the app. A missing key returns the supplied default, or
+`None` if omitted. A key explicitly set to `None` still returns `None`.
+
 ### Overriding a category's severity
 
 Chirp captures your category overrides together with your registered checks.

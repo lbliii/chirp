@@ -12,7 +12,7 @@ Two jobs, both incremental and non-destructive by design:
 2. **Day-one audit (``--audit``).** Load an app's ``surface_contracts`` registry
    (set via ``app.set_contract_check_data("surface_contracts", {...})``) and
    report every surface name with no backing Shape — REUSING the L2 registry-drift
-   logic (:func:`chirp.contracts.rules_shapecheck._check_registry_drift`), never a
+   logic (:func:`chirp.contracts.rules_shapecheck.check_shape_registry_drift`), never a
    second copy. Exit non-zero when drift is found (CI-friendly), 0 otherwise.
 
 The SELECT parsing reuses :func:`chirp._internal.sql_projection.parse_select_columns`
@@ -35,6 +35,8 @@ if TYPE_CHECKING:
     import ast
     from collections.abc import Callable
     from pathlib import Path
+
+    from chirp.app import App
 
 
 def run_shapes_codegen(args: argparse.Namespace) -> None:
@@ -65,7 +67,7 @@ def _run_audit(args: argparse.Namespace) -> int:
 
     Loads the app at ``args.path`` (an import string, e.g. ``myapp:app``), reads
     its ``surface_contracts`` contract-check data, and reuses the L2
-    :func:`~chirp.contracts.rules_shapecheck._check_registry_drift` against the
+    :func:`~chirp.contracts.rules_shapecheck.check_shape_registry_drift` against the
     live :func:`~chirp.data.shape_registry`. Returns ``1`` when any drift is found
     (so CI fails), ``0`` when clean. The drift detection — including the
     closest-match suggestion — is exactly what ``app.check()`` runs; the audit is
@@ -74,7 +76,7 @@ def _run_audit(args: argparse.Namespace) -> int:
     import sys
 
     from chirp.cli._resolve import resolve_app
-    from chirp.contracts.rules_shapecheck import _check_registry_drift
+    from chirp.contracts.rules_shapecheck import check_shape_registry_drift
     from chirp.data import shape_registry
 
     try:
@@ -89,7 +91,7 @@ def _run_audit(args: argparse.Namespace) -> int:
         return 0
 
     registry = shape_registry()
-    issues = _check_registry_drift(surface_contracts, registry)
+    issues = check_shape_registry_drift(surface_contracts, registry)
     if not issues:
         print(f"OK — {len(surface_contracts)} surface contract(s), no Shape drift.")
         return 0
@@ -102,19 +104,9 @@ def _run_audit(args: argparse.Namespace) -> int:
     return 1
 
 
-def _app_surface_contracts(app: object) -> dict[str, str]:
-    """Return the app's ``surface_contracts`` contract-check data (or ``{}``).
-
-    The data is stored via ``app.set_contract_check_data("surface_contracts",
-    {...})``; it lives on the app's mutable state. Only ``str -> str`` entries are
-    kept (the same shape the drift checker consumes), so a malformed registry
-    never crashes the audit.
-    """
-    state = getattr(app, "_mutable_state", None)
-    data = getattr(state, "contract_check_data", None)
-    if not isinstance(data, dict):
-        return {}
-    raw = data.get("surface_contracts", {})
+def _app_surface_contracts(app: App) -> dict[str, str]:
+    """Read the declared surface-to-Shape names, ignoring malformed entries."""
+    raw = app.get_contract_check_data("surface_contracts")
     if not isinstance(raw, dict):
         return {}
     return {k: v for k, v in raw.items() if isinstance(k, str) and isinstance(v, str)}

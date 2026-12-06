@@ -186,13 +186,17 @@ class TestExecution:
         assert order == ["first", "second", "third"]
 
 
-class TestSetContractCheckData:
-    """Tests for app.set_contract_check_data()."""
-
-    def test_set_data_before_freeze(self, tmp_path):
+class TestContractCheckData:
+    def test_single_key_lookup_before_and_after_freeze(self, tmp_path):
         app = App(AppConfig(template_dir=str(tmp_path)))
-        app.set_contract_check_data("key", "value")
-        assert app._mutable_state.contract_check_data["key"] == "value"
+        missing = object()
+        assert app.get_contract_check_data("key") is None
+        assert app.get_contract_check_data("key", missing) is missing
+        app.set_contract_check_data("key", None)
+        assert app.get_contract_check_data("key", missing) is None
+        app.set_contract_check_data("key", "updated")
+        app.freeze()
+        assert app.get_contract_check_data("key") == "updated"
 
     def test_set_data_after_freeze_raises(self, tmp_path):
         app = App(AppConfig(template_dir=str(tmp_path)))

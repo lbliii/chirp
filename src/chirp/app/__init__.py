@@ -984,6 +984,13 @@ class App:
         self._check_not_frozen()
         self._mutable_state.contract_check_data[key] = value
 
+    def get_contract_check_data(self, key: str, default: Any = None) -> Any:
+        """Read one registered contract value without compiling or freezing the app.
+
+        Return the stored object itself, including ``None``, or *default* if the key is absent.
+        """
+        return self._mutable_state.contract_check_data.get(key, default)
+
     def override_contract_severity(self, category: str, severity: Severity) -> None:
         """Override the severity of all contract issues in *category*.
 
