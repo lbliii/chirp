@@ -38,6 +38,7 @@ if TYPE_CHECKING:
     from chirp.realtime.signal_backplane import _SignalBackplaneDescriptor
     from chirp.realtime.signals import SignalRegistry
     from chirp.settings.registry import SettingsRegistry
+    from chirp.templating.navigation_swap import SwapAttrs
 
 
 @dataclass(slots=True)
@@ -297,6 +298,7 @@ class RuntimeAppState:
     discovered_routes: list[Any] = field(default_factory=list)
     route_layout_chains: dict[str, Any] = field(default_factory=dict)
     swap_scope_map: dict[str, str] = field(default_factory=dict)
+    builtin_swap_attrs: SwapAttrs | None = None
     routes_by_name: Any = None
     route_name_collisions: dict[str, list[Route]] = field(default_factory=dict)
     debug_wiring: RuntimeDebugWiring = field(default_factory=RuntimeDebugWiring)

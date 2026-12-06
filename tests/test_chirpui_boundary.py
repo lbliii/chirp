@@ -35,6 +35,8 @@ from chirp import (  # noqa: E402
     Template,
 )
 from chirp.ext.chirp_ui import use_chirp_ui  # noqa: E402
+from chirp.middleware.csrf import CSRFMiddleware, get_csrf_token  # noqa: E402
+from chirp.middleware.sessions import SessionConfig, SessionMiddleware  # noqa: E402
 from chirp.testing import TestClient  # noqa: E402
 
 # ---------------------------------------------------------------------------
@@ -227,6 +229,31 @@ class TestChirpOnly:
 class TestChirpUIIntegration:
     """Tests with use_chirp_ui(app) active — if A passes and B fails,
     ChirpUI broke it."""
+
+    @pytest.mark.parametrize("with_middleware", [False, True])
+    @pytest.mark.parametrize("app_token", ["", "app-token"], ids=["fallback", "app-global"])
+    async def test_csrf_helper_precedence(
+        self, tmp_path: Path, app_token: str, with_middleware: bool
+    ):
+        (tmp_path / "csrf.html").write_text("{{ csrf_token() }}|{{ request_token }}")
+        app = App(config=AppConfig(template_dir=tmp_path))
+        if app_token:
+            app.template_global("csrf_token")(lambda: app_token)
+        use_chirp_ui(app)
+        if with_middleware:
+            app.add_middleware(SessionMiddleware(SessionConfig(secret_key="test-secret")))
+            app.add_middleware(CSRFMiddleware())
+
+        @app.route("/")
+        def index():
+            return Template("csrf.html", request_token=get_csrf_token() if with_middleware else "")
+
+        async with TestClient(app) as client:
+            resp = await client.get("/")
+        assert resp.status == 200
+        rendered, request_token = resp.text.split("|")
+        assert bool(request_token) == with_middleware
+        assert rendered == (app_token or request_token)
 
     async def test_contextvar_survives_chirpui_middleware(self):
         """ContextVar set in worker startup is visible through ChirpUI middleware."""

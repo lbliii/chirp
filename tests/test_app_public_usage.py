@@ -1,4 +1,4 @@
-"""Runnable examples and generated projects teach the supported App interface."""
+"""Protect App boundaries in examples, generated projects and migrated integrations."""
 
 from pathlib import Path
 
@@ -6,6 +6,15 @@ import pytest
 
 from chirp.cli import main
 from scripts.private_api_ratchet import scan_source
+
+
+def _private_app_accesses(root: Path, path: Path) -> list[str]:
+    findings = scan_source((root / path).read_text(encoding="utf-8"), str(path))
+    return [
+        f"{path}:{finding.line} uses {finding.symbol}"
+        for finding in findings
+        if finding.symbol.startswith(("chirp.App._", "chirp.app.App._"))
+    ]
 
 
 def _assert_public_app_usage(root: Path) -> None:
@@ -16,13 +25,14 @@ def _assert_public_app_usage(root: Path) -> None:
             continue
         if any(part.startswith(".") or part == "tests" for part in path.parts):
             continue
-        findings = scan_source(file.read_text(encoding="utf-8"), str(path))
-        violations.extend(
-            f"{path}:{finding.line} uses {finding.symbol}"
-            for finding in findings
-            if finding.symbol.startswith(("chirp.App._", "chirp.app.App._"))
-        )
+        violations.extend(_private_app_accesses(root, path))
     assert not violations, "\n".join(violations)
+
+
+@pytest.mark.parametrize("module", ["ext/chirp_ui.py", "skill/mount.py", "cli/_shapes_codegen.py"])
+def test_integrations_use_app_interfaces(module: str) -> None:
+    root = Path(__file__).resolve().parents[1]
+    assert not _private_app_accesses(root, Path("src/chirp") / module)
 
 
 def test_copyable_examples_use_public_app_interfaces() -> None:

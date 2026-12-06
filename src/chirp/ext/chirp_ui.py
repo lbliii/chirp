@@ -16,6 +16,7 @@ import importlib
 import re
 from collections.abc import Callable
 from dataclasses import replace
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -217,6 +218,7 @@ def use_chirp_ui(
     import chirp_ui
     from kida import PackageLoader
 
+    from chirp.app.template_globals import published_swap_attrs, registered_template_global
     from chirp.middleware.static import StaticFiles
 
     # Explicit template root — chirp-ui is never ambiently discovered from
@@ -237,8 +239,7 @@ def use_chirp_ui(
 
     chirp_ui.register_filters(app)
     if hasattr(app, "template_global"):
-        template_globals = getattr(getattr(app, "_mutable_state", None), "template_globals", {})
-        current_csrf_token = template_globals.get("csrf_token")
+        current_csrf_token = registered_template_global(app, "csrf_token")
         if current_csrf_token is None or getattr(current_csrf_token, "__module__", "").startswith(
             "chirp_ui"
         ):
@@ -254,29 +255,8 @@ def use_chirp_ui(
             pass
 
         if make_route_link_attrs_fn is not None:
-            from chirp.templating.navigation_swap import make_swap_attrs
-
-            swap_helper_cache: dict[str, Any] = {}
-
-            def _swap_resolver(href: str, *, hx_boost: bool = True) -> dict[str, str]:
-                runtime = app._runtime_state
-                router = runtime.router
-                registry = runtime.fragment_target_registry
-                if not runtime.frozen or router is None or registry is None:
-                    return {}
-                helper = swap_helper_cache.get("swap_attrs")
-                if helper is None:
-                    helper = make_swap_attrs(
-                        route_layout_chains=runtime.route_layout_chains,
-                        router=router,
-                        fragment_target_registry=registry,
-                        swap_scope_map=runtime.swap_scope_map,
-                    )
-                    swap_helper_cache["swap_attrs"] = helper
-                return helper(href, hx_boost=hx_boost)
-
             app.template_global("route_link_attrs")(
-                make_route_link_attrs_fn(swap_resolver=_swap_resolver)
+                make_route_link_attrs_fn(swap_resolver=partial(published_swap_attrs, app))
             )
     app.add_middleware(StaticFiles(directory=str(chirp_ui.static_path()), prefix=prefix))
     app.add_middleware(_ChirpUIAppThemeInject(prefix))

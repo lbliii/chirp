@@ -10,7 +10,7 @@ import logging
 import posixpath
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Protocol
 
 from chirp.pages.types import LayoutChain, LayoutInfo
 from chirp.templating.fragment_target_registry import FragmentTargetRegistry
@@ -280,13 +280,17 @@ def resolve_navigation_swap(
     )
 
 
+class SwapAttrs(Protocol):
+    def __call__(self, href: str, *, hx_boost: bool = True) -> dict[str, str]: ...
+
+
 def make_swap_attrs(
     *,
     route_layout_chains: Mapping[str, Any],
     router: Any | None,
     fragment_target_registry: FragmentTargetRegistry,
     swap_scope_map: Mapping[str, str],
-) -> Any:
+) -> SwapAttrs:
     """Build the template global ``swap_attrs(href, *, hx_boost=True)``."""
 
     def swap_attrs(href: str, *, hx_boost: bool = True) -> dict[str, str]:

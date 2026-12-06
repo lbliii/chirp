@@ -1,9 +1,18 @@
 """End-to-end tests for route-scoped shell actions in mounted pages apps."""
 
+import asyncio
+import re
+from dataclasses import replace
 from pathlib import Path
+from unittest.mock import Mock
+
+import pytest
 
 from chirp import App, AppConfig
+from chirp.app.diagnostics import probe_page
+from chirp.app.template_globals import registered_template_global
 from chirp.ext.chirp_ui import use_chirp_ui
+from chirp.templating import navigation_swap
 from chirp.testing import TestClient
 
 
@@ -172,3 +181,49 @@ class TestShellActionsMountedPages:
             )
             assert "Reply" not in archived_response.text
             assert "New thread" not in archived_response.text
+
+    @pytest.mark.parametrize("custom_swap_attrs", [False, True], ids=["default", "override"])
+    async def test_route_link_attrs_reuses_compiled_navigation_resolver(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, custom_swap_attrs: bool
+    ) -> None:
+        make_swap_attrs = Mock(wraps=navigation_swap.make_swap_attrs)
+        monkeypatch.setattr(navigation_swap, "make_swap_attrs", make_swap_attrs)
+        app = _create_shell_actions_app(tmp_path)
+
+        assert registered_template_global(app, "route_link_attrs")("/forum/thread") == {}
+        assert make_swap_attrs.call_count == 0
+        app.template_global("thread_href")(lambda: "/forum/thread")
+        if custom_swap_attrs:
+            app.template_global("swap_attrs")(lambda href: {"hx-target": "#custom"})
+
+        (tmp_path / "pages" / "forum" / "page.html").write_text(
+            "{% block content %}"
+            '<a id="route-link" href="{{ thread_href() }}" '
+            "{{ route_link_attrs(thread_href()) | html_attrs }}>Thread</a>"
+            '<a id="swap-link" href="{{ thread_href() }}" '
+            "{{ swap_attrs(thread_href()) | html_attrs }}>Thread</a>"
+            "{% end %}",
+            encoding="utf-8",
+        )
+
+        # A startup check can render pages after compilation but before freeze publishes them.
+        expected_target = "#custom" if custom_swap_attrs else "#body"
+
+        def check_links_during_freeze(app: App) -> None:
+            probe = asyncio.run(probe_page(app, "/forum"))
+            assert probe.status == 200
+            assert re.search(r'<a id="route-link" href="/forum/thread"\s*>', probe.text)
+            assert re.search(rf'<a id="swap-link"[^>]* hx-target="{expected_target}"', probe.text)
+
+        app.bind_config(replace(app.config, skip_contract_checks=False))
+        monkeypatch.setattr(App, "_run_debug_checks", check_links_during_freeze)
+        await asyncio.to_thread(app.freeze)
+        compiled_resolvers = make_swap_attrs.call_count
+        async with TestClient(app) as client:
+            response = await client.get("/forum")
+
+        assert response.status == 200
+        assert re.search(r'<a id="route-link"[^>]* hx-target="#body"', response.text)
+        assert re.search(rf'<a id="swap-link"[^>]* hx-target="{expected_target}"', response.text)
+        assert compiled_resolvers == 1
+        assert make_swap_attrs.call_count == 1
