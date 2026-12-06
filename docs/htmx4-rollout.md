@@ -80,6 +80,8 @@ persists the edit and redirects to the filtered directory.
 
 On htmx 2.0.10, opening a board and then its thread loaded two more documents. Forum Shell on managed 4.0.2 keeps its original shell for both clicks. One reply mentioning two characters creates one post and raises the shell unread count from seven to eight. Both mentions persist on a fresh visit. Posting also works with JavaScript disabled. [Chromium test](../examples/chirpui/forum_shell/test_browser_smoke.py)
 
+On htmx 2.0.10, dragging a step changed the recipe order but discarded text being typed in the Add form. On managed 4.0.2, the same drop sends one CSRF-protected POST and keeps the original input and its draft. The step list and preview agree after reload, and adding or removing a step updates the count. [Chromium test](../examples/chirpui/sortable_reorder/test_browser_smoke.py)
+
 ## Pounce dependency
 
 Chirp requires `bengal-pounce>=0.9.3` from PyPI. Version 0.9.3 fixes the HTTP/1.1 stall when a browser reuses a stylesheet connection for a finite SSE stream. The generated SSE browser test checks the greeting and terminal event on one subscription with both htmx 4.0.2 and the 2.0.10 rollback. [Pounce 0.9.3](https://pypi.org/project/bengal-pounce/0.9.3/) · [Keep-alive fix](https://github.com/lbliii/pounce/pull/328)
@@ -102,8 +104,9 @@ python scripts/htmx4_upgrade_check.py . --check docs/audits/htmx4-default-invent
 
 | Matches | Scope and disposition |
 | ---: | --- |
-| 69 | ChirpUI examples using their existing shell and client integration. The layout-owned pins and their legacy wiring remain compatibility examples. |
+| 68 | ChirpUI examples using their existing shell and client integration. The layout-owned pins and their legacy wiring remain compatibility examples. |
 | 2 | Forum Shell uses the compatibility event for the chirp-ui CSRF listener. Its reply form explicitly selects the thread target inside the boosted shell. |
+| 1 | Sortable Reorder adapts the chirp-ui CSRF compatibility event for managed 4.0.2. Chromium checks the CSRF header and form token on a real drop. |
 | 1 | Contacts Shell adapts the htmx 2 compatibility event for the CSRF listener in the chirp-ui 0.11.4 shell. |
 | 2 | Contacts Shell scopes directory requests inside the boosted shell. Its filters and inline editing controls select the directory fragment explicitly. |
 | 2 | Contacts and Contacts Shell use native 4.0.2 `hx-disable` to disable their Add controls during submission. |

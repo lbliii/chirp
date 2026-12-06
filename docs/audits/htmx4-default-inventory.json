@@ -48,8 +48,8 @@
   "categories": {
     "ext": 38,
     "inheritance": 12,
-    "old-event": 36,
-    "removed-attr": 28,
+    "old-event": 37,
+    "removed-attr": 27,
     "removed-header": 2,
     "renamed-attr": 23
   },
@@ -578,10 +578,10 @@
       "surface": "examples"
     },
     {
-      "path": "examples/chirpui/sortable_reorder/pages/page.html",
-      "line": 25,
-      "category": "removed-attr",
-      "message": "hx-disinherit is removed \u2192 not needed (inheritance is explicit in v4)",
+      "path": "examples/chirpui/sortable_reorder/pages/_layout.html",
+      "line": 20,
+      "category": "old-event",
+      "message": "old event name \"htmx:configRequest\" \u2192 \"htmx:config:request\"",
       "surface": "examples"
     },
     {

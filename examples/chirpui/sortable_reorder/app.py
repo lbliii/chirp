@@ -21,13 +21,13 @@ if "store" in sys.modules:
 
 from store import add_step, get_steps, remove_step, reorder_steps, reset
 
-from chirp import App, AppConfig, Fragment, Request, use_chirp_ui
+from chirp import OOB, App, AppConfig, Fragment, Request, use_chirp_ui
 from chirp.middleware.csrf import CSRFConfig, CSRFMiddleware
 from chirp.middleware.sessions import SessionConfig, SessionMiddleware
 
 PAGES_DIR = Path(__file__).parent / "pages"
 
-config = AppConfig(template_dir=PAGES_DIR, alpine=True, debug=True)
+config = AppConfig(template_dir=PAGES_DIR, htmx=True, debug=True)
 app = App(config=config)
 
 use_chirp_ui(app)
@@ -42,6 +42,19 @@ app.add_middleware(CSRFMiddleware(CSRFConfig()))
 
 reset()
 app.mount_pages(str(PAGES_DIR))
+
+
+def _updated_steps(request: Request) -> Fragment | OOB:
+    steps = get_steps()
+    if not request.is_htmx:
+        return Fragment("page.html", "recipe_content", steps=steps)
+    return OOB(
+        Fragment("page.html", "step_list", steps=steps),
+        Fragment("page.html", "step_count", target="step-count", swap="innerHTML", steps=steps),
+        Fragment(
+            "page.html", "step_preview", target="recipe-preview", swap="innerHTML", steps=steps
+        ),
+    )
 
 
 @app.route("/steps", methods=["POST"], name="steps.add")
@@ -62,8 +75,7 @@ async def delete_step_route(request: Request):
     step_id = int(form.get("step_id") or "0")
     if step_id:
         remove_step(step_id)
-    steps = get_steps()
-    return Fragment("page.html", "recipe_content", steps=steps)
+    return _updated_steps(request)
 
 
 @app.route("/reorder", methods=["POST"], name="reorder")
@@ -72,8 +84,7 @@ async def reorder_route(request: Request):
     from_idx = int(form.get("from_idx") or "0")
     to_idx = int(form.get("to_idx") or "0")
     reorder_steps(from_idx, to_idx)
-    steps = get_steps()
-    return Fragment("page.html", "recipe_content", steps=steps)
+    return _updated_steps(request)
 
 
 if __name__ == "__main__":
