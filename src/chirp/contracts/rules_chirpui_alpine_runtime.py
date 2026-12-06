@@ -22,6 +22,7 @@ from contextvars import copy_context
 from typing import TYPE_CHECKING, Any
 
 from chirp.contracts.types import ContractIssue, Severity
+from chirp.errors import MethodNotAllowed, NotFound
 
 if TYPE_CHECKING:
     from chirp.app import App
@@ -56,6 +57,21 @@ def _run_probe(coro):
         return pool.submit(copy_context().run, asyncio.run, coro).result()
 
 
+def _probe_failure(path: str, severity: Severity, reason: str) -> list[ContractIssue]:
+    return [
+        ContractIssue(
+            severity=severity,
+            category="chirpui_alpine_runtime",
+            message=(
+                f"Alpine runtime probe failed because {reason}. "
+                "Set alpine_probe_path to a local GET route that returns HTTP 200 HTML "
+                "during startup and app.check()."
+            ),
+            route=path,
+        )
+    ]
+
+
 def check_chirpui_alpine_runtime(
     app: App,
     snapshot: ContractCheckSnapshot,
@@ -64,42 +80,63 @@ def check_chirpui_alpine_runtime(
     """Probe rendered HTML for missing chirp-ui Alpine runtime wiring."""
     from chirp.app.diagnostics import probe_page
 
-    if not snapshot.extras.get("chirpui_components"):
+    selected_path: str | None = snapshot.extras.get("chirpui_alpine_probe_path")
+    if selected_path is None and not snapshot.extras.get("chirpui_components"):
         return []
 
     try:
         import chirp_ui
     except ImportError:
-        return []
+        check_alpine_runtime = None
+    else:
+        check_alpine_runtime = getattr(chirp_ui, "check_alpine_runtime", None)
 
-    check_alpine_runtime = getattr(chirp_ui, "check_alpine_runtime", None)
+    severity = Severity.ERROR if bool(getattr(config, "debug", False)) else Severity.WARNING
     if check_alpine_runtime is None:
+        if selected_path is not None:
+            return _probe_failure(
+                selected_path, severity, "the chirp-ui runtime checker is unavailable"
+            )
         return []
 
-    probe_path: str | None = None
-    probe_result = None
-
-    for path in _probe_get_paths(snapshot):
+    if selected_path is not None:
+        router = snapshot.router
+        if router is None:
+            return _probe_failure(selected_path, severity, "the app has no compiled router")
         try:
-            status, html = _run_probe(probe_page(app, path))
+            router.match("GET", selected_path)
+        except NotFound:
+            return _probe_failure(selected_path, severity, "no GET route matches the path")
+        except MethodNotAllowed:
+            return _probe_failure(selected_path, severity, "the route does not accept GET")
+
+    paths = (selected_path,) if selected_path is not None else _probe_get_paths(snapshot)
+    for path in paths:
+        try:
+            response = _run_probe(probe_page(app, path))
+            html = response.text
         except Exception:
             _LOG.debug("chirp-ui Alpine runtime probe failed for %s", path, exc_info=True)
+            if selected_path is not None:
+                return _probe_failure(path, severity, "the GET probe raised an exception")
             continue
-        if status != 200:
+        if response.status != 200:
+            if selected_path is not None:
+                return _probe_failure(path, severity, f"the GET returned HTTP {response.status}")
             continue
-        runtime = check_alpine_runtime(html)
-        if runtime.factories_used:
-            probe_path = path
-            probe_result = runtime
+        if selected_path is not None:
+            media_type = response.content_type.partition(";")[0].strip().lower()
+            if media_type != "text/html":
+                return _probe_failure(path, severity, "the GET did not return text/html")
+        probe_result = check_alpine_runtime(html)
+        if probe_result.factories_used:
             break
-
-    if probe_path is None or probe_result is None:
+    else:
         return []
 
     if probe_result.ok and not probe_result.problems:
         return []
 
-    severity = Severity.ERROR if bool(getattr(config, "debug", False)) else Severity.WARNING
     details_parts: list[str] = []
     if probe_result.factories_used:
         details_parts.append("factories: " + ", ".join(sorted(probe_result.factories_used)))
@@ -121,7 +158,7 @@ def check_chirpui_alpine_runtime(
             severity=severity,
             category="chirpui_alpine_runtime",
             message=message,
-            route=probe_path,
+            route=path,
             details="; ".join(details_parts) if details_parts else None,
         )
     ]

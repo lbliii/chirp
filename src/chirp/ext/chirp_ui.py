@@ -160,6 +160,8 @@ def use_chirp_ui(
     app: App,
     prefix: str = "/static",
     strict: bool | Literal["auto"] | None = None,
+    *,
+    alpine_probe_path: str | None = None,
 ) -> None:
     """Register chirp-ui static files (CSS, themes) and filters with the app.
 
@@ -189,8 +191,29 @@ def use_chirp_ui(
     ``"auto"`` delegates to chirp-ui's ``CHIRP_UI_DEV`` env var so dev hosts
     opt in without code changes.
 
-    Raises ImportError if chirp-ui is not installed.
+    Set ``alpine_probe_path`` to a concrete local GET path for a representative
+    HTML page that is available without credentials and safe to render during
+    startup and ``app.check()``. The Alpine runtime check then probes only that page.
+    The default (``None``)
+    probes eligible GET routes until it finds a page using chirp-ui factories.
+
+    Raises ImportError if chirp-ui is not installed. Raises ValueError for an
+    invalid ``alpine_probe_path``.
     """
+    if alpine_probe_path is not None and (
+        not isinstance(alpine_probe_path, str)
+        or not alpine_probe_path.startswith("/")
+        or alpine_probe_path.startswith("//")
+        or any(
+            c in "?#{}<>\\" or c.isspace() or ord(c) < 32 or ord(c) == 127
+            for c in alpine_probe_path
+        )
+    ):
+        raise ValueError(
+            "alpine_probe_path must be a concrete local GET path such as '/dashboard', "
+            "without a query string, fragment, or route parameters."
+        )
+
     import chirp_ui
     from kida import PackageLoader
 
@@ -319,6 +342,8 @@ def use_chirp_ui(
 
     # Register chirp-ui contract checks so app.check() validates component imports
     # and reports design system surface.
+    if alpine_probe_path is not None:
+        app.set_contract_check_data("chirpui_alpine_probe_path", alpine_probe_path)
     _available = _discover_chirpui_components()
     if _available is not None:
         app.set_contract_check_data("chirpui_components", _available)
