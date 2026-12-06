@@ -51,6 +51,20 @@ PYTHONPATH=src python examples/standalone/ollama/app.py
 
 Open [http://localhost:8000](http://localhost:8000) and start chatting.
 
+If Ollama is down, or it is up but has no models, the page says what to run
+(`ollama serve` or `ollama pull llama3.2:3b`) and disables Send until a model
+is installed. The picker and the chat request then use that same installed model.
+
+### Desktop window
+
+The same `app` object can open in a macOS window. `[tool.chirp-desktop]` in
+this directory's `pyproject.toml` points `chirp-desktop` at `app:app`. A desktop
+launch serves the pinned htmx bundle from the app. `python app.py` still uses
+the CDN, because the template only emits `desktop_htmx()` after the desktop
+host registers it. Build commands, the dry-run plan, and what a Linux checkout
+cannot verify are in
+[prototypes/chirp_desktop/README.md](../../../prototypes/chirp_desktop/README.md).
+
 ## Tools available to the model
 
 | Tool | What it does |

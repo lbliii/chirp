@@ -1,0 +1,120 @@
+"""The macOS bundle plan is checkable without PyInstaller or Darwin."""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import pytest
+from chirp_desktop.build import build_bundle, plan_bundle
+from chirp_desktop.cli import main, read_project
+
+REPO = Path(__file__).resolve().parents[3]
+OLLAMA = REPO / "examples" / "standalone" / "ollama"
+INSPECTOR = REPO / "prototypes" / "csv_inspector"
+SMOKE = REPO / "prototypes" / "chirp_desktop" / "checks" / "ollama_window.py"
+
+
+def test_ollama_plan_packages_the_example_and_local_assets() -> None:
+    project = read_project(OLLAMA)
+    assert project.kind == "app"
+    assert (project.module, project.attribute) == ("app", "app")
+    assert project.name == "Chirp Ollama Chat"
+    assert project.bundle_id == "dev.chirp.ollama-chat"
+    plan = plan_bundle(project, SMOKE)
+    assert plan.output == OLLAMA / "dist" / "Chirp Ollama Chat.app"
+    assert "from app import app as application" in plan.entry_source
+    assert "on_ready=verify" in plan.entry_source
+    assert "--smoke-test" in plan.entry_source
+    assert "--windowed" in plan.args
+    assert "--osx-bundle-identifier" in plan.args
+    assert "dev.chirp.ollama-chat" in plan.args
+    assert "--collect-data" in plan.args
+    assert "chirp_desktop" in plan.args
+    rendered = plan.format()
+    assert "dry-run" in rendered
+    assert "built only on Darwin" in rendered
+    template = next(item for item in project.resources if item.dest == "templates")
+    assert template.source == (OLLAMA / "templates").resolve()
+    assert f"{template.source}:templates" in plan.args
+
+
+def test_csv_inspector_plan_uses_its_own_entry_and_vendored_htmx() -> None:
+    project = read_project(INSPECTOR)
+    assert project.kind == "entry"
+    assert (project.module, project.attribute) == ("main", "main")
+    plan = plan_bundle(project)
+    assert plan.output.name == "Chirp CSV Inspector.app"
+    assert "from main import main" in plan.entry_source
+    assert "run_app" not in plan.entry_source
+    destinations = {resource.dest for resource in project.resources}
+    assert {"templates", "static", ".", "vendor/htmx-4.0.2"} <= destinations
+    vendor = next(item for item in project.resources if item.dest == "vendor/htmx-4.0.2")
+    assert (vendor.source / "dist" / "htmx.min.js").is_file()
+    assert f"{vendor.source}:vendor/htmx-4.0.2" in plan.args
+    with pytest.raises(ValueError, match="owns --smoke-test"):
+        plan_bundle(project, SMOKE)
+
+
+def test_build_on_this_host_refuses_to_pretend(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(sys, "platform", "linux")
+    project = read_project(OLLAMA)
+    with pytest.raises(ValueError, match="requires Darwin"):
+        build_bundle(project)
+
+
+def test_dry_run_prints_the_plan_without_pyinstaller(capsys: pytest.CaptureFixture[str]) -> None:
+    main(["build", "--project", str(OLLAMA), "--dry-run"])
+    captured = capsys.readouterr()
+    assert "Chirp Ollama Chat.app" in captured.out
+    assert "pyinstaller" in captured.out
+    assert captured.err == ""
+
+
+def test_rejects_a_project_that_escapes_its_directory(tmp_path: Path) -> None:
+    (tmp_path / "pyproject.toml").write_text(
+        """
+[tool.chirp-desktop]
+app = "app:app"
+name = "Notes"
+bundle-id = "com.example.notes"
+resources = ["../secrets"]
+""".strip(),
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="Resource must stay inside"):
+        read_project(tmp_path)
+
+
+def test_rejects_both_targets_and_a_bad_bundle_id(tmp_path: Path) -> None:
+    (tmp_path / "pyproject.toml").write_text(
+        """
+[tool.chirp-desktop]
+app = "app:app"
+entry = "main:main"
+name = "Notes"
+bundle-id = "not a bundle"
+""".strip(),
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="exactly one of app or entry"):
+        read_project(tmp_path)
+    (tmp_path / "pyproject.toml").write_text(
+        """
+[tool.chirp-desktop]
+app = "app:app"
+name = "Notes"
+bundle-id = "notes"
+""".strip(),
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="bundle-id"):
+        read_project(tmp_path)
+
+
+def test_missing_verify_is_rejected(tmp_path: Path) -> None:
+    script = tmp_path / "check.py"
+    script.write_text("def other(window):\n    return window\n", encoding="utf-8")
+    project = read_project(OLLAMA)
+    with pytest.raises(ValueError, match="verify\\(window\\)"):
+        plan_bundle(project, script)

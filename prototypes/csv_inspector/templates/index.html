@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CSV Inspector</title>
+  <meta name="htmx-config" content='{"includeIndicatorCSS":false}'>
+  <link rel="stylesheet" href="/static/inspector.css">
+  <script defer src="/vendor/htmx-4.0.2/dist/htmx.min.js"></script>
+  <script defer src="/static/inspector.js"></script>
+</head>
+<body>
+<header class="app-bar"><span class="grid-icon" aria-hidden="true"></span> CSV Inspector</header>
+{% block workspace %}
+<main id="workspace" hx-disinherit="hx-select hx-target">
+  {% if error %}<p role="alert" class="message warning">{{ error }}</p>{% end %}
+  {% if notice %}<p role="status" class="message">{{ notice }}</p>{% end %}
+  {% if not sheet %}
+  <section class="welcome">
+    <h1>Inspect a CSV</h1>
+    <p>Check for missing values and uneven rows. Edit a field and export a corrected copy.</p>
+  </section>
+  {% end %}
+  <div class="{{ 'file-bar' if sheet else 'empty-file' }}">
+    {% if sheet %}<h1>{{ sheet.name }}</h1>{% end %}
+    <form action="/import" method="post" enctype="multipart/form-data" class="file-form"
+          hx-post="/import" hx-target="#workspace" hx-swap="outerHTML">
+      <label class="file-target">
+        <input type="file" name="csv" accept=".csv,text/csv" required aria-label="Choose CSV file">
+        {% if sheet %}<span>Open another CSV</span>{% else %}
+        <span class="file-symbol" aria-hidden="true">CSV</span>
+        <strong>Drop a CSV file here</strong><span class="button primary">Choose file</span>
+        <small>UTF-8 · Up to 2 MiB · 5,000 rows</small>
+        {% end %}
+      </label>
+      <noscript><button>Inspect selected file</button></noscript>
+      <span class="opening" role="status"><progress aria-label="Checking file"></progress> Checking rows…</span>
+    </form>
+    {% if not sheet %}
+    <form action="/sample" method="post" hx-post="/sample" hx-target="#workspace" hx-swap="outerHTML">
+      <button class="text-button">Open sample</button>
+    </form>
+    {% end %}
+  </div>
+  {% if sheet %}
+  <div class="stats">
+    <div><span>Data rows</span><strong>{{ sheet.rows | length }}</strong></div>
+    <div><span>Columns</span><strong>{{ sheet.header | length }}</strong></div>
+    <div class="{{ 'flag' if issue_count else 'pass' }}"><span>Flagged rows</span><strong>{{ issue_count }}</strong></div>
+  </div>
+  {% if fields %}
+  <section class="editor" aria-labelledby="edit-title">
+    <h2 id="edit-title">Edit row {{ selected }}</h2>
+    <form method="post" action="/rows/{{ selected }}?filter={{ filter_name }}&amp;page={{ page_number }}"
+          hx-post="/rows/{{ selected }}?filter={{ filter_name }}&amp;page={{ page_number }}" hx-target="#workspace" hx-swap="outerHTML">
+      <input type="hidden" name="version" value="{{ sheet.version }}">
+      <div class="fields">
+      {% for label, value in fields %}
+        <label>{{ label }}
+          <textarea name="cell" maxlength="4096" rows="2">
+{{ value }}</textarea>
+        </label>
+      {% end %}
+      </div>
+      {% if fields | length > sheet.header | length %}<p>Move any values you want to keep into the named columns, then clear the extra fields.</p>{% end %}
+      <div class="editor-actions"><button class="primary">Save row</button>
+        <a class="text-button" href="/?filter={{ filter_name }}&amp;page={{ page_number }}" hx-get="/?filter={{ filter_name }}&amp;page={{ page_number }}" hx-target="#workspace" hx-swap="outerHTML">Cancel</a>
+      </div>
+    </form>
+  </section>
+  {% end %}
+  <div class="toolbar">
+    <nav aria-label="Filter rows" class="filters">
+      <a href="/" hx-get="/" hx-target="#workspace" hx-swap="outerHTML" {% if not only_issues %}aria-current="true"{% end %}>All rows</a>
+      <a href="/?filter=issues" hx-get="/?filter=issues" hx-target="#workspace" hx-swap="outerHTML" {% if only_issues %}aria-current="true"{% end %}>Flagged</a>
+    </nav>
+    <form method="post" action="/export" hx-target="#workspace" hx-swap="outerHTML" {% if native_save %}hx-post="/export"{% end %}>
+      <input type="hidden" name="version" value="{{ sheet.version }}">
+      <button class="primary" {% if issue_count %}disabled title="Resolve flagged rows to export"{% end %}>Export CSV</button>
+    </form>
+  </div>
+  {% if rows %}
+  <div class="table-viewport" tabindex="0" aria-label="CSV rows">
+    <table>
+      <thead><tr><th scope="col">Row</th><th scope="col">Check</th>
+        {% for label in sheet.header %}<th scope="col">{{ label }}</th>{% end %}
+      </tr></thead>
+      <tbody>
+      {% for row in rows %}
+      <tr>
+        <th scope="row"><a aria-label="Edit row {{ row.number }}" href="/?edit={{ row.number }}&amp;filter={{ filter_name }}&amp;page={{ page_number }}"
+              hx-get="/?edit={{ row.number }}&amp;filter={{ filter_name }}&amp;page={{ page_number }}" hx-target="#workspace" hx-swap="outerHTML">{{ row.number }}</a></th>
+        <td><span class="status {{ 'flag' if row.issue else 'pass' }}">{{ row.issue or 'Valid' }}</span></td>
+        {% for cell in row.cells %}<td class="cell" title="{{ cell }}">{{ cell if cell else '—' }}</td>{% end %}
+      </tr>
+      {% end %}
+      </tbody>
+    </table>
+  </div>
+  {% elif only_issues %}<p class="empty-state">All rows passed the checks.</p>
+  {% else %}<p class="empty-state">This CSV contains column headers and no data rows.</p>{% end %}
+  <div class="footer"><span>Select a row number to edit. Export a copy to keep your changes.</span>
+  {% if pages > 1 %}<nav aria-label="Pages">
+    {% if page_number > 1 %}<a href="/?filter={{ filter_name }}&amp;page={{ page_number - 1 }}" hx-get="/?filter={{ filter_name }}&amp;page={{ page_number - 1 }}" hx-target="#workspace" hx-swap="outerHTML">Previous</a>{% end %}
+    <span>Page {{ page_number }} of {{ pages }}</span>
+    {% if page_number < pages %}<a href="/?filter={{ filter_name }}&amp;page={{ page_number + 1 }}" hx-get="/?filter={{ filter_name }}&amp;page={{ page_number + 1 }}" hx-target="#workspace" hx-swap="outerHTML">Next</a>{% end %}
+  </nav>{% end %}
+  </div>
+  {% end %}
+</main>
+{% endblock %}
+</body>
+</html>
