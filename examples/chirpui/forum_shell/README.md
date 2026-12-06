@@ -11,7 +11,7 @@ It demonstrates:
 - mounted page-directory routing
 - `Page.mounted(...)`
 - named route reversal with `url_for(...)`
-- app-shell layout contracts
+- app-shell layout contracts and persistent navigation with managed htmx 4.0.2
 - `FormContract` on mounted POST routes
 - `form_from()` with repeated `list[int]` fields
 - a narrow `JSONResponse` data island for mention search
@@ -37,7 +37,7 @@ Interesting paths:
 - `/boards` renders the mounted page shell.
 - `/boards/ic` swaps the board list/detail area under the shell.
 - `/boards/ic/threads/market-rain` posts replies, binds repeated mention ids, and updates the
-  unread count with an OOB fragment.
+  unread count with an OOB fragment. The same form renders the updated thread with JavaScript disabled.
 - `/mentionables/search?q=jun` returns the JSON data island used by mention search.
 
 Contract proof:
@@ -48,3 +48,6 @@ Contract proof:
   and `#page-root`, not a full document.
 - reply tests assert repeated fields bind through `form_from()` and OOB updates
   target the shell unread count.
+- Chromium follows the board and thread links, submits a reply with two mentions,
+  and verifies the same shell element stays mounted, both mentions persist, and the unread
+  count increases by one. The browser tests serve pinned scripts from local fixtures.

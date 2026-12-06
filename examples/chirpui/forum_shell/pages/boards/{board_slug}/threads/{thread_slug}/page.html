@@ -25,11 +25,14 @@
   </section>
 
   {% block reply_form %}
+  {# The reply replaces the thread without inheriting the shell outlet selector. #}
   <form id="reply-form"
         class="forum-reply"
         action="{{ url_for('boards.board_slug.threads.thread_slug', board_slug=thread.board_slug, thread_slug=thread.slug) }}"
         method="post"
         hx-post="{{ url_for('boards.board_slug.threads.thread_slug', board_slug=thread.board_slug, thread_slug=thread.slug) }}"
+        hx-boost="false"
+        hx-select=""
         hx-target="#thread-page"
         hx-swap="outerHTML">
     <label>

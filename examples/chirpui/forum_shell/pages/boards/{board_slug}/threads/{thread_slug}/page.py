@@ -47,7 +47,10 @@ async def post(request: Request, thread_slug: str):
     )
     template = "boards/{board_slug}/threads/{thread_slug}/page.html"
     context = _context(thread_slug)
+    page = Page.mounted(template, **context)
+    if not request.is_htmx:
+        return page
     return OOB(
-        Page.mounted(template, **context),
+        page,
         Fragment("_layout.html", "unread_count_oob", target="forum-unread-count", **context),
     )

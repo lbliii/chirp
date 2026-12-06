@@ -43,7 +43,16 @@ class TestForumShell:
         assert_has_id(response, "page-root")
         assert "Rain over the night market" in response.text
 
-    async def test_reply_binds_mentions_and_updates_unread_oob(self, example_app) -> None:
+    @pytest.mark.issue(689)
+    @pytest.mark.parametrize(
+        "headers",
+        [
+            {"HX-Request": "true", "HX-Target": "thread-page"},
+            {"HX-Request": "true", "HX-Target": "main#thread-page", "HX-Request-Type": "partial"},
+        ],
+        ids=["legacy", "managed"],
+    )
+    async def test_reply_binds_mentions_and_updates_unread_oob(self, example_app, headers) -> None:
         async with TestClient(example_app) as client:
             response = await client.post(
                 "/boards/ic/threads/market-rain",
@@ -52,7 +61,7 @@ class TestForumShell:
                     "body": "Theo steps out of the rain.",
                     "mention_ids": ["1", "3"],
                 },
-                headers={"HX-Request": "true", "HX-Target": "thread-page"},
+                headers=headers,
             )
         assert response.status == 200
         assert_no_full_document(response)
@@ -60,6 +69,7 @@ class TestForumShell:
         assert "Mara Vale" in response.text
         assert "Juniper Cross" in response.text
         assert_oob_targets(response, "forum-unread-count")
+        assert 'id="forum-unread-count" hx-swap-oob="innerHTML">8 unread' in response.text
 
     async def test_mention_search_returns_json_data_island(self, example_app) -> None:
         async with TestClient(example_app) as client:
