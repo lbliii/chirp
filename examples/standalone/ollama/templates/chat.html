@@ -27,10 +27,8 @@
     }
     .site-header .model-select:focus { outline: none; border-color: #8b5cf6; }
     .site-header .model-select option { background: #1e293b; color: #e2e8f0; }
-    .site-header .model-badge {
-      font-size: 0.7rem; color: #a78bfa; background: rgba(139,92,246,0.15);
-      padding: 0.15rem 0.5rem; border-radius: 0.25rem; font-family: "SF Mono", Menlo, monospace;
-    }
+    .provider-status { padding: 0.75rem 1.25rem; color: #f9deb2; background: #332a20; }
+    .provider-status a { margin-left: .5rem; color: inherit; }
     .site-header .tagline { font-size: 0.75rem; color: #64748b; margin-left: auto; }
     .live-badge {
       display: inline-flex; align-items: center; gap: 0.35rem;
@@ -226,22 +224,23 @@
   <div class="site-header">
     <h1>Ollama Chat</h1>
     {% if models %}
-    <select class="model-select" name="model" id="model-selector"
+    <select class="model-select" name="model" id="model-selector" aria-label="Ollama model"
             hx-post="{{ url_for('model.set') }}" hx-target="#model-confirm" hx-swap="innerHTML">
       {% for m in models %}
       <option value="{{ m }}" {% if m == model %}selected{% end %}>{{ m }}</option>
       {% endfor %}
     </select>
     <span id="model-confirm"></span>
-    {% else %}
-    <span class="model-badge">{{ model }}</span>
     {% end %}
     <span class="tagline">
       Local LLM with tool calling
-      <span class="live-badge"><span class="live-dot"></span> LIVE</span>
+      {% if models %}<span class="live-badge"><span class="live-dot"></span> LIVE</span>{% end %}
     </span>
   </div>
 
+  {% if setup_message ?? "" %}
+  <p class="provider-status" role="status">{{ setup_message }} <a href="/">Retry</a></p>
+  {% end %}
   <div class="columns">
     <!-- Chat panel -->
     <div class="chat-panel">
@@ -267,13 +266,13 @@
             hx-on::after:request="if (event.target === this &amp;&amp; event.detail.ctx.text.trim()) { this.elements.message.value = ''; document.getElementById('welcome')?.remove() }"
             hx-on::sse:after:connection="this.elements.message.value = ''; document.getElementById('welcome')?.remove()"
             hx-on:done="document.getElementById(event.detail.data)?.remove()">
-        <input type="text" name="message" placeholder="Ask me anything..." required autocomplete="off" autofocus>
+        <input type="text" name="message" placeholder="Ask me anything..." required autocomplete="off" {% if models %}autofocus{% else %}disabled{% end %}>
         <label class="stream-toggle" title="Token-by-token streaming">
           <input type="checkbox" name="stream" value="1" checked>
           <span class="toggle-track"><span class="toggle-thumb"></span></span>
           Stream
         </label>
-        <button type="submit">Send</button>
+        <button type="submit" {% if not models %}disabled{% end %}>Send</button>
         <button type="button" class="clear-btn"
                 hx-post="{{ url_for('chat.clear') }}" hx-target="#messages" hx-swap="innerHTML">Clear</button>
       </form>
@@ -354,5 +353,7 @@
 
   {% block empty_response %}
   {% end %}
+  {# Present only after chirp-desktop registers it. A normal python app.py launch keeps the CDN bundle. #}
+  {% if desktop_htmx is defined %}{{ desktop_htmx() | safe }}{% end %}
 </body>
 </html>

@@ -137,7 +137,7 @@ def _serve_stubbed_app(port: int, gates: Path) -> None:
     from chirp.tools.events import ToolCallEvent
 
     async def list_models(client):
-        return []
+        return [{"name": "test-model"}]
 
     async def agent_events(*, append_user, user_message):
         assert append_user

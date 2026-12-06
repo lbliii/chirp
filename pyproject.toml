@@ -186,6 +186,9 @@ ignore = [
 "__init__.py" = ["F401"]              # Allow unused imports in __init__ files (re-exports)
 "tests/**/*.py" = ["S101", "S104", "S105", "S106", "S107", "S603", "TRY301"] # Tests use asserts, test secrets, subprocess, raise-in-try
 "examples/**/*.py" = ["E402", "S101", "S105", "S106", "S107", "S307", "S311", "S608", "T20"] # Examples are demos
+"prototypes/**/test_*.py" = ["S101", "S104", "S105", "S106", "S603", "TRY301"] # Prototype tests assert behavior
+"prototypes/**/checks/**/*.py" = ["S101", "SLF001"] # Manual macOS smoke, not a pytest module
+"prototypes/csv_inspector/smoke.py" = ["S101", "SLF001"]
 "benchmarks/**/*.py" = ["T20", "S101", "S603"] # Prints, asserts, subprocess in benchmarks
 "scripts/**/*.py" = ["T20", "S603", "S607"] # Scripts print, and may shell out to gh/git
 "src/chirp/cli/**/*.py" = ["T20"]     # CLI commands use print for user output
@@ -255,8 +258,8 @@ invalid-method-override = "ignore"
 # =============================================================================
 
 [tool.pytest.ini_options]
-testpaths = ["tests", "examples"]
-pythonpath = ["src"]
+testpaths = ["tests", "examples", "prototypes"]
+pythonpath = ["src", "prototypes/chirp_desktop"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 python_files = ["test_*.py"]

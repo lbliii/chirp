@@ -114,13 +114,20 @@ class TestRoutes:
             assert "Ollama Chat" in response.text
             assert "Say something" in response.text
 
-    async def test_index_shows_model_badge(self, example_app, monkeypatch) -> None:
+    async def test_index_explains_empty_model_library(self, example_app, monkeypatch) -> None:
         import httpx
 
-        _install_mock_transport(monkeypatch, lambda _: httpx.Response(200, json={"models": []}))
+        models: list[dict[str, str]] = []
+        _install_mock_transport(monkeypatch, lambda _: httpx.Response(200, json={"models": models}))
         async with TestClient(example_app) as client:
             response = await client.get("/")
-            assert '<span class="model-badge">llama3.2:3b</span>' in response.text
+            assert "ollama pull llama3.2:3b" in response.text
+            assert '<a href="/">Retry</a>' in response.text
+            assert "disabled>Send</button>" in response.text
+            models.append({"name": "installed"})
+            recovered = await client.get("/")
+            assert '<option value="installed" selected>' in recovered.text
+            assert "disabled>Send</button>" not in recovered.text
 
     async def test_index_has_stream_toggle(self, example_app) -> None:
         async with TestClient(example_app) as client:
@@ -149,6 +156,45 @@ class TestRoutes:
             assert '<option value="example-model"' in response.text
             assert "hx-vals=" not in response.text
 
+    async def test_picker_and_chat_use_the_same_installed_model(self, example_app, monkeypatch):
+        import httpx
+
+        sent_models: list[str] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            if request.url.path == "/api/tags":
+                return httpx.Response(200, json={"models": [{"name": "first"}, {"name": "second"}]})
+            body = json.loads(request.content)
+            sent_models.append(body["model"])
+            if body.get("stream"):
+                payload = {"choices": [{"delta": {"content": "ok"}}]}
+                content = f"data: {json.dumps(payload)}\n\ndata: [DONE]\n"
+                return httpx.Response(200, content=content.encode())
+            return httpx.Response(200, json=_openai_complete(content="ok"))
+
+        _install_mock_transport(monkeypatch, handler)
+        form = {"content-type": "application/x-www-form-urlencoded"}
+        async with TestClient(example_app) as client:
+            for name in ("first", "second"):
+                if name == "second":
+                    await client.post("/model", body=b"model=second", headers=form)
+                page = await client.get("/")
+                assert f'<option value="{name}" selected>' in page.text
+                await client.post("/chat", body=b"message=Hello", headers=form)
+                await client.fragment("/chat/complete")
+                assert sent_models[-2:] == [name, name]
+                sent_models.clear()
+
+    async def test_index_explains_a_bad_model_list(self, example_app, monkeypatch) -> None:
+        import httpx
+
+        _install_mock_transport(monkeypatch, lambda _: httpx.Response(200, json={"models": "nope"}))
+        async with TestClient(example_app) as client:
+            response = await client.get("/")
+            assert response.status == 200
+            assert "invalid model list" in response.text
+            assert "disabled>Send</button>" in response.text
+
     async def test_clear_resets_conversation(self, example_app) -> None:
         async with TestClient(example_app) as client:
             response = await client.post("/clear")
@@ -166,7 +212,7 @@ class TestRoutes:
             assert example_module._get_model() == "qwen3:8b"
 
     async def test_index_falls_back_without_ollama(self, example_app, monkeypatch) -> None:
-        """When Ollama is unreachable, the index still renders with a static badge."""
+        """Tell the reader how to start Ollama when discovery cannot reach it."""
         import httpx
 
         def handler(request: httpx.Request) -> httpx.Response:
@@ -177,7 +223,10 @@ class TestRoutes:
         async with TestClient(example_app) as client:
             response = await client.get("/")
             assert response.status == 200
-            assert "model-badge" in response.text
+            assert "Cannot reach Ollama" in response.text
+            assert "ollama serve" in response.text
+            assert "disabled>Send</button>" in response.text
+            assert " LIVE</span>" not in response.text
 
 
 # -------------------------------------------------------------------------

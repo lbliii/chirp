@@ -14,6 +14,9 @@ Requires:
 Run:
     ollama serve        # in one terminal
     python app.py       # in another
+
+The index page names the command to run when Ollama is unreachable or has no
+models. A macOS window uses the same app object; see prototypes/chirp_desktop.
 """
 
 import contextvars
@@ -62,8 +65,15 @@ SYSTEM_PROMPT = (
 )
 
 
-def _get_model() -> str:
+def _get_model(installed: list[str] | None = None) -> str:
+    """Return the selected model, or the first installed one when it is missing."""
+    global _model, _agent, _agent_model
     with _model_lock:
+        if installed and _model not in installed:
+            _model = installed[0]
+            # AgentRun captured the previous model name.
+            _agent = None
+            _agent_model = None
         return _model
 
 
@@ -167,9 +177,13 @@ def _get_client() -> httpx.AsyncClient:
 
 
 async def ollama_list_models(client: httpx.AsyncClient) -> list[dict[str, Any]]:
-    response = await client.get("/api/tags")
+    """List installed models. Fail fast so a desktop window does not sit on a hung server."""
+    response = await client.get("/api/tags", timeout=3.0)
     response.raise_for_status()
-    return response.json().get("models", [])
+    models = response.json()["models"]
+    if not isinstance(models, list):
+        raise TypeError("Ollama /api/tags models was not a list.")
+    return models
 
 
 # ---------------------------------------------------------------------------
@@ -242,18 +256,26 @@ def format_args(args: dict) -> str:
 @app.route("/")
 async def index():
     history = await _visible_history()
+    models: list[str] = []
+    setup_message = ""
     try:
-        client = _get_client()
-        raw_models = await ollama_list_models(client)
-        model_names = [m["name"] for m in raw_models]
-    except Exception:
-        model_names = []
+        raw_models = await ollama_list_models(_get_client())
+        models = [str(entry["name"]) for entry in raw_models]
+        if not models:
+            setup_message = f"Install a model with ollama pull {DEFAULT_MODEL}."
+    except httpx.RequestError:
+        setup_message = "Cannot reach Ollama. Open Ollama or start ollama serve."
+    except httpx.HTTPStatusError as exc:
+        setup_message = f"Ollama returned HTTP {exc.response.status_code}. Check the server."
+    except ValueError, KeyError, TypeError:
+        setup_message = f"Ollama returned an invalid model list. Check the server at {OLLAMA_BASE}."
 
     return Template(
         "chat.html",
         history=history,
-        model=_get_model(),
-        models=model_names,
+        model=_get_model(models),
+        models=models,
+        setup_message=setup_message,
     )
 
 
