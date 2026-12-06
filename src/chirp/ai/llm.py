@@ -259,11 +259,13 @@ class LLM:
         )
         token_count = 0
         try:
-            async for token in self._stream_raw(
+            async for kind, text in self._stream_raw(
                 messages, system=system, max_tokens=max_t, temperature=temp
             ):
+                if kind == "thinking" or not text:
+                    continue
                 token_count += 1
-                yield token
+                yield text
         except BaseException as exc:
             if scope is not None:
                 scope.close(error=exc, tokens_out=token_count or None)
@@ -365,11 +367,13 @@ class LLM:
         )
         token_count = 0
         try:
-            async for token in self._stream_raw(
+            async for kind, text in self._stream_raw(
                 messages, system=system, max_tokens=max_t, temperature=temp
             ):
+                if not text:
+                    continue
                 token_count += 1
-                yield TokenEvent(text=token)
+                yield TokenEvent(text=text, kind="thinking" if kind == "thinking" else "content")
             yield DoneEvent(tokens_out=token_count or None)
         except AIError as exc:
             yield ErrorEvent(error=exc)
@@ -443,8 +447,11 @@ class LLM:
         system: str | None,
         max_tokens: int,
         temperature: float,
-    ) -> AsyncIterator[str]:
-        """Dispatch to provider-specific streaming."""
+    ) -> AsyncIterator[tuple[str, str]]:
+        """Dispatch to provider-specific streaming.
+
+        Yields ``(kind, text)``. ``kind`` is ``content`` or ``thinking``.
+        """
         if self._config.provider == "anthropic":
             async for token in anthropic_stream(
                 self._config,
@@ -453,20 +460,22 @@ class LLM:
                 temperature=temperature,
                 system=system,
             ):
-                yield token
+                if token:
+                    yield "content", token
             return
 
         if self._config.provider in _OPENAI_COMPAT_PROVIDERS:
             msgs = list(messages)
             if system:
                 msgs = [{"role": "system", "content": system}, *msgs]
-            async for token in openai_stream(
+            async for kind, token in openai_stream(
                 self._config,
                 msgs,
                 max_tokens=max_tokens,
                 temperature=temperature,
             ):
-                yield token
+                if token:
+                    yield kind, token
             return
 
         if self._config.provider == "gemini":
@@ -477,7 +486,8 @@ class LLM:
                 temperature=temperature,
                 system=system,
             ):
-                yield token
+                if token:
+                    yield "content", token
             return
 
         if self._config.provider == "bedrock":
@@ -488,7 +498,8 @@ class LLM:
                 temperature=temperature,
                 system=system,
             ):
-                yield token
+                if token:
+                    yield "content", token
             return
 
         msg = f"Unsupported provider: {self._config.provider}"

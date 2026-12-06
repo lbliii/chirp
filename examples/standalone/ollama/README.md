@@ -53,7 +53,12 @@ Open [http://localhost:8000](http://localhost:8000) and start chatting.
 
 If Ollama is down, or it is up but has no models, the page says what to run
 (`ollama serve` or `ollama pull llama3.2:3b`) and disables Send until a model
-is installed. The picker and the chat request then use that same installed model.
+is installed. When `llama3.2:3b` is not installed, the picker and the chat
+request use the smallest installed model (`/api/tags` `size`), not whichever
+one Ollama listed first. Sending a message shows `Loading <model>…`
+immediately, then `Thinking…` and any reasoning tokens the model streams. A
+failed or timed-out request is an error in the transcript.
+`OLLAMA_TIMEOUT` is the chat timeout in seconds (default 600).
 
 ### Desktop window
 
@@ -116,8 +121,9 @@ fragments rendered as `<hx-partial>` swaps. The form's `hx-sse:close="done"`
 closes the response stream when the server emits `done`. The activity panel
 keeps its own connection to `/feed` through `hx-sse:connect`.
 
-With streaming off, `POST /chat` returns the user bubble and a spinner. The
-spinner loads the complete Markdown reply from `GET /chat/complete`.
+With streaming off, `POST /chat` returns the user bubble and
+`Loading <model>…`. That node loads the complete Markdown reply from
+`GET /chat/complete`, or an error if the request fails.
 
 ## Testing
 
