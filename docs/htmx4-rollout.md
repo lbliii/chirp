@@ -82,6 +82,8 @@ On htmx 2.0.10, opening a board and then its thread loaded two more documents. F
 
 On htmx 2.0.10, dragging a step changed the recipe order but discarded text being typed in the Add form. On managed 4.0.2, the same drop sends one CSRF-protected POST and keeps the original input and its draft. The step list and preview agree after reload, and adding or removing a step updates the count. [Chromium test](../examples/chirpui/sortable_reorder/test_browser_smoke.py)
 
+LLM Playground on htmx 2.0.10 initialized two Alpine versions and left both cards showing “Generating…” after their streams completed. With managed 4.0.2 each card displays its own model’s output, even when the responses overlap, and closes its connection on completion. The theme toggle runs with one Alpine instance. Submitting a blank prompt starts no streams. [Chromium test](../examples/chirpui/llm_playground/test_browser_smoke.py)
+
 ## Pounce dependency
 
 Chirp requires `bengal-pounce>=0.9.3` from PyPI. Version 0.9.3 fixes the HTTP/1.1 stall when a browser reuses a stylesheet connection for a finite SSE stream. The generated SSE browser test checks the greeting and terminal event on one subscription with both htmx 4.0.2 and the 2.0.10 rollback. [Pounce 0.9.3](https://pypi.org/project/bengal-pounce/0.9.3/) · [Keep-alive fix](https://github.com/lbliii/pounce/pull/328)
@@ -96,7 +98,7 @@ uv run --locked python -c "from importlib.metadata import version; print(version
 
 ## Review the migration inventory
 
-The pinned 4.0.2 upgrade checker reports 139 matches across 34 of 233 scanned files. It consumes static HTML and JavaScript. Rendered-page tests also exercise Python-generated layouts, tool logs and conditional branches. Reproduce the inventory from the repository root:
+The pinned 4.0.2 upgrade checker reports 129 matches across 33 of 233 scanned files. It consumes static HTML and JavaScript. Rendered-page tests also exercise Python-generated layouts, tool logs and conditional branches. Reproduce the inventory from the repository root:
 
 ```sh
 python scripts/htmx4_upgrade_check.py . --check docs/audits/htmx4-default-inventory.json
@@ -104,7 +106,7 @@ python scripts/htmx4_upgrade_check.py . --check docs/audits/htmx4-default-invent
 
 | Matches | Scope and disposition |
 | ---: | --- |
-| 68 | ChirpUI examples using their existing shell and client integration. The layout-owned pins and their legacy wiring remain compatibility examples. |
+| 58 | ChirpUI examples using their existing shell and client integration. The layout-owned pins and their legacy wiring remain compatibility examples. |
 | 2 | Forum Shell uses the compatibility event for the chirp-ui CSRF listener. Its reply form explicitly selects the thread target inside the boosted shell. |
 | 1 | Sortable Reorder adapts the chirp-ui CSRF compatibility event for managed 4.0.2. Chromium checks the CSRF header and form token on a real drop. |
 | 1 | Contacts Shell adapts the htmx 2 compatibility event for the CSRF listener in the chirp-ui 0.11.4 shell. |

@@ -43,18 +43,18 @@
   },
   "root": ".",
   "scanned_files": 233,
-  "files_with_findings": 34,
-  "total_findings": 139,
+  "files_with_findings": 33,
+  "total_findings": 129,
   "categories": {
-    "ext": 38,
+    "ext": 32,
     "inheritance": 12,
     "old-event": 37,
-    "removed-attr": 27,
+    "removed-attr": 23,
     "removed-header": 2,
     "renamed-attr": 23
   },
   "surfaces": {
-    "examples": 98,
+    "examples": 88,
     "framework": 36,
     "tests": 5
   },
@@ -183,76 +183,6 @@
       "line": 5,
       "category": "inheritance",
       "message": "hx-swap needs :inherited suffix (descendant on line 23 has hx-get)",
-      "surface": "examples"
-    },
-    {
-      "path": "examples/chirpui/llm_playground/templates/playground.html",
-      "line": 11,
-      "category": "removed-attr",
-      "message": "hx-ext is removed \u2192 include extension scripts directly (no attribute needed in v4)",
-      "surface": "examples"
-    },
-    {
-      "path": "examples/chirpui/llm_playground/templates/playground.html",
-      "line": 11,
-      "category": "ext",
-      "message": "sse-connect \u2192 removed \u2014 use hx-sse:connect",
-      "surface": "examples"
-    },
-    {
-      "path": "examples/chirpui/llm_playground/templates/playground.html",
-      "line": 11,
-      "category": "ext",
-      "message": "sse-close \u2192 removed \u2014 use hx-sse:close",
-      "surface": "examples"
-    },
-    {
-      "path": "examples/chirpui/llm_playground/templates/playground.html",
-      "line": 11,
-      "category": "removed-attr",
-      "message": "hx-disinherit is removed \u2192 not needed (inheritance is explicit in v4)",
-      "surface": "examples"
-    },
-    {
-      "path": "examples/chirpui/llm_playground/templates/playground.html",
-      "line": 23,
-      "category": "ext",
-      "message": "sse-swap \u2192 removed \u2014 SSE now integrates with standard htmx request pipeline",
-      "surface": "examples"
-    },
-    {
-      "path": "examples/chirpui/llm_playground/templates/playground.html",
-      "line": 30,
-      "category": "removed-attr",
-      "message": "hx-ext is removed \u2192 include extension scripts directly (no attribute needed in v4)",
-      "surface": "examples"
-    },
-    {
-      "path": "examples/chirpui/llm_playground/templates/playground.html",
-      "line": 30,
-      "category": "ext",
-      "message": "sse-connect \u2192 removed \u2014 use hx-sse:connect",
-      "surface": "examples"
-    },
-    {
-      "path": "examples/chirpui/llm_playground/templates/playground.html",
-      "line": 30,
-      "category": "ext",
-      "message": "sse-close \u2192 removed \u2014 use hx-sse:close",
-      "surface": "examples"
-    },
-    {
-      "path": "examples/chirpui/llm_playground/templates/playground.html",
-      "line": 30,
-      "category": "removed-attr",
-      "message": "hx-disinherit is removed \u2192 not needed (inheritance is explicit in v4)",
-      "surface": "examples"
-    },
-    {
-      "path": "examples/chirpui/llm_playground/templates/playground.html",
-      "line": 42,
-      "category": "ext",
-      "message": "sse-swap \u2192 removed \u2014 SSE now integrates with standard htmx request pipeline",
       "surface": "examples"
     },
     {
