@@ -1,3 +1,10 @@
+## [0.11.1] — 2026-12-05
+
+### Fixed
+
+- ChirpUI applications can use `use_chirp_ui(app, alpine_probe_path="/search")` to check Alpine scripts on one representative page during startup and `app.check()`. This keeps diagnostics from invoking unrelated handlers that load data or start streams.
+
+
 ## [0.11.0] — 2026-12-05
 
 ### Added

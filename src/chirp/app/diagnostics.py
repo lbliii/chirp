@@ -17,6 +17,7 @@ if TYPE_CHECKING:
     from chirp.app import App
     from chirp.app.state import RuntimeAppState
     from chirp.contracts.types import CheckResult
+    from chirp.http.response import Response
     from chirp.routing.route import Route
     from chirp.templating.fragment_target_registry import FragmentTargetRegistry
 
@@ -70,7 +71,7 @@ def consume_probe_scope(runtime: RuntimeAppState, scope: Scope) -> bool:
     return False
 
 
-def probe_page(app: App, path: str) -> Coroutine[Any, Any, tuple[int, str]]:
+def probe_page(app: App, path: str) -> Coroutine[Any, Any, Response]:
     """Authorize one GET on the checking thread before it switches event loops."""
     validating = (
         app._runtime_state.contracts_ready
@@ -82,7 +83,7 @@ def probe_page(app: App, path: str) -> Coroutine[Any, Any, tuple[int, str]]:
     return _fetch_probe_page(app, path, validating=validating)
 
 
-async def _fetch_probe_page(app: App, path: str, *, validating: bool) -> tuple[int, str]:
+async def _fetch_probe_page(app: App, path: str, *, validating: bool) -> Response:
     from chirp.app.lifecycle import single_worker_lifespan
     from chirp.context import _app_runtime
     from chirp.security.audit import _isolated_security_event_sink
@@ -90,8 +91,7 @@ async def _fetch_probe_page(app: App, path: str, *, validating: bool) -> tuple[i
 
     client = TestClient(app)
     if not validating and app._mutable_state.ready:
-        response = await client.get(path)
-        return response.status, response.text
+        return await client.get(path)
     with _isolated_security_event_sink():
         try:
             if validating:
@@ -109,7 +109,7 @@ async def _fetch_probe_page(app: App, path: str, *, validating: bool) -> tuple[i
             registry = app._mutable_state.signal_registry
             if registry is not None:
                 registry.prepare_backplane()
-    return response.status, response.text
+    return response
 
 
 def route_table(app: App, *, discover: bool = False) -> tuple[Route, ...] | None:

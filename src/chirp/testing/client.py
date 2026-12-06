@@ -614,6 +614,13 @@ class TestClient:
         for name, value in (headers or {}).items():
             raw_headers.append((name.lower().encode("latin-1"), value.encode("latin-1")))
 
+        # Preserve the existing raw bytes for Latin-1 paths and encode paths
+        # outside that range as UTF-8. Routing receives the decoded path.
+        try:
+            raw_path = path_part.encode("latin-1")
+        except UnicodeEncodeError:
+            raw_path = path_part.encode("utf-8")
+
         # Build ASGI scope
         scope: dict[str, Any] = {
             "type": "http",
@@ -621,7 +628,7 @@ class TestClient:
             "http_version": "1.1",
             "method": method.upper(),
             "path": path_part,
-            "raw_path": path_part.encode("latin-1"),
+            "raw_path": raw_path,
             "query_string": query_string.encode("latin-1"),
             "root_path": "",
             "headers": raw_headers,
