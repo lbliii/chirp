@@ -42,30 +42,23 @@
     ]
   },
   "root": ".",
-  "scanned_files": 233,
-  "files_with_findings": 33,
-  "total_findings": 129,
+  "scanned_files": 234,
+  "files_with_findings": 30,
+  "total_findings": 126,
   "categories": {
     "ext": 32,
     "inheritance": 12,
-    "old-event": 37,
-    "removed-attr": 23,
+    "old-event": 35,
+    "removed-attr": 22,
     "removed-header": 2,
     "renamed-attr": 23
   },
   "surfaces": {
-    "examples": 88,
-    "framework": 36,
+    "examples": 84,
+    "framework": 37,
     "tests": 5
   },
   "findings": [
-    {
-      "path": "examples/chirpui/contacts_shell/pages/_layout.html",
-      "line": 22,
-      "category": "old-event",
-      "message": "old event name \"htmx:configRequest\" \u2192 \"htmx:config:request\"",
-      "surface": "examples"
-    },
     {
       "path": "examples/chirpui/contacts_shell/pages/contacts/page.html",
       "line": 20,
@@ -85,20 +78,6 @@
       "line": 192,
       "category": "renamed-attr",
       "message": "hx-disable \u2192 rename to hx-ignore (hx-disable now means 'disable during request')",
-      "surface": "examples"
-    },
-    {
-      "path": "examples/chirpui/forum_shell/pages/_layout.html",
-      "line": 22,
-      "category": "old-event",
-      "message": "old event name \"htmx:configRequest\" \u2192 \"htmx:config:request\"",
-      "surface": "examples"
-    },
-    {
-      "path": "examples/chirpui/forum_shell/pages/boards/{board_slug}/threads/{thread_slug}/page.html",
-      "line": 5,
-      "category": "removed-attr",
-      "message": "hx-disinherit is removed \u2192 not needed (inheritance is explicit in v4)",
       "surface": "examples"
     },
     {
@@ -508,13 +487,6 @@
       "surface": "examples"
     },
     {
-      "path": "examples/chirpui/sortable_reorder/pages/_layout.html",
-      "line": 20,
-      "category": "old-event",
-      "message": "old event name \"htmx:configRequest\" \u2192 \"htmx:config:request\"",
-      "surface": "examples"
-    },
-    {
       "path": "examples/standalone/chat/templates/chat.html",
       "line": 77,
       "category": "renamed-attr",
@@ -841,6 +813,13 @@
       "line": 60,
       "category": "old-event",
       "message": "old event name \"htmx:afterSettle\" \u2192 \"htmx:after:swap\"",
+      "surface": "framework"
+    },
+    {
+      "path": "src/chirp/templating/macros/chirp/compat/chirpui_csrf.html",
+      "line": 3,
+      "category": "old-event",
+      "message": "old event name \"htmx:configRequest\" \u2192 \"htmx:config:request\"",
       "surface": "framework"
     },
     {

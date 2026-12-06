@@ -98,7 +98,7 @@ uv run --locked python -c "from importlib.metadata import version; print(version
 
 ## Review the migration inventory
 
-The pinned 4.0.2 upgrade checker reports 129 matches across 33 of 233 scanned files. It consumes static HTML and JavaScript. Rendered-page tests also exercise Python-generated layouts, tool logs and conditional branches. Reproduce the inventory from the repository root:
+The pinned 4.0.2 upgrade checker reports 126 matches across 30 of 234 scanned files. It consumes static HTML and JavaScript. Rendered-page tests also exercise Python-generated layouts, tool logs and conditional branches. Reproduce the inventory from the repository root:
 
 ```sh
 python scripts/htmx4_upgrade_check.py . --check docs/audits/htmx4-default-inventory.json
@@ -107,9 +107,7 @@ python scripts/htmx4_upgrade_check.py . --check docs/audits/htmx4-default-invent
 | Matches | Scope and disposition |
 | ---: | --- |
 | 58 | ChirpUI examples using their existing shell and client integration. The layout-owned pins and their legacy wiring remain compatibility examples. |
-| 2 | Forum Shell uses the compatibility event for the chirp-ui CSRF listener. Its reply form explicitly selects the thread target inside the boosted shell. |
-| 1 | Sortable Reorder adapts the chirp-ui CSRF compatibility event for managed 4.0.2. Chromium checks the CSRF header and form token on a real drop. |
-| 1 | Contacts Shell adapts the htmx 2 compatibility event for the CSRF listener in the chirp-ui 0.11.4 shell. |
+| 1 | Contacts, Forum, and Sortable Reorder share a packaged adapter for the chirp-ui 0.11.4 CSRF listener. It passes the htmx 4 request headers to the compatibility event. |
 | 2 | Contacts Shell scopes directory requests inside the boosted shell. Its filters and inline editing controls select the directory fragment explicitly. |
 | 2 | Contacts and Contacts Shell use native 4.0.2 `hx-disable` to disable their Add controls during submission. |
 | 7 | Kanban uses native 4.0.2 `hx-disable` to disable Add and move controls during requests. |

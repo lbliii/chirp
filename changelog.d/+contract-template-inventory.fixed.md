@@ -1,1 +1,0 @@
-Built-in and custom contract checks now use the same template listing. Each check refreshes the listing and captures which names refer to the same file, so a file added or removed during a check cannot change its template count.

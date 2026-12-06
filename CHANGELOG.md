@@ -1,3 +1,278 @@
+## [0.11.0] — 2026-12-05
+
+### Added
+
+- **App-owned semantic tokens and theme selection** — `chirp new` scaffolds layered `static/css` (`tokens`, `base`, `components`, `patterns`, `pages`), root `data-theme` light/dark/system with cookie-backed preference, and progressive `theme.js` enhancement without Alpine, inline scripts, or a CSS-in-Python API (#858). ([#858](https://github.com/lbliii/chirp/issues/858))
+- `AppConfig.display` forwards an optional Pounce `DisplayConfig` through `app.run()`, `chirp run`, and the dev/production launchers as `ServerConfig.display`, so apps can supply typed startup identity without using slotted-App ambient hooks. ([#875](https://github.com/lbliii/chirp/issues/875))
+- **Architecture gap diagnostics** — private inspection now projects existing `dead` / `orphan` / `unreachable_block` findings, severity overrides as `suppressed` (never clean), and unproven/unobserved dynamic or behavioral gaps without promoting those categories to ERROR. ([#885](https://github.com/lbliii/chirp/issues/885))
+- Fresh-environment install and import smoke covers every supported dependency
+  resolution profile (decision #908) via `scripts/install_smoke.py` and the
+  dedicated `install-smoke` GitHub Actions workflow. Failures name the profile ID
+  and resolution path; ordinary `uv sync --group dev` stays unchanged. ([#910](https://github.com/lbliii/chirp/issues/910))
+- **Skill Envelope return type** — `chirp.skill.Envelope` is a frozen signed
+  result envelope (Ed25519). Handlers may return it; `negotiate()` emits the
+  wire JSON, and `verify_envelope()` detects tampering. Provisional submodule
+  API (not re-exported from top-level `chirp`). ([#969](https://github.com/lbliii/chirp/issues/969))
+- **Skill mount + Manifest** — `chirp.skill.Skill` / `use_skill(app, skill)`
+  mount `@skill.tool` handlers onto the app MCP registry with signed `Envelope`
+  results. `Manifest` serializes skill identity (name, semver, tools, public
+  key, provider-key names, content digest). Provisional submodule API. ([#970](https://github.com/lbliii/chirp/issues/970))
+- **Skill tool scope gate** — `@skill.tool(..., scopes=(...))` enforces
+  `AuthSpec(scopes=...)` via `enforce_auth` before the handler body. Scope denial
+  is mapped from `HTTPError(403)` to `ToolAuthError`; MCP `tools/call` turns that
+  into a JSON-RPC error and `authz.scope.denied` is audited. Declare scopes with
+  `app.register_scope`. ([#971](https://github.com/lbliii/chirp/issues/971))
+- App check category ``skill_contract`` flags unsigned skill tools, unknown
+  required scopes, scoped tools without AuthMiddleware, and incomplete
+  freeze-time manifests (registered by ``use_skill``). ([#972](https://github.com/lbliii/chirp/issues/972))
+- **Skill packaging** — optional `chirp[skill]` extra pulls `cryptography` for
+  Ed25519 envelopes. `chirp.skill` remains a provisional submodule API (documented
+  in `docs/public-api.md`, not re-exported from top-level `chirp`); `import chirp`
+  and `import chirp.skill` stay free of cryptography until sign/verify/mount. ([#973](https://github.com/lbliii/chirp/issues/973))
+- **Skill freeze-time manifest** — `use_skill` registers the skill as an app
+  domain; at `app.freeze()` an immutable `Manifest` is finalized with a
+  `content_digest` over tool schemas + template sources + public key. ([#974](https://github.com/lbliii/chirp/issues/974))
+- **Skill smoke harness** — `chirp.skill.smoke` runs a golden natural-language
+  corpus per tool and scores engine JSON against a faithful user answer
+  (Agentic-COBOL methodology). Refusal markers, capability catalogs, and
+  section-skips fail; a fixture skill proves the scorer. ([#975](https://github.com/lbliii/chirp/issues/975))
+- **Skill publish gate** — `chirp skill publish` (and `chirp.skill.publish.run_publish_gate`)
+  runs check + freeze + smoke and emits a pass/fail receipt; any failing stage
+  blocks publish. No registry upload. ([#976](https://github.com/lbliii/chirp/issues/976))
+- **`chirp new --skill`** — scaffold a secure-by-default signed skill app
+  (`skill.tool` + `use_skill`, Session/CSRF/SecurityHeaders, `CHIRP_SECRET_KEY`,
+  Railway config, and a sample `echo` tool). ([#980](https://github.com/lbliii/chirp/issues/980))
+- **Skill registry + discovery** — `chirp.skill.SkillRegistry` / `mount_skills(app, skills)`
+  store skills by name, mount each via `use_skill` onto one aggregated `/mcp`, and
+  expose a discovery route (default `/skills`) listing manifests. Provisional
+  submodule API. ([#981](https://github.com/lbliii/chirp/issues/981))
+- **Skill hypermedia console** — `chirp.skill.mount_console` registers browse +
+  detail pages (`Page`/`Fragment`) over a `SkillRegistry`, showing manifest,
+  contract summary, and smoke `ReliabilityScore`. Live-log and keystore hooks
+  are left for sibling issues. ([#982](https://github.com/lbliii/chirp/issues/982))
+- **Live invocation log** — `chirp.tools.tool_event_stream` /
+  `mount_invocation_log` bridge `ToolEventBus` into an `EventStream` of live-log
+  fragments (default `/invocations/live`). `mount_skills` wires the route by
+  default; pass `invocation_log_path=None` to disable. No historical persistence. ([#983](https://github.com/lbliii/chirp/issues/983))
+- **Env-var keystore + key-status** — `chirp.skill.EnvKeystore` resolves
+  provider keys from the environment by name (manifests declare names only).
+  The host-level `key-status` MCP tool reports presence without values and
+  runs a leak guard so secrets never enter Envelope/MCP responses.
+  Provisional submodule API. ([#984](https://github.com/lbliii/chirp/issues/984))
+- **Orrery Railway dogfood** — `examples/standalone/orrery` mounts N wrapped
+  skills (`gaze` / `resolve` / `star`) via `mount_skills` + `mount_console`,
+  serves aggregated `/mcp` + discovery, streams live invocations on `/`, and
+  ships `Dockerfile` / `railway.toml` for a Railway deploy. ([#985](https://github.com/lbliii/chirp/issues/985))
+- Add a pinned five-application private API ledger, explicit compatibility-shim ownership, offline classification checks, and a production-access ratchet with a bounded downstream audit workflow. ([#1053](https://github.com/lbliii/chirp/issues/1053))
+- **Canonical complex QUERY search** — a new standalone example demonstrates a JavaScript-disabled bookmarkable GET subset, an htmx-enhanced faceted QUERY body, full-page and named-block rendering from one Kida template, validation and malformed-content failures, empty/falsy results, and the explicit experimental compatibility boundary.
+- **Enhancement-tier compiler facts** — templates may declare `enhancement=` and `fallback=` literal block modifiers for Chirp's immutable internal graph. This preparation does not change rendering or emit new `app.check()` findings. The minimum `kida-templates` version is now 0.12.0.
+- **HTTP QUERY contracts** — `app.check()` now errors on statically detectable literal Fetch/`htmx.ajax()` route, method, media-type, and CORS mismatches; route inspection exposes normalized QUERY media ranges without executing handlers.
+- **Milo MCP App named-block resources** — `MiloMCPAppAdapter.render_resource()`
+  invokes the bound parameterless context provider per `ui://` read and renders
+  the existing Kida named block through `Fragment` / `App.render`, preserving
+  fail-loud `BlockNotFoundError` and rejecting empty or non-mapping context
+  without a parallel template or JSON view model.
+- **Milo MCP Apps registration boundary** — `chirp.ext.milo.use_milo()` now
+  verifies explicit canonical command allowlists, matching tool/resource links,
+  and setup-only template/block bindings at Chirp freeze. It publishes immutable
+  inspection records without mutating the caller-owned Milo CLI.
+- **Private durable-job Phase 1** — add a reviewable Postgres migration and an internal, parameterized store proof for JSON-safe enqueue, atomic capacity-limited claims, lease-token fencing, retry/exhaustion, queue-scoped idempotency, and revisioned progress. No public job API, executor, AppConfig field, automatic DDL, or SQLite parity is introduced.
+- **Suspense defer coupling check** — `app.check()` now emits env-aware
+  `defer_coupling` warnings when the freeze-time Suspense DAG reports deferred
+  keys that share a leaf block (`couples` edges). Silent in development; WARNING
+  in staging and production. Shared-panel coupling remains a valid pattern —
+  promote with `app.override_contract_severity("defer_coupling", …)` when
+  independence is required.
+- **Suspense defer execution DAG** — `AppCompiler` now freezes an explicit
+  per-route Suspense defer plan (deferred keys, leaf blocks after ancestor
+  pruning, and `feeds`/`couples` edges) for concurrent independent resolution
+  and future defer-independence contract checks. No new public return types.
+- **UI-neutral shell actions and hypermedia handoff** — Chirp renders generic shell actions without importing chirp-ui templates. Applications override the HTML renderer via `app.set_shell_actions_renderer(...)` while the OOB transport stays fixed. `use_chirp_ui` adapts to the chirp-ui visual renderer. Provisional handoff helpers (`HypermediaHandoff`, `FocusHandoff`, `TitleHandoff`, `AnnouncementHandoff`, `apply_handoff`) cover focus, title/history, and live-region announcements with a CSP-safe `/_chirp/handoff.js` runtime.
+- **`TestClient.query()`** — send explicit HTTP QUERY requests with raw, form-encoded, or JSON bodies through Chirp's real ASGI request path, with loud rejection of ambiguous mixed body inputs.
+- Add optional ``AppConfig.mcp_connect_default`` so public MCP hosts can advertise a stable Streamable HTTP protocol version when clients omit ``initialize.params.protocolVersion`` (Cursor streamableHttp).
+- DevTools now preserves redacted template-reload planner decisions across the existing development full-page reload, without enabling DOM patching or exposing source paths, rendered HTML, or request context.
+- Managed htmx accepts the exact upstream 4.0.2 release with matching compatibility and SSE extensions. Select it with `AppConfig(htmx=True, htmx_version="4.0.2")`. Managed htmx defaults to 4.0.2. Select `htmx_version="2.0.10"` for rollback or `htmx_version="4.0.0-beta5"` for the preview.
+- Read `skill.description` for a frozen record of tool scopes and signing-key presence. Mounting and the console use this same description. After manifest finalization, a fresh description includes its public key and content digest.
+- Signals now select a private Redis Pub/Sub backplane from `AppConfig.redis_url`, authorize session topics from server state, and diagnose unsafe process-local multi-worker launches with `signal_bus_single_worker`.
+
+### Changed
+
+- PostgreSQL parameterized, prepared, and streamed reads now negotiate text or binary format per result column. Arrays, ranges, composites, intervals, and other registered families decode through proven binary codecs; live server-assigned enum/composite dependencies are discovered per connection. Unknown types retain PostgreSQL text output, while unexpected unsupported binary data raises an actionable protocol error. Code that expected parameterized array/range/composite values to remain wire-format strings should migrate to the typed values. ([#695](https://github.com/lbliii/chirp/issues/695))
+- Generated applications now consume Railway-aware environment configuration and include a portable `railway.json` that starts Chirp with `python app.py` and checks `/ready` before promotion. ([#736](https://github.com/lbliii/chirp/issues/736))
+- Chirp no longer ambiently discovers chirp-ui templates or filters from package presence; apps activate chirp-ui only through explicit ``use_chirp_ui(app)`` (or an equivalent ``App.add_loader`` + filter registration), while ``chirp new`` remains package-presence-independent and the ``chirpui_runtime`` check flags stale implicit imports. ([#860](https://github.com/lbliii/chirp/issues/860))
+- `chirp new` now emits a deterministic, app-owned modular Kida scaffold with explicit component and pattern roots; installed optional packages no longer change default or shell output, while `--with-chirpui` remains the explicit compatibility choice. ([#863](https://github.com/lbliii/chirp/issues/863))
+- The optional `benchmark` extra raises its FastHTML floor to
+  `python-fasthtml>=0.14.11`, so resolution no longer pulls the yanked
+  `apsw==3.53.3.0` transitive chain through `fastlite` / `apswutils`. Chirp
+  still does not declare APSW as a runtime dependency. ([#907](https://github.com/lbliii/chirp/issues/907))
+- CI capability lanes prove ``chirp[config]`` (``.env`` via ``AppConfig.from_env``)
+  and ``chirp[ai-bedrock]`` (credential-free Botocore SigV4 signing against a mock
+  transport) without promoting those extras into the default development profile.
+  ``AppConfig.from_env()`` now loads ``.env`` from the process working directory
+  when ``python-dotenv`` is installed, matching its documented contract. ([#915](https://github.com/lbliii/chirp/issues/915))
+- Specialized CI capability lanes set ``CHIRP_CAPABILITY_LANE`` so unexpected
+  skips or missing required selectors fail the job with diagnostics naming the
+  missing dependency or service, while ordinary local and default-unit runs keep
+  soft optional skips. ([#917](https://github.com/lbliii/chirp/issues/917))
+- **Suspense + Pelt checkout isolation** — Independent Suspense defers that
+  acquire from the Pelt pool hold distinct connections under concurrent drain;
+  pool exhaustion queues on `acquire()` (bounded wait) rather than sharing a
+  borrow. Documented with `pool_size` sizing guidance for Suspense pages. ([#950](https://github.com/lbliii/chirp/issues/950))
+- Pelt pools now share a process-wide immutable type-catalog cache keyed by host/port/database. After the first checkout warms `pg_catalog` metadata, later checkouts hydrate connection-local codecs from the snapshot without re-querying; invalidation happens on explicit pool reset or when the last pool for that database closes. ([#953](https://github.com/lbliii/chirp/issues/953))
+- PostgreSQL server-side streams schedule parallel row decoding in ordered chunks to reduce per-row executor overhead on free-threaded Python. Socket access remains serial and connection-owned; row order and the configured batch memory bound are preserved. ([#954](https://github.com/lbliii/chirp/issues/954))
+- **MCP 2026-07-28 stateless core** — `/mcp` no longer requires an
+  `initialize` / `notifications/initialized` handshake. Per-request
+  ``params._meta`` carries protocol version, client identity, and
+  capabilities; optional ``server/discover`` advertises supported versions.
+  Legacy initialize remains an accept-and-noop for older clients. ([#965](https://github.com/lbliii/chirp/issues/965))
+- **MCP Streamable HTTP routing headers (SEP-2243)** — When a request
+  advertises a modern protocol version (``MCP-Protocol-Version`` header or
+  ``params._meta``), ``/mcp`` validates ``Mcp-Method`` / ``Mcp-Name`` /
+  ``MCP-Protocol-Version`` against the JSON-RPC body. Missing or mismatched
+  headers return HTTP 400 with JSON-RPC ``HeaderMismatch`` (``-32020``). ([#966](https://github.com/lbliii/chirp/issues/966))
+- **MCP legacy `2024-11-05` deprecation offramp** — Handshake-era MCP clients are
+  bridged (not hard-errored) through ``2027-07-28``. Legacy requests emit
+  ``DeprecationWarning``; ``initialize`` responses include a structured
+  ``chirp/legacyOfframp`` note; ``app.check()`` surfaces INFO ``mcp_legacy`` when
+  tools are registered. SEP-2243 header enforcement stays gated to modern protocol
+  advertisements. ([#967](https://github.com/lbliii/chirp/issues/967))
+- **MCP docs for 2026-07-28 Streamable HTTP** — The Tools & MCP guide and
+  public-API audit note now describe the stateless `/mcp` transport, per-request
+  ``params._meta``, and SEP-2243 routing headers (``MCP-Protocol-Version``,
+  ``Mcp-Method``, ``Mcp-Name``) with ``HeaderMismatch`` (``-32020``) semantics. ([#968](https://github.com/lbliii/chirp/issues/968))
+- **MCP protocol version negotiation (`2025-06-18`)** — ``initialize`` now
+  echoes a supported client ``params.protocolVersion`` (``2026-07-28``,
+  ``2025-06-18``, ``2025-03-26``, ``2024-11-05``) instead of always advertising
+  ``2026-07-28``. Standard ``2025-06-18`` clients (Cursor, Claude Code, …) no
+  longer receive ``chirp/legacyOfframp`` metadata or spurious ``HeaderMismatch``
+  (``-32020``) on header-less ``tools/list`` / ``tools/call``. SEP-2243 routing
+  headers remain required only for ``2026-07-28+`` advertisements;
+  ``server/discover`` lists the full ``supportedVersions`` set. ([#1065](https://github.com/lbliii/chirp/issues/1065))
+- **Contract diagnostics** — custom contract-check failures now name the check to repair while redacting exception text that could leak sensitive local details; core route, fragment, SSE, and partial-route findings now include direct repair guidance.
+- Book Search uses one managed htmx 4.0.2 GET form. Back and Forward restore its search text, genre, and sort order alongside the matching results.
+- Chirp now installs Pounce 0.9.3 or newer from the package index for the HTTP/1.1
+  keep-alive fix. Generated hypermedia starters resolve Chirp from its upstream
+  repository.
+- Contacts Shell uses managed htmx 4.0.2. Deleting a contact preserves another row’s unsaved draft and selection. With JavaScript disabled, Edit opens the row and Save submits its form with server-side validation.
+- Contract checks can inspect the service types registered with `app.provide()` through `snapshot.provider_types`. The context signature and cascade checks use this same set to validate typed parameters.
+- Contract checks index fragment-target transitions once per check, reducing validation time for apps with many page templates and registered targets.
+- Contract checks now receive the registered live-block declarations in `snapshot.live_blocks`, including the handlers used to identify templates on imperative routes.
+- Contract checks now use the frozen signal declarations to report missing session middleware and derived signals with mixed audiences.
+- DevTools now loads optional syntax highlighting on the first highlight request. Importing App and serving ordinary pages skip that startup work.
+- Each contract check captures middleware order, custom checks and severity overrides together. Plugins run in registration order, and the captured overrides apply to both built-in and plugin findings. Scoped skill checks use the captured middleware to determine whether authentication is present.
+- Forum Shell uses managed htmx 4.0.2. Board and thread navigation preserve the shell, and posting a reply updates the thread and unread count together.
+- Hacker News now uses managed htmx 4.0.2. Use managed htmx for story navigation and live listing updates.
+- Human-in-the-loop Tools now uses managed htmx 4.0.2. Use the managed browser client for approval, denial and resumed tool output.
+- LLM Minimal now uses managed htmx 4.0.2. Preserve the next prompt while a previous streaming request starts.
+- LLM Playground uses managed htmx 4.0.2 and a single Alpine runtime. Side-by-side model replies stream independently into their own cards and close when complete.
+- Live Sales Dashboard now uses managed htmx 4.0.2. Use the managed browser client for live order rows and sales totals.
+- Managed htmx and newly generated hypermedia apps use 4.0.2. Apps that supply a marked htmx 2 core must set `AppConfig(htmx=True, htmx_version="2.0.10")` before upgrading.
+- Multipart uploads parse incrementally and retain a disk-backed replay of the original request. Saving an uploaded file yields the event loop during the copy and during request cleanup if the save is cancelled.
+- Orrery now uses managed htmx 4.0.2. Show live skill activity through the managed SSE connection.
+- Pokédex now uses managed htmx 4.0.2. Keep search and filter state while navigating between the catalog and detail pages.
+- PyPI Trusted Publishing keeps `PYTHON_GIL=0` on free-threaded gate/build
+  jobs only, never on the `pypa/gh-action-pypi-publish` upload job.
+- Raise the optional UI, docs, development, and generated scaffold floor to `chirp-ui>=0.11.4` so Bengal sites inherit adaptive pagination, searchable tracking-free link destinations, canonical source provenance, and warning-free tagged-PDF emphasis semantics.
+- Returns Gallery now uses managed htmx 4.0.2. Demonstrate Chirp response types with the managed htmx client.
+- Skill console reliability badges use a middle-dot separator (``5/7 · fail``)
+  so the pass count is not read as a failure count, and the Orrery dogfood
+  example records per-skill smoke slices instead of one host-wide report.
+- Skill validation and publish receipts now use the same immutable view of manifests captured at app freeze. Receipts preserve skill registration order and report incomplete manifests.
+- Sortable Reorder uses managed htmx 4.0.2. Dragging a step keeps the draft in the Add form, and the step count, list, and recipe preview reflect each change.
+- Suspense now streams independent blocks as each loader finishes on asyncio, including Pounce. The standalone dashboard demonstrates this with managed htmx 4.0.2. Templates with opaque dependencies and other AnyIO backends retain their batched behavior.
+- The AI starter and runnable agent examples now use the supported `app.freeze()` and `app.tools` interfaces to build an agent.
+- The Islands Shell example uses managed htmx 4.0.2 for sidebar navigation and remounting interactive components.
+- The Islands Swap example uses managed htmx 4.0.2 and exercises counter cleanup and mounting across repeated fragment replacements.
+- The MutationResult example uses managed htmx 4.0.2 for in-place task updates and supports adding a task with JavaScript disabled.
+- The Reactive Tasks example uses managed htmx 4.0.2. A change updates its authoring tab once and streams to other tabs while preserving their unsaved drafts.
+- The SSE Reconnect example uses managed htmx 4.0.2 to resume its deploy feed. A reconnect replays only the missed cards and the completed stream emits one terminal close event.
+- The standalone Contacts example uses managed htmx 4.0.2. Inline validation, save, and single-level undo preserve drafts in other rows.
+- The standalone Kanban board now uses managed htmx 4.0.2. Card moves preserve neighboring drafts, live updates respect active filters, and board totals update immediately.
+- The standalone SQLite Todo example uses managed htmx 4.0.2. Toggle and Delete work with its content security policy, and rejected submissions show a visible error.
+- The standalone chat room uses managed htmx 4.0.2. Incoming messages clear the empty-room prompt, and completing a send preserves any draft typed in the meantime.
+- The standalone checkout Wizard now uses managed htmx 4.0.2. Its validation errors, progress indicator, and restored URLs stay in sync with the displayed step.
+- Tools now uses managed htmx 4.0.2. Stream tool activity into the notes page with the managed browser client.
+- Weather Dashboard now uses managed htmx 4.0.2. Update addressed sensor cards and their summary over one live subscription.
+- `chirp routes` can list a cold app's routes, including lazy pages and framework routes, without compiling templates, parsing migrations, or running debug contract checks. `chirp check` still performs full contract validation.
+
+### Fixed
+
+- **Quota-aware production worker auto-detect** — when ``AppConfig.workers=0``, Chirp resolves a concrete worker count from cgroup CPU quota/cpuset (and optional ``WEB_CONCURRENCY``) before launching Pounce, so container/Railway services no longer inherit the unrelated host CPU count. Explicit ``workers=N`` stays authoritative; startup prints a ``chirp workers:`` diagnostic. ([#750](https://github.com/lbliii/chirp/issues/750))
+- `verify_and_upgrade` now accepts keyword-only `upgrade_algorithm: bool = False` and forwards it to `needs_rehash`, so scrypt→argon2 migration is an explicit opt-in (storm-safe by default) that matches the documented contract. ([#751](https://github.com/lbliii/chirp/issues/751))
+- Redis-backed sessions now preserve passkey ceremony challenges and session timeout stamps instead of dropping every ``__``-prefixed key, and cookie sessions remain the first-class low-infrastructure path for passkeys without a production warning that pushes Redis. ([#871](https://github.com/lbliii/chirp/issues/871))
+- Access-grant persistence is portable across SQLite and PostgreSQL: ``access_grants_ddl(dialect)`` emits dialect-correct primary-key SQL, and ``create_grant`` reads the inserted row via ``INSERT ... RETURNING`` instead of SQLite ``rowid`` / ``last_insert_rowid()``. ([#872](https://github.com/lbliii/chirp/issues/872))
+- ``FormData.get()`` and ``FormData[]`` now raise ``FormFileFieldError`` when the
+  name is an uploaded file rather than a string field, pointing callers at
+  ``form.files[...]`` instead of silently returning ``None`` or a bare ``KeyError``. ([#874](https://github.com/lbliii/chirp/issues/874))
+- MCP tool calls validate required arguments, types, and array items against their advertised input schema before invoking handlers. Invalid inputs return JSON-RPC `-32602` with an actionable argument path instead of reaching domain code. Union annotations retain all supported alternatives, and postponed annotations are resolved when generating tool schemas so typed calls keep working. ([#1030](https://github.com/lbliii/chirp/issues/1030))
+- Generated projects include their declared README, exact interpreter metadata, bounded Chirp dependencies with profile-specific extras, and wheel modules and namespaced assets that resolve outside the source checkout. Legacy starters use secure_stack, the demo account is restricted to development, and shell, SSE, and streaming starters render their intended content. Generated guidance explains reviewing and committing a uv lock before locked installs; automatic lock generation remains follow-up work. ([#1060](https://github.com/lbliii/chirp/issues/1060))
+- Preserve frozen HTTPError identity and authorization details through traced MCP tool calls with or without OpenTelemetry. Unexpected tool failures now retain server-side tracebacks without exposing exception details to callers. ([#1063](https://github.com/lbliii/chirp/issues/1063))
+- **Reliable PostgreSQL notifications** — Pelt listening connections now coordinate query and notification reads, so adding or removing channels, issuing a query while subscribed, and closing no longer race or desynchronize the wire protocol.
+- Boosted htmx 2 navigation no longer blanks a shell outlet when a replace-mode or explicitly omitted layout owns an inherited `hx-select`; Chirp overrides the stale selector and `app.check()` identifies statically detectable page-fragment mismatches.
+- Built-in and custom contract checks now use the same template listing. Each check refreshes the listing and captures which names refer to the same file, so a file added or removed during a check cannot change its template count.
+- Closing a live SSE request now releases its stream producer and disconnect monitor when the ASGI server cancels the request. Reactive boards update their viewer count as soon as a tab disconnects.
+- Cold chirp-ui contract checks now apply their audit settings locally, preserving event delivery for applications already serving requests in the same process.
+- Compute derived signals in dependency order on first render and on updates, so totals see current inputs when several branches change together.
+- Concurrent startup and first requests now wait for debug contract validation. A failed check prevents further startup or request handling on that App. The chirp-ui Alpine validation probe can run paired startup and shutdown hooks for its own GET while independent requests wait.
+- Contract scans now canonicalize filesystem template aliases by physical source, preventing duplicate CSS diagnostics and false dead-template warnings while retaining every logical alias in diagnostic details.
+- Fixed a false `oob_fragment_orphan` warning when a derived signal's render callback produces an out-of-band fragment. `chirp check` now recognizes blocks from both primary and derived signal renderers, including direct calls to same-module helpers.
+- Handlers returning `SignalEmit` now update the App serving the request when multiple Apps run in one process.
+- Importing `App` no longer reads the DevTools JavaScript files. The debug script endpoint assembles them on first use and reuses the result.
+- Importing `Database` from `chirp.data` now loads only the data layer and its dependencies. SQL projection parsing remains shared with contract checks and shape code generation.
+- Importing contract types such as `Severity` and `ContractIssue` now leaves the contract checker, application server, and template engine unloaded. Requesting the checker through `chirp.contracts` loads it on demand.
+- Independent Apps now use their own translation catalogs in handlers, templates, and direct renders. Streaming responses preserve the request locale through deferred rendering.
+- Keep signals available after a cold chirp-ui contract check and when the same application starts a new lifespan.
+- Optimistic mutations now emit a confirmation after htmx 4 applies the server response. A response without a swap still restores the previous state.
+- Pelt now honors `sslrootcert`, supplies the connection hostname for `verify-full`, reports actionable TLS verification failures, and closes failed sessions or partially constructed pools.
+- Pin Pounce to a fix for async HTTP/1.1 connection reuse so a finite SSE request can follow a stylesheet on the same connection. [Pounce #327](https://github.com/lbliii/pounce/issues/327)
+- Production worker lifecycle hooks now use Pounce 0.9's fail-loud startup
+  policy across direct, `App.run()`, and CLI launches. Sync workers are no
+  longer rejected, while subinterpreter launches remain explicitly unsupported
+  with an actionable error.
+- Scoped skills now pass the authentication middleware check when the app has registered `AuthMiddleware`. The check still reports missing middleware in staging and production.
+
+    Reactive block and derivation checks now consistently use the dependency index registered with `app.set_contract_check_data("reactive_index", index)`.
+- Static export now replaces the declared live block even when another block renders identical HTML. When a block cannot be located reliably, the exporter reports the affected page and keeps its original live content.
+- The MCP client loads its optional HTTP transport on its first request. If
+  `httpx` is missing, `ProviderNotInstalledError` now names the MCP client and
+  the dependency to install.
+- The async test client now runs the same application startup and shutdown as the ASGI server. It honors `skip_migrations` and starts and closes configured signal backplanes.
+- The sync benchmark reports how many measured requests each worker served through ASGI or fused dispatch, including unattributed attempts.
+- When ``connect_default`` is set, ``initialize`` advertises that version for unknown legacy client requests instead of falling back to ``2026-07-28``. Negotiate ``2025-11-25`` explicitly for current legacy streamable-HTTP clients.
+- `MCPClient.merge_into()` now applies previously discovered tools to the supplied
+  registry using the requested prefix and the destination's event bus. A remote
+  tool takes precedence if its resulting name matches a local tool.
+- `app.check()` now reports the existing MCP legacy-client migration notice for
+  apps that register tools and use a Kida environment without a template loader.
+- `chirp check` on a mounted child app now identifies its mount prefix and directs the developer to check the parent app.
+- `chirp diff` now imports applications and framework code under `src/` from the requested Git revision when checking the baseline.
+
+### Security
+
+- **Nonce-safe conditional HTML** — Chirp now evaluates application and middleware validators after CSP finalization, returns a fresh `200` for per-request nonce HTML instead of combining cached markup with a new nonce policy, and excludes nonce-bearing HTML from shared response caching. Stable JSON, Markdown, and nonce-free HTML retain `304` behavior.
+
+
+## [0.10.3] — 2026-07-16
+
+### Fixed
+
+- PostgreSQL ``Database.execute()`` now returns affected-row counts for two-token command tags such as ``UPDATE 1`` and ``DELETE 1``, matching its documented behavior and SQLite semantics. ([#772](https://github.com/lbliii/chirp/issues/772))
+
+
+## [0.10.2] — 2026-07-14
+
+### Fixed
+
+- The `Database` facade now translates its portable `?` parameters to PostgreSQL `$N` parameters across reads, writes, batches, and streams, so migrations and normal parameterized queries work with the Pelt backend. ([#755](https://github.com/lbliii/chirp/issues/755))
+
+
+## [0.10.1] — 2026-07-14
+
+### Fixed
+
+- PostgreSQL TLS connections now explicitly negotiate as clients, allowing managed PostgreSQL services such as Railway to work with Pelt's default SSL mode and preserving hostname verification for `sslmode=verify-full`. ([#753](https://github.com/lbliii/chirp/issues/753))
+
+
 ## [0.10.0] — 2026-07-08
 
 ### Added

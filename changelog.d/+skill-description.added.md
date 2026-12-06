@@ -1,1 +1,0 @@
-Read `skill.description` for a frozen record of tool scopes and signing-key presence. Mounting and the console use this same description. After manifest finalization, a fresh description includes its public key and content digest.

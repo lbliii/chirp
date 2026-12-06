@@ -28,7 +28,7 @@ def test_generated_metadata_declares_existing_files(tmp_path: Path, monkeypatch,
     assert (project / ".python-version").read_text().strip() == platform.python_version()
     assert metadata["project"]["requires-python"] == ">=3.14,<3.15"
     dependency = metadata["project"]["dependencies"][0]
-    assert dependency.endswith(">=0.10.0,<0.11")
+    assert dependency.endswith(">=0.11.0,<0.12")
     assert "sessions" in dependency
     if profile in ("v2", "ui"):
         assert "auth" in dependency

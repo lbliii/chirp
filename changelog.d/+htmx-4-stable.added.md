@@ -1,1 +1,0 @@
-Managed htmx accepts the exact upstream 4.0.2 release with matching compatibility and SSE extensions. Select it with `AppConfig(htmx=True, htmx_version="4.0.2")`. Managed htmx defaults to 4.0.2. Select `htmx_version="2.0.10"` for rollback or `htmx_version="4.0.0-beta5"` for the preview.

@@ -61,7 +61,7 @@ separate production-like benchmark plan.
 
 ## Furatena Compatibility Canary
 
-Published releases also run an advisory downstream canary against private repository
+Published releases also run an advisory downstream canary against repository
 `lbliii/furatena` at revision `da584bf9fe19ec1376fdc0b23c7fb1b657b026b8`. The release workflow
 installs Furatena from its committed `uv.lock`, force-installs the built Chirp wheel without
 dependency resolution, verifies Chirp imports from that environment, and runs an 11-test slice
@@ -79,13 +79,13 @@ The workflow summary separates the likely ownership boundary:
   released Chirp wheel before assigning the regression.
 
 The pinned consumer serves a marked htmx 2 core and uses legacy SSE. Before upgrading
-to the fork’s managed 4.0.2 default, its app constructor needs
+to Chirp 0.11’s managed 4.0.2 default, its app constructor needs
 `AppConfig(htmx=True, htmx_version="2.0.10")`. The raw advisory run measures
 the pinned consumer as shipped. The rollback job repeats the same tests
 against the same wheel with the explicit pin applied only to that constructor.
 [Managed htmx migration](htmx4-rollout.md)
 
-`FURATENA_CANARY_TOKEN` must be a fine-grained token with read-only Contents access to the private
+`FURATENA_CANARY_TOKEN` must be a fine-grained token with read-only Contents access to the
 Furatena repository. Rotate it under the normal repository-secret policy. Review the pin and test
 slice before every Chirp minor release, whenever Furatena changes its lockfile or framework-facing
 test surface, and at least quarterly. Pin updates should be isolated, explain the compatibility
