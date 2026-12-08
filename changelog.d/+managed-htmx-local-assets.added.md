@@ -1,0 +1,1 @@
+**Managed htmx assets** — configure `AppConfig.htmx_asset_prefix` to load the pinned bundle from a same-origin directory. The default remains the CDN; applications are responsible for serving hash-matching files at the configured paths.

@@ -1,4 +1,4 @@
-"""Managed htmx stays on the CDN until a desktop launch rewrites the pin."""
+"""Managed htmx supports same-origin pins and desktop vendoring."""
 
 from __future__ import annotations
 
@@ -41,7 +41,7 @@ async def test_managed_assets_on_web_and_desktop(tmp_path) -> None:
                 url = re.search(r'src="([^"]+)"', tag)
                 assert url is not None
                 if desktop:
-                    assert url.group(1).startswith("/_desktop/assets/htmx-4.0.2/")
+                    assert url.group(1).startswith("/_desktop/assets/htmx-4.0.2/dist/")
                     response = await client.get(url.group(1))
                     assert response.status == 200
                     assert sha256(response.body_bytes).hexdigest() == asset.sha256
@@ -49,6 +49,38 @@ async def test_managed_assets_on_web_and_desktop(tmp_path) -> None:
                     assert url.group(1) == asset.url
             fragment = await client.fragment("/")
             assert fragment.text.strip() == "<p>Hello</p>"
+
+
+@pytest.mark.parametrize("explicit_helper", [False, True])
+async def test_desktop_managed_injection_needs_no_template_helper(
+    tmp_path, explicit_helper: bool
+) -> None:
+    helper = "{% if desktop_htmx is defined %}{{ desktop_htmx() | safe }}{% end %}"
+    (tmp_path / "index.html").write_text(
+        "<html><body>{% block greeting %}<p>Hello</p>{% end %}"
+        + (helper if explicit_helper else "")
+        + "</body></html>",
+        encoding="utf-8",
+    )
+    app = App(AppConfig(template_dir=tmp_path, htmx=True))
+
+    @app.route("/")
+    def index():
+        return Page("index.html", "greeting")
+
+    prepare_assets(app)
+    expected = compile_htmx_manifest(enabled=True, version=app.config.htmx_version).assets
+    async with TestClient(app) as client:
+        page = await client.get("/")
+        tags = re.findall(r'<script[^>]+data-chirp="htmx(?:-extension)?"[^>]*>', page.text)
+        assert len(tags) == len(expected)
+        for tag, asset in zip(tags, expected, strict=True):
+            url = re.search(r'src="([^"]+)"', tag)
+            assert url is not None
+            assert url.group(1).startswith("/_desktop/assets/htmx-4.0.2/")
+            response = await client.get(url.group(1))
+            assert response.status == 200
+            assert sha256(response.body_bytes).hexdigest() == asset.sha256
 
 
 def test_other_managed_pin_names_the_version_to_fix() -> None:

@@ -1,11 +1,11 @@
 """Serve the pinned htmx bundle from this package instead of the CDN.
 
-Chirp's managed htmx injection points at jsDelivr. A desktop window has to keep
-working with no network, so ``prepare_assets`` rewrites that pin onto the files
-shipped in ``vendor/`` and exposes ``desktop_htmx()`` for the page template.
-``StreamingHTMLInject`` skips its own tags when it sees ``data-chirp="htmx"``,
-which is how a normal browser launch stays on the CDN: the template only calls
-``desktop_htmx()`` when this function has registered it.
+Chirp's managed htmx injection points at jsDelivr by default. A desktop window
+has to keep working with no network, so ``prepare_assets`` verifies the pinned
+files shipped in ``vendor/``, binds their same-origin path before freeze, and
+serves them through ``StaticFiles``. Managed page injection then uses those
+local paths automatically. The ``desktop_htmx()`` template global remains
+available for compatibility with existing desktop templates.
 """
 
 from __future__ import annotations
@@ -41,7 +41,6 @@ def prepare_assets(app: App) -> None:
     directory = vendor_directory()
     manifest = compile_htmx_manifest(enabled=True, version=version)
     prefix = f"/_desktop/assets/htmx-{version}"
-    assets = []
     for asset in manifest.assets:
         relative = asset.url.split(f"/htmx.org@{version}/", 1)[1]
         path = directory / relative
@@ -51,10 +50,10 @@ def prepare_assets(app: App) -> None:
                 f"Bundled htmx asset {relative} is missing or damaged. "
                 "Reinstall bengal-chirp-desktop."
             )
-        assets.append(replace(asset, url=f"{prefix}/{relative}"))
-
-    local = replace(manifest, assets=tuple(assets))
     app.add_middleware(StaticFiles(directory=directory, prefix=prefix))
+    app.bind_config(replace(app.config, htmx_asset_prefix=prefix))
+
+    local = compile_htmx_manifest(enabled=True, version=version, asset_prefix=prefix)
 
     @app.template_global("desktop_htmx")
     def desktop_htmx() -> str:

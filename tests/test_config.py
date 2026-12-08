@@ -64,6 +64,32 @@ class TestAppConfig:
         assert cfg.view_transitions is False
         assert cfg.static_context is None
         assert cfg.display is None
+        assert cfg.htmx_asset_prefix is None
+
+    @pytest.mark.parametrize(
+        "prefix",
+        [
+            "https://cdn.example/htmx",
+            "//cdn.example/htmx",
+            "/",
+            "/a/../b",
+            "/a//b",
+            "/a/",
+            "/a\\b",
+            "/a?x=1",
+            "/a#x",
+            "/a/%2e%2e",
+        ],
+    )
+    def test_htmx_asset_prefix_rejects_unsafe_paths(self, prefix: str) -> None:
+        from chirp.errors import ConfigurationError
+
+        with pytest.raises(ConfigurationError, match="htmx_asset_prefix"):
+            AppConfig(htmx_asset_prefix=prefix)
+
+    def test_htmx_asset_prefix_from_env(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setenv("CHIRP_HTMX_ASSET_PREFIX", "/vendor/htmx")
+        assert AppConfig.from_env().htmx_asset_prefix == "/vendor/htmx"
 
     @pytest.mark.issue(699)
     def test_redis_url_is_redacted_from_repr(self) -> None:
