@@ -233,6 +233,9 @@ class AppConfig:
     # template-owned core suppresses the whole managed bundle.
     htmx: bool = False
     htmx_version: str = "4.0.2"
+    # Optional same-origin directory for the package-relative managed assets.
+    # Example: /vendor/htmx resolves the core to /vendor/htmx/dist/htmx.min.js.
+    htmx_asset_prefix: str | None = None
 
     # Islands runtime — framework-agnostic high-state mount lifecycle
     islands: bool = False
@@ -385,6 +388,26 @@ class AppConfig:
     debug_fragment_validator: bool = True
 
     def __post_init__(self) -> None:
+        if self.htmx_asset_prefix is not None:
+            prefix = self.htmx_asset_prefix
+            if (
+                not isinstance(prefix, str)
+                or not prefix.startswith("/")
+                or prefix == "/"
+                or prefix.endswith("/")
+                or "\\" in prefix
+                or any(not part or part in (".", "..") for part in prefix.split("/")[1:])
+                or any(
+                    not all(ch.isascii() and (ch.isalnum() or ch in "-_.") for ch in part)
+                    for part in prefix.split("/")[1:]
+                )
+            ):
+                from chirp.errors import ConfigurationError
+
+                raise ConfigurationError(
+                    "htmx_asset_prefix must be a root-relative same-origin directory "
+                    "such as '/vendor/htmx' (without query, fragment, or trailing slash)."
+                )
         # Resolve dev_browser_reload sentinel: None → follow debug flag.
         if self.dev_browser_reload is None:
             object.__setattr__(self, "dev_browser_reload", self.debug)
@@ -468,6 +491,7 @@ class AppConfig:
             TRUSTED_PROXIES (comma/space-separated reverse-proxy peers),
             FORWARDED_FOR_TRUSTED_HOPS (int >= 1),
             HEALTH_PATH, READY_PATH (auto-mounted probe paths),
+            HTMX_ASSET_PREFIX (root-relative same-origin managed htmx asset directory),
             FEATURE_<NAME>=true|false (e.g. CHIRP_FEATURE_X=true)
 
         Railway compatibility:
@@ -528,6 +552,7 @@ class AppConfig:
                     "FORWARDED_FOR_TRUSTED_HOPS",
                     "HEALTH_PATH",
                     "READY_PATH",
+                    "HTMX_ASSET_PREFIX",
                 }
             ),
         )
@@ -569,6 +594,7 @@ class AppConfig:
             max_upload_parts=_env_int(f"{p}MAX_UPLOAD_PARTS", 1000),
             health_path=os.environ.get(f"{p}HEALTH_PATH", "/health"),
             ready_path=os.environ.get(f"{p}READY_PATH", "/ready"),
+            htmx_asset_prefix=os.environ.get(f"{p}HTMX_ASSET_PREFIX") or None,
         )
         if overrides:
             config = replace(config, **overrides)

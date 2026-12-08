@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from types import MappingProxyType
 from typing import Literal
 
@@ -55,8 +55,10 @@ def _asset(
     role: Literal["core", "compat", "sse"],
     path: str,
     sha256: str | None = None,
+    asset_prefix: str | None = None,
 ) -> HtmxAsset:
-    return HtmxAsset(role=role, url=f"{_CDN}/htmx.org@{version}/{path}", sha256=sha256)
+    url = f"{asset_prefix}/{path}" if asset_prefix else f"{_CDN}/htmx.org@{version}/{path}"
+    return HtmxAsset(role=role, url=url, sha256=sha256)
 
 
 _HTMX4_CLIENT_POLICY = HtmxClientPolicy(
@@ -72,16 +74,20 @@ _HTMX4_CLIENT_POLICY = HtmxClientPolicy(
 
 
 def _preview_manifest(
-    version: str, core_sha256: str, compat_sha256: str, sse_sha256: str
+    version: str,
+    core_sha256: str,
+    compat_sha256: str,
+    sse_sha256: str,
+    asset_prefix: str | None = None,
 ) -> HtmxProvisioningManifest:
     return HtmxProvisioningManifest(
         enabled=True,
         tier="4-preview",
         version=version,
         assets=(
-            _asset(version, "core", "dist/htmx.min.js", core_sha256),
-            _asset(version, "compat", "dist/ext/htmx-2-compat.min.js", compat_sha256),
-            _asset(version, "sse", "dist/ext/hx-sse.min.js", sse_sha256),
+            _asset(version, "core", "dist/htmx.min.js", core_sha256, asset_prefix),
+            _asset(version, "compat", "dist/ext/htmx-2-compat.min.js", compat_sha256, asset_prefix),
+            _asset(version, "sse", "dist/ext/hx-sse.min.js", sse_sha256, asset_prefix),
         ),
         compatibility_features=("htmx-2-compat", "native-sse"),
         client_policy=_HTMX4_CLIENT_POLICY,
@@ -119,7 +125,9 @@ def is_htmx4_version(version: str) -> bool:
     return lowered == "4" or lowered.startswith(("4.", "4-", "v4"))
 
 
-def compile_htmx_manifest(*, enabled: bool, version: str) -> HtmxProvisioningManifest:
+def compile_htmx_manifest(
+    *, enabled: bool, version: str, asset_prefix: str | None = None
+) -> HtmxProvisioningManifest:
     """Compile the configured htmx pin into one immutable runtime truth."""
     if not enabled:
         return HtmxProvisioningManifest(
@@ -131,6 +139,17 @@ def compile_htmx_manifest(*, enabled: bool, version: str) -> HtmxProvisioningMan
 
     preview = htmx4_preview_manifest(version)
     if preview is not None:
+        if asset_prefix is not None:
+            preview = replace(
+                preview,
+                assets=tuple(
+                    replace(
+                        asset,
+                        url=f"{asset_prefix}/{asset.url.split(f'/htmx.org@{version}/', 1)[1]}",
+                    )
+                    for asset in preview.assets
+                ),
+            )
         return preview
 
     if is_htmx4_version(version):
@@ -147,5 +166,5 @@ def compile_htmx_manifest(*, enabled: bool, version: str) -> HtmxProvisioningMan
         enabled=True,
         tier="2-managed",
         version=version,
-        assets=(_asset(version, "core", "dist/htmx.min.js"),),
+        assets=(_asset(version, "core", "dist/htmx.min.js", asset_prefix=asset_prefix),),
     )

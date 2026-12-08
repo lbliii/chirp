@@ -580,6 +580,7 @@ class AppCompiler:
         self._runtime.htmx_manifest = compile_htmx_manifest(
             enabled=self._config.htmx,
             version=self._config.htmx_version,
+            asset_prefix=self._config.htmx_asset_prefix,
         )
 
         from chirp.server.debug_runtime import build_runtime_debug_wiring

@@ -55,13 +55,31 @@ Other hosts, a second use of the ticket, and cross-origin writes get 403.
 script. It does not write a bundle and it does not require macOS. `build`
 without `--dry-run` writes `dist/<name>.app` and only runs on Darwin.
 
-When the app sets `htmx=True` at the bundled pin (4.0.2), `run` registers a
-`desktop_htmx()` template global and serves those scripts from
-`/_desktop/assets/`. The Ollama template calls it only when that global
-exists, so `python app.py` still uses the CDN. Chirp's injector sees
-`data-chirp="htmx"` and does not add a second copy. This reaches into
-`chirp.app.htmx_manifest` and `chirp.server.htmx` because there is no public
-"serve the managed pin locally" setting. That seam is an open question.
+When the app sets `htmx=True` at the bundled pin (4.0.2), `run` serves the
+verified bundle from `/_desktop/assets/`. Chirp injects those same-origin
+scripts into full HTML responses. Launching the app without desktop asset
+preparation uses the usual CDN defaults. Existing layouts can keep calling
+`desktop_htmx()` and Chirp will use the scripts already present in the page.
+
+## Attach to a running local service
+
+An `entry` application that manages its own service can open its ready-to-use
+launch URL on the main thread:
+
+```python
+from chirp_desktop.host import open_window
+
+open_window(launch_url, title="My App")
+```
+
+`open_window` accepts an HTTP or HTTPS loopback URL. The application owns
+service startup, authentication, and shutdown. Closing the window returns
+control to the entry point. Use `on_ready` to drive a loaded window in a smoke
+test and `window_context` for application-specific setup and cleanup around
+the GUI session. If the service uses Chirp with managed htmx, call
+`chirp_desktop.assets.prepare_assets(app)` before the application freezes.
+The current desktop bundle requires `package:vendor/htmx-4.0.2` in its resources
+when enabling managed htmx in a packaged app.
 
 ## macOS: build and open Chirp Ollama Chat
 
@@ -192,9 +210,3 @@ the process is frozen, and whether the GIL is enabled after the edit.
 - **Packaging.** PyInstaller is the build that already produced one Mac app.
   Signing, notarization, and updates are still the app author's step. PyShip
   remains a Windows-installer question, not the Mac path.
-- **Public htmx seam.** Offline managed assets import Chirp modules that are
-  not in `from chirp import ...`. A supported `AppConfig` switch would retire
-  that import. It is not added here, because it would be a public contract.
-- **Native window.** Generic apps use `app`. Apps that need the window object
-  use `entry`. A callback on the generic host could replace `entry` later if
-  a second native dialog shows up. One inspector is not enough to add it.
