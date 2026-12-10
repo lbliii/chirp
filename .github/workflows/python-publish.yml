@@ -84,7 +84,7 @@ jobs:
     timeout-minutes: 20
     env:
       PYTHON_GIL: "0"
-      FURATENA_REVISION: da584bf9fe19ec1376fdc0b23c7fb1b657b026b8
+      FURATENA_REVISION: 57910c00ee61a10b835b167cb47029a0a68eec81
 
     steps:
       - name: Retrieve release distributions
@@ -147,30 +147,24 @@ jobs:
           print(f"candidate import: {import_path}")
           '
 
-      - name: Select the explicit htmx 2 rollback in the consumer test process
-        if: matrix.htmx == 'rollback-2.0.10'
-        run: |
-          mkdir -p "$RUNNER_TEMP/chirp-canary"
-          cat > "$RUNNER_TEMP/chirp-canary/chirp_canary_rollback.py" <<'PYTEST'
-          from functools import partial
-          import pytest
-
-          @pytest.fixture(scope="session", autouse=True)
-          def pin_consumer_htmx():
-              from chirp import AppConfig
-              from furatena.catalog import docs_app
-              assert docs_app.AppConfig is AppConfig
-              with pytest.MonkeyPatch.context() as patch:
-                  patch.setattr(docs_app, "AppConfig", partial(AppConfig, htmx_version="2.0.10"))
-                  yield
-          PYTEST
-          echo "PYTHONPATH=$RUNNER_TEMP/chirp-canary" >> "$GITHUB_ENV"
-          echo "PYTEST_PLUGINS=chirp_canary_rollback" >> "$GITHUB_ENV"
-
       - name: Run focused Furatena compatibility tests
         id: compatibility
         working-directory: furatena
+        env:
+          # DocsApp._build_app passes htmx_version explicitly, so a pytest
+          # monkeypatch of AppConfig cannot select the rollback. Unset is the
+          # consumer default (htmx 4.0.2). 2.0.10 is Furatena's real switch.
+          FURA_HTMX_PREVIEW: "${{ matrix.htmx == 'rollback-2.0.10' && '2.0.10' || '' }}"
         run: |
+          if [ -z "${FURA_HTMX_PREVIEW:-}" ]; then
+            unset FURA_HTMX_PREVIEW
+            echo "FURA_HTMX_PREVIEW is unset (consumer default: htmx 4.0.2)"
+          elif [ "${FURA_HTMX_PREVIEW}" = "2.0.10" ]; then
+            echo "FURA_HTMX_PREVIEW=2.0.10"
+          else
+            echo "::error::Unexpected FURA_HTMX_PREVIEW=${FURA_HTMX_PREVIEW}"
+            exit 1
+          fi
           .venv/bin/python -m pytest -q \
             tests/test_fura_cli_standalone.py::test_init_app_passes_strict_content_check \
             tests/test_fura_cli_standalone.py::test_author_page_chrome_routes_and_status_model \
@@ -196,6 +190,8 @@ jobs:
             echo "## Furatena compatibility canary"
             echo
             echo "- Pinned revision: \`$FURATENA_REVISION\`"
+            echo "- htmx selection: \`${{ matrix.htmx }}\`"
+            echo "- \`FURA_HTMX_PREVIEW\`: \`${{ matrix.htmx == 'rollback-2.0.10' && '2.0.10' || 'unset' }}\`"
             echo "- Harness checkout and pin: $CHECKOUT_OUTCOME"
             echo "- Furatena locked dependencies: $DEPENDENCIES_OUTCOME"
             echo "- Chirp candidate wheel and provenance: $CANDIDATE_OUTCOME"

@@ -1,0 +1,1 @@
+**Furatena compatibility canary** — the advisory release check pins Furatena `57910c0`, where an unset `FURA_HTMX_PREVIEW` serves htmx 4.0.2. The htmx 2.0.10 arm sets `FURA_HTMX_PREVIEW=2.0.10` instead of monkeypatching `AppConfig`.

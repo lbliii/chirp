@@ -18,7 +18,7 @@ README = ROOT / "README.md"
 COMPILER_DOC = ROOT / "docs/hypermedia-application-compiler.md"
 ARCHITECTURE = ROOT / "site/content/docs/about/architecture.md"
 HYPERMEDIA_MODEL = ROOT / "site/content/docs/about/core-concepts/hypermedia-model.md"
-FURATENA_CANARY_REVISION = "da584bf9fe19ec1376fdc0b23c7fb1b657b026b8"
+FURATENA_CANARY_REVISION = "57910c00ee61a10b835b167cb47029a0a68eec81"
 
 REQUIRED_CAPABILITIES = {
     "standalone/todo": {
@@ -129,6 +129,7 @@ def test_journey_links_to_pinned_furatena_canary_evidence() -> None:
     assert "https://github.com/lbliii/chirp/pull/556" in text
     assert "https://github.com/lbliii/chirp/issues/500" in text
     assert FURATENA_CANARY_REVISION in text
+    assert "FURA_HTMX_PREVIEW=2.0.10" in text
     assert "built Chirp wheel" in text
     assert "Furatena lockfile" in text
 
