@@ -61,7 +61,7 @@ async def _pump(source: AsyncIterator[_StreamPart], queue: asyncio.Queue[object]
     finally:
         aclose = getattr(source, "aclose", None)
         if callable(aclose):
-            with contextlib.suppress(Exception):
+            with contextlib.suppress(Exception):  # silent: cleanup must not hide the stream error
                 await aclose()
 
 
@@ -91,7 +91,7 @@ async def _wait_for_item(
 
     if getter in done:
         sleeper.cancel()
-        with contextlib.suppress(asyncio.CancelledError):
+        with contextlib.suppress(asyncio.CancelledError):  # silent: the sleeper lost the race
             await sleeper
         return getter.result()
 
@@ -99,7 +99,7 @@ async def _wait_for_item(
         return getter.result()
 
     getter.cancel()
-    with contextlib.suppress(asyncio.CancelledError):
+    with contextlib.suppress(asyncio.CancelledError):  # silent: the getter lost the race
         await getter
     if getter.done() and not getter.cancelled():
         queue.put_nowait(getter.result())
@@ -180,5 +180,5 @@ async def watch_parts(
     finally:
         if not producer.done():
             producer.cancel()
-        with contextlib.suppress(asyncio.CancelledError):
+        with contextlib.suppress(asyncio.CancelledError):  # silent: stall cancels the producer
             await producer
