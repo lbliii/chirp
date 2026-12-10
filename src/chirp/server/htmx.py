@@ -95,6 +95,35 @@ def enforce_htmx_response_compatibility(
     return response
 
 
+# Keep mutating (non-GET) htmx requests out of the boosted-navigation sync queue.
+#
+# Boosted shells declare ``hx-sync="#main:replace"`` so the newest navigation
+# cancels the one in flight. Under htmx-2-compat that attribute is inherited, so a
+# form inside the outlet shares the ``#main`` queue: a navigation click aborts the
+# in-flight POST and the server cancels the handler before it commits (measured in
+# Chromium and WebKit). ``htmx:config:request`` fires before htmx consults the
+# queue, so stamping ``hx-sync="this:queue all"`` on a mutating source that has no
+# explicit ``hx-sync`` gives it a queue of its own. ``queue all`` keeps every
+# submission (unlike ``drop``); an explicit ``hx-sync`` on the element or an
+# ancestor is respected.
+_NAV_SYNC_GUARD_JS = """
+(function () {
+  if (window.__chirpNavSyncGuard) return;
+  window.__chirpNavSyncGuard = true;
+  document.addEventListener("htmx:config:request", function (evt) {
+    var ctx = evt.detail && evt.detail.ctx;
+    if (!ctx || !ctx.sourceElement || !ctx.request) return;
+    var method = String(ctx.request.method || "GET").toUpperCase();
+    if (method === "GET" || method === "HEAD") return;
+    var src = ctx.sourceElement;
+    var owner = (src.closest && src.closest("form")) || src;
+    if (owner.hasAttribute("hx-sync") || src.hasAttribute("hx-sync")) return;
+    owner.setAttribute("hx-sync", "this:queue all");
+  });
+})();
+"""
+
+
 def htmx_manifest_snippet(manifest: HtmxProvisioningManifest, *, nonce: str = "") -> str:
     """Render an ordered managed bundle from a freeze-time manifest."""
     nonce_attr = f' nonce="{html.escape(nonce, quote=True)}"' if nonce else ""
@@ -127,6 +156,10 @@ def htmx_manifest_snippet(manifest: HtmxProvisioningManifest, *, nonce: str = ""
             f' data-chirp="{marker}"{role_attr}'
             f' data-chirp-htmx-tier="{manifest.tier}"'
             f' data-chirp-htmx-version="{html.escape(manifest.version, quote=True)}"></script>'
+        )
+    if policy is not None and manifest.tier == "4-preview":
+        tags.append(
+            f'<script{nonce_attr} data-chirp="htmx-nav-guard">{_NAV_SYNC_GUARD_JS}</script>'
         )
     return "\n".join(tags)
 
