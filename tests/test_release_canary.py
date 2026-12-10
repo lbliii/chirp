@@ -9,7 +9,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / ".github" / "workflows" / "python-publish.yml"
 POLICY = ROOT / "docs" / "release-policy.md"
-FURATENA_REVISION = "da584bf9fe19ec1376fdc0b23c7fb1b657b026b8"
+FURATENA_REVISION = "57910c00ee61a10b835b167cb47029a0a68eec81"
 CANARY_TESTS = (
     "tests/test_fura_cli_standalone.py::test_init_app_passes_strict_content_check",
     "tests/test_fura_cli_standalone.py::test_author_page_chrome_routes_and_status_model",
@@ -34,8 +34,15 @@ def test_release_canary_is_pinned_artifact_based_and_advisory() -> None:
     assert "needs:\n      - release-build" in workflow
     assert "FURATENA_CANARY_TOKEN" in workflow
     assert "htmx: [consumer-default, rollback-2.0.10]" in workflow
-    assert "if: matrix.htmx == 'rollback-2.0.10'" in workflow
-    assert 'partial(AppConfig, htmx_version="2.0.10")' in workflow
+    rollback_env = (
+        "FURA_HTMX_PREVIEW: \"${{ matrix.htmx == 'rollback-2.0.10' && '2.0.10' || '' }}\""
+    )
+    assert rollback_env in workflow
+    assert "unset FURA_HTMX_PREVIEW" in workflow
+    assert "partial(AppConfig" not in workflow
+    assert "PYTEST_PLUGINS" not in workflow
+    assert "chirp_canary_rollback" not in workflow
+    assert "PYTHONPATH" not in workflow
     assert FURATENA_REVISION in workflow
     assert "uv sync --locked --all-groups" in workflow
     assert "actions/download-artifact" in workflow
@@ -76,6 +83,8 @@ def test_release_policy_owns_canary_triage_and_pin_cadence() -> None:
 
     assert "## Furatena Compatibility Canary" in policy
     assert FURATENA_REVISION in policy
+    assert "FURA_HTMX_PREVIEW=2.0.10" in policy
+    assert "unset `FURA_HTMX_PREVIEW`" in policy
     assert "non-blocking" in policy
     assert "FURATENA_CANARY_TOKEN" in policy
     assert "read-only Contents" in policy

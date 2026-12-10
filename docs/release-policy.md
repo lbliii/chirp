@@ -62,7 +62,7 @@ separate production-like benchmark plan.
 ## Furatena Compatibility Canary
 
 Published releases also run an advisory downstream canary against repository
-`lbliii/furatena` at revision `da584bf9fe19ec1376fdc0b23c7fb1b657b026b8`. The release workflow
+`lbliii/furatena` at revision `57910c00ee61a10b835b167cb47029a0a68eec81`. The release workflow
 installs Furatena from its committed `uv.lock`, force-installs the built Chirp wheel without
 dependency resolution, verifies Chirp imports from that environment, and runs an 11-test slice
 covering navigation, search, narrow htmx/OOB responses, SSE, static assets and mounts, static
@@ -78,11 +78,12 @@ The workflow summary separates the likely ownership boundary:
 - Compatibility-test failure: Chirp and Furatena owners compare the pinned suite with the last
   released Chirp wheel before assigning the regression.
 
-The pinned consumer serves a marked htmx 2 core and uses legacy SSE. Before upgrading
-to Chirp 0.11’s managed 4.0.2 default, its app constructor needs
-`AppConfig(htmx=True, htmx_version="2.0.10")`. The raw advisory run measures
-the pinned consumer as shipped. The rollback job repeats the same tests
-against the same wheel with the explicit pin applied only to that constructor.
+At this pin, an unset `FURA_HTMX_PREVIEW` is the consumer default and serves
+self-hosted htmx 4.0.2. The rollback arm sets `FURA_HTMX_PREVIEW=2.0.10` for the
+test process. Furatena passes that choice to `AppConfig` as `htmx_version`, so
+the canary does not monkeypatch the constructor. The consumer-default arm
+measures the pinned app as shipped. The rollback arm repeats the same tests
+against the same wheel.
 [Managed htmx migration](htmx4-rollout.md)
 
 `FURATENA_CANARY_TOKEN` must be a fine-grained token with read-only Contents access to the
