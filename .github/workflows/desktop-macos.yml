@@ -243,10 +243,10 @@ jobs:
           tag="${GITHUB_REF#refs/tags/}"
           notes="Signed and notarized Chirp Desktop prototypes for Apple Silicon.
 
-- Chirp Ollama Chat
-- Chirp CSV Inspector
+          - Chirp Ollama Chat
+          - Chirp CSV Inspector
 
-These are not a bengal-chirp release. See prototypes/chirp_desktop/RELEASING.md."
+          These are not a bengal-chirp release. See prototypes/chirp_desktop/RELEASING.md."
           if ! gh release view "$tag" >/dev/null 2>&1; then
             gh release create "$tag" --title "$tag" --notes "$notes"
           fi
