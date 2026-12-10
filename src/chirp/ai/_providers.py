@@ -30,7 +30,7 @@ import json
 import os
 from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Literal
 from urllib.parse import quote
 
 from chirp.ai._tool_calls import (
@@ -423,14 +423,39 @@ async def openai_complete(
     return parse_openai_completion(response.json())
 
 
-async def openai_stream(
+@dataclass(frozen=True, slots=True)
+class _StreamPart:
+    """One observable piece of a provider stream.
+
+    ``open`` is the accepted HTTP response, before any delta. ``reasoning`` is
+    provider reasoning text that is not the answer. ``content`` is answer text.
+    """
+
+    kind: Literal["open", "reasoning", "content"]
+    text: str = ""
+
+
+def _openai_reasoning_text(delta: dict[str, Any]) -> str:
+    """Return the first non-empty reasoning string on an OpenAI delta."""
+    for key in ("reasoning_content", "reasoning"):
+        value = delta.get(key)
+        if isinstance(value, str) and value:
+            return value
+    return ""
+
+
+async def openai_stream_parts(
     config: ProviderConfig,
-    messages: list[dict[str, str]],
+    messages: list[dict[str, Any]],
     *,
     max_tokens: int = 4096,
     temperature: float = 0.0,
-) -> AsyncIterator[str]:
-    """Stream text tokens from an OpenAI-compatible Chat Completions API."""
+) -> AsyncIterator[_StreamPart]:
+    """Yield lifecycle parts from an OpenAI-compatible Chat Completions stream.
+
+    The provider client timeout stays 120 seconds. Callers that need a shorter
+    wait pass :class:`~chirp.ai.events.StreamWatch` to ``LLM.stream_events``.
+    """
     httpx = _get_httpx()
 
     body: dict[str, Any] = {
@@ -455,13 +480,43 @@ async def openai_stream(
             text = await response.aread()
             raise ProviderError(config.provider, response.status_code, text.decode())
 
+        yield _StreamPart("open")
         async for event in _iter_sse_events(response):
             choices = event.get("choices", [])
-            if choices:
-                delta = choices[0].get("delta", {})
-                content = delta.get("content", "")
-                if content:
-                    yield content
+            if not choices:
+                continue
+            delta = choices[0].get("delta", {})
+            if not isinstance(delta, dict):
+                continue
+            reasoning = _openai_reasoning_text(delta)
+            if reasoning:
+                yield _StreamPart("reasoning", reasoning)
+            content = delta.get("content", "")
+            if content:
+                text = content if isinstance(content, str) else str(content)
+                yield _StreamPart("content", text)
+
+
+async def openai_stream(
+    config: ProviderConfig,
+    messages: list[dict[str, Any]],
+    *,
+    max_tokens: int = 4096,
+    temperature: float = 0.0,
+) -> AsyncIterator[str]:
+    """Stream answer text from an OpenAI-compatible Chat Completions API.
+
+    Reasoning and connection-open parts stay off this iterator so
+    ``LLM.stream`` remains a string iterator of answer tokens.
+    """
+    async for part in openai_stream_parts(
+        config,
+        messages,
+        max_tokens=max_tokens,
+        temperature=temperature,
+    ):
+        if part.kind == "content" and part.text:
+            yield part.text
 
 
 # =============================================================================

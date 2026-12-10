@@ -13,10 +13,11 @@ Free-threading safety:
 """
 
 from collections.abc import AsyncIterator
-from typing import TYPE_CHECKING, Any, overload
+from typing import TYPE_CHECKING, Any, Literal, overload
 
 from chirp.ai._providers import (
     OPENAI_COMPAT_PROVIDERS,
+    _StreamPart,
     anthropic_complete,
     anthropic_generate,
     anthropic_stream,
@@ -28,7 +29,7 @@ from chirp.ai._providers import (
     gemini_stream,
     openai_complete,
     openai_generate,
-    openai_stream,
+    openai_stream_parts,
     parse_provider,
 )
 from chirp.ai._structured import (
@@ -43,8 +44,9 @@ from chirp.ai._tool_calls import (
     tools_to_anthropic,
     tools_to_openai,
 )
+from chirp.ai._watch import SYSTEM_STREAM_CLOCK, StreamClock, _Tick, watch_parts
 from chirp.ai.errors import AIError, StructuredOutputError
-from chirp.ai.events import DoneEvent, ErrorEvent, StreamEvent, TokenEvent
+from chirp.ai.events import DoneEvent, ErrorEvent, StatusEvent, StreamEvent, StreamWatch, TokenEvent
 from chirp.telemetry import _SpanScope, trace_span
 
 if TYPE_CHECKING:
@@ -348,8 +350,30 @@ class LLM:
         system: str | None = None,
         max_tokens: int | None = None,
         temperature: float | None = None,
+        watch: StreamWatch | None = None,
+        clock: StreamClock | None = None,
     ) -> AsyncIterator[StreamEvent]:
-        """Yield :class:`~chirp.ai.events.StreamEvent` tokens and lifecycle events."""
+        """Yield :class:`~chirp.ai.events.StreamEvent` tokens and lifecycle events.
+
+        Every provider yields :class:`~chirp.ai.events.StatusEvent` with
+        ``phase="queued"`` before the provider call, then
+        ``phase="streaming"`` once before the first answer token. OpenAI-compatible
+        providers, including Ollama, also yield ``phase="loading"`` when the
+        response headers are accepted and ``phase="thinking"`` when a delta
+        carries reasoning text. Answer text stays on :class:`~chirp.ai.events.TokenEvent`.
+        The stream ends with :class:`~chirp.ai.events.DoneEvent`, or
+        :class:`~chirp.ai.events.ErrorEvent` when the provider raises
+        :class:`~chirp.ai.errors.AIError`.
+
+        ``watch`` repeats the current phase with ``elapsed_ms`` set and can
+        turn a silent provider iterator into an error. ``clock`` injects the
+        monotonic clock used by that watch. The default clock waits with
+        ``asyncio.sleep``. Passing a clock does not change the provider
+        client's 120-second timeout.
+
+        Closing this async generator stops the local read. It does not cancel
+        the provider request. That behavior is issue #939.
+        """
         max_t = max_tokens or self._default_max_tokens
         temp = temperature if temperature is not None else self._default_temperature
 
@@ -364,17 +388,46 @@ class LLM:
             model=self._config.model,
         )
         token_count = 0
+        active_clock = clock or SYSTEM_STREAM_CLOCK
+        started_at = active_clock.monotonic()
+        phase: Literal["queued", "loading", "thinking", "streaming"] = "queued"
+        detail: str | None = None
+        announced_streaming = False
         try:
-            async for token in self._stream_raw(
+            yield StatusEvent(phase="queued")
+            parts = self._iter_stream_parts(
                 messages, system=system, max_tokens=max_t, temperature=temp
+            )
+            async for item in watch_parts(
+                parts,
+                watch=watch,
+                clock=active_clock,
+                started_at=started_at,
             ):
-                token_count += 1
-                yield TokenEvent(text=token)
+                if isinstance(item, _Tick):
+                    yield StatusEvent(phase=phase, detail=detail, elapsed_ms=item.elapsed_ms)
+                    continue
+                if item.kind == "open":
+                    phase = "loading"
+                    detail = None
+                    yield StatusEvent(phase="loading")
+                elif item.kind == "reasoning":
+                    phase = "thinking"
+                    detail = item.text
+                    yield StatusEvent(phase="thinking", detail=item.text)
+                elif item.kind == "content" and item.text:
+                    if not announced_streaming:
+                        phase = "streaming"
+                        detail = None
+                        announced_streaming = True
+                        yield StatusEvent(phase="streaming")
+                    token_count += 1
+                    yield TokenEvent(text=item.text)
             yield DoneEvent(tokens_out=token_count or None)
         except AIError as exc:
-            yield ErrorEvent(error=exc)
             if scope is not None:
                 scope.close(error=exc, tokens_out=token_count or None)
+            yield ErrorEvent(error=exc)
             raise
         except BaseException as exc:
             if scope is not None:
@@ -444,7 +497,29 @@ class LLM:
         max_tokens: int,
         temperature: float,
     ) -> AsyncIterator[str]:
-        """Dispatch to provider-specific streaming."""
+        """Dispatch to provider-specific streaming and yield answer text only."""
+        async for part in self._iter_stream_parts(
+            messages,
+            system=system,
+            max_tokens=max_tokens,
+            temperature=temperature,
+        ):
+            if part.kind == "content" and part.text:
+                yield part.text
+
+    async def _iter_stream_parts(
+        self,
+        messages: list[dict[str, Any]],
+        *,
+        system: str | None,
+        max_tokens: int,
+        temperature: float,
+    ) -> AsyncIterator[_StreamPart]:
+        """Dispatch to provider streams as open, reasoning, and content parts.
+
+        Anthropic, Gemini, and Bedrock yield answer text only. They do not
+        report connection-open or reasoning parts.
+        """
         if self._config.provider == "anthropic":
             async for token in anthropic_stream(
                 self._config,
@@ -453,20 +528,21 @@ class LLM:
                 temperature=temperature,
                 system=system,
             ):
-                yield token
+                if token:
+                    yield _StreamPart("content", token)
             return
 
         if self._config.provider in _OPENAI_COMPAT_PROVIDERS:
-            msgs = list(messages)
+            msgs: list[dict[str, Any]] = list(messages)
             if system:
                 msgs = [{"role": "system", "content": system}, *msgs]
-            async for token in openai_stream(
+            async for part in openai_stream_parts(
                 self._config,
                 msgs,
                 max_tokens=max_tokens,
                 temperature=temperature,
             ):
-                yield token
+                yield part
             return
 
         if self._config.provider == "gemini":
@@ -477,7 +553,8 @@ class LLM:
                 temperature=temperature,
                 system=system,
             ):
-                yield token
+                if token:
+                    yield _StreamPart("content", token)
             return
 
         if self._config.provider == "bedrock":
@@ -488,7 +565,8 @@ class LLM:
                 temperature=temperature,
                 system=system,
             ):
-                yield token
+                if token:
+                    yield _StreamPart("content", token)
             return
 
         msg = f"Unsupported provider: {self._config.provider}"

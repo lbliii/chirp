@@ -216,6 +216,63 @@ hardens and documents that surface:
 | Cache helpers | Keep provisional | Backend behavior and cache-key semantics need a public contract before stabilization. |
 | `use_chirp_ui` bridge | Keep provisional | It couples this package to `chirp-ui` runtime and manifest behavior. |
 
+## `chirp.ai` Module Surface
+
+Stream status is imported from `chirp.ai`, not from top-level `chirp`. `LLM`,
+`AIError`, and the Phase 1 error types stay on the top-level stable surface.
+`StatusEvent`, `StreamWatch`, and `stream_events_to_fragments` are provisional,
+alongside the existing Phase 2 loop.
+
+```python
+from chirp.ai import LLM, StatusEvent, StreamWatch, stream_events_to_fragments
+```
+
+| Name | Purpose |
+|------|---------|
+| `StatusEvent` | In-progress phase: `queued`, `loading`, `thinking`, or `streaming`. `detail` is a short label. `elapsed_ms` is set only by a `StreamWatch` tick. |
+| `StreamWatch` | Optional `stall_seconds` and `tick_seconds` for `LLM.stream_events`. The provider client timeout stays 120 seconds. |
+| `stream_events_to_fragments` | Renders answer tokens as before. Pass `status_block` to also render status, error, and done fragments. |
+
+`LLM.stream_events` yields `StatusEvent(phase="queued")` before the provider
+call, then `phase="streaming"` once, immediately before the first answer
+token. OpenAI-compatible providers, including Ollama, also yield
+`phase="loading"` when response headers are accepted and `phase="thinking"`
+when a delta contains `reasoning_content` or `reasoning`. Answer text stays
+on `TokenEvent`. `LLM.stream` still yields only answer strings.
+`DoneEvent` and `ErrorEvent` are unchanged. Closing the async generator
+stops the local read. It does not cancel the provider. That is issue #939.
+
+`stream_events_to_fragments(..., status_block="status")` puts
+`{"phase", "detail", "elapsed_ms"}` in the template context under `status`.
+The status fragment's target is the block name, so htmx 2 uses that SSE
+event name and htmx 4 addresses `#status`. `ErrorEvent` renders
+`phase="error"`. `DoneEvent` renders `phase="done"`. Those two strings are
+template values, not `StatusEvent.phase` members. Omit `status_block` and
+the helper ignores status and error events, matching earlier callers.
+
+Templates import the macros explicitly. They do not open an SSE connection
+and they do not branch on the htmx tier:
+
+```kida
+{% from "chirp/status.html" import stream_status, pending_region %}
+```
+
+`stream_status` renders one region for `queued` (`Queued`), `loading`
+(`Loading` plus `detail` when set), `thinking` (`Thinking` plus `detail`),
+`streaming` (`Responding`), `done` (region kept, text cleared), `error`
+(`detail`, `role="alert"`), and `cancelled` (`Cancelled`). Nothing in this
+release emits `cancelled`. `cancel_url`, when passed, is an ordinary link.
+Following it does not cancel the provider until #939 says that URL does.
+Omit it until then. `retry_action` and `retry_target`, when both are set,
+render a button that re-posts with htmx. There is no new retry route.
+
+`pending_region` is the non-LLM skeleton. Pair it with `Suspense` and
+`{% if value is deferred %}`. The region includes `htmx-indicator` and stays
+visible so the shell is not blank under htmx's indicator stylesheet.
+
+Pass `clock` to `LLM.stream_events` only to inject a monotonic clock for a
+watch. Production code can omit it.
+
 ## `chirp.testing` Module Surface
 
 Testing helpers are imported from `chirp.testing`, not from the top-level

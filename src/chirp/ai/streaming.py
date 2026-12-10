@@ -146,9 +146,26 @@ def stream_events_to_fragments(
     *,
     context_key: str = "text",
     extra_context: dict[str, Any] | None = None,
+    status_block: str | None = None,
+    status_key: str = "status",
 ) -> AsyncIterator[Any]:
-    """Wrap :meth:`LLM.stream_events` as progressive ``Fragment`` renders."""
-    from chirp.ai.events import DoneEvent, TokenEvent
+    """Wrap :meth:`LLM.stream_events` as progressive ``Fragment`` renders.
+
+    With ``status_block`` omitted, only answer tokens and the final done
+    render are yielded. That is the same behavior as before status events
+    existed. With ``status_block`` set, each :class:`~chirp.ai.events.StatusEvent`
+    renders that block. The template context entry named by ``status_key`` is
+    ``{"phase", "detail", "elapsed_ms"}``. The fragment ``target`` is
+    ``status_block``, so an htmx 2 ``sse-swap`` uses that name and htmx 4
+    addresses ``#status_block``. ``ErrorEvent`` renders the same block with
+    ``phase="error"`` and ``detail`` set to the error text. ``DoneEvent``
+    renders it once more with ``phase="done"`` so the template can clear the
+    status line. Those two phase strings are template values, not
+    :class:`~chirp.ai.events.StatusEvent` phases.
+
+    ``stream_to_fragments`` is unchanged. It has no lifecycle events to render.
+    """
+    from chirp.ai.events import DoneEvent, ErrorEvent, StatusEvent, TokenEvent
     from chirp.templating.returns import Fragment
 
     return _stream_event_fragments(
@@ -160,7 +177,20 @@ def stream_events_to_fragments(
         fragment_cls=Fragment,
         token_event_cls=TokenEvent,
         done_event_cls=DoneEvent,
+        status_event_cls=StatusEvent,
+        error_event_cls=ErrorEvent,
+        status_block=status_block,
+        status_key=status_key,
     )
+
+
+def _status_context(
+    *,
+    phase: str,
+    detail: str | None,
+    elapsed_ms: int | None,
+) -> dict[str, Any]:
+    return {"phase": phase, "detail": detail, "elapsed_ms": elapsed_ms}
 
 
 async def _stream_event_fragments(
@@ -173,16 +203,49 @@ async def _stream_event_fragments(
     fragment_cls: type,
     token_event_cls: type,
     done_event_cls: type,
+    status_event_cls: type,
+    error_event_cls: type,
+    status_block: str | None,
+    status_key: str,
 ) -> AsyncIterator[Any]:
     accumulated = ""
     async for event in events:
-        if isinstance(event, token_event_cls):
+        if status_block is not None and isinstance(event, status_event_cls):
+            yield fragment_cls(
+                template_name,
+                status_block,
+                target=status_block,
+                **{
+                    **extra_context,
+                    status_key: _status_context(
+                        phase=event.phase,
+                        detail=event.detail,
+                        elapsed_ms=event.elapsed_ms,
+                    ),
+                },
+            )
+        elif isinstance(event, token_event_cls):
             accumulated += event.text
             yield fragment_cls(
                 template_name,
                 block_name,
                 **{context_key: accumulated, **extra_context},
             )
+        elif status_block is not None and isinstance(event, error_event_cls):
+            yield fragment_cls(
+                template_name,
+                status_block,
+                target=status_block,
+                **{
+                    **extra_context,
+                    status_key: _status_context(
+                        phase="error",
+                        detail=str(event.error),
+                        elapsed_ms=None,
+                    ),
+                },
+            )
+            return
         elif isinstance(event, done_event_cls):
             if accumulated:
                 yield fragment_cls(
@@ -190,6 +253,20 @@ async def _stream_event_fragments(
                     block_name,
                     streaming=False,
                     **{context_key: accumulated, **extra_context},
+                )
+            if status_block is not None:
+                yield fragment_cls(
+                    template_name,
+                    status_block,
+                    target=status_block,
+                    **{
+                        **extra_context,
+                        status_key: _status_context(
+                            phase="done",
+                            detail=None,
+                            elapsed_ms=None,
+                        ),
+                    },
                 )
             return
 

@@ -1,0 +1,58 @@
+{#- Chirp loading and stream status.
+
+   Import explicitly:
+
+       {% from "chirp/status.html" import stream_status, pending_region %}
+
+   stream_status renders one region for an in-progress model stream.
+   It does not open an SSE connection and has no htmx-tier branch.
+   Keep using sse_scope for the connection. On htmx 2, give the status
+   fragment's sse-swap the status block name. On htmx 4, the same name
+   is the DOM id.
+
+   Phases queued, loading, thinking, and streaming come from StatusEvent.
+   done and error are template values emitted by stream_events_to_fragments.
+   cancelled is accepted so a later interrupt can fill it. Nothing here
+   emits cancelled. cancel_url, when passed, is a normal link. Following
+   that link does not cancel the provider until issue #939 says the URL
+   does that. Omit cancel_url until then.
+
+   retry_action and retry_target, when both are set, render a button that
+   re-posts with htmx. There is no new retry route.
+
+   pending_region is the non-LLM skeleton. Pair it with Suspense:
+
+       {% if report is deferred %}
+         {{ pending_region("Building the report") }}
+       {% else %}
+         {{ report }}
+       {% end %}
+
+   The region includes htmx-indicator so a slow request can target it.
+   Opacity stays at 1 so the Suspense shell is visible before htmx marks
+   a request in flight. htmx's default indicator rule would otherwise
+   hide the text.
+-#}
+
+{% def stream_status(status, retry_action="", retry_target="", cancel_url="") %}
+{% let phase = status.phase %}
+<div class="chirp-stream-status" data-chirp-phase="{{ phase }}"{% if phase == "error" %} role="alert"{% elif phase == "cancelled" %} role="status"{% else %} aria-live="polite"{% end %}>
+{%- if phase == "queued" %}Queued
+{%- elif phase == "loading" %}Loading{% if status.detail %} {{ status.detail }}{% end %}
+{%- elif phase == "thinking" %}Thinking{% if status.detail %} {{ status.detail }}{% end %}
+{%- elif phase == "streaming" %}Responding
+{%- elif phase == "error" %}{{ status.detail }}
+{%- elif phase == "cancelled" %}Cancelled
+{%- end %}
+{%- if retry_action and retry_target %}
+<button type="button" hx-post="{{ retry_action }}" hx-target="{{ retry_target }}">Retry</button>
+{%- end %}
+{%- if cancel_url %}
+<a href="{{ cancel_url }}">Cancel</a>
+{%- end %}
+</div>
+{% end %}
+
+{% def pending_region(label="Working") %}
+<div class="chirp-pending htmx-indicator" role="status" aria-live="polite" style="opacity:1">{{ label }}</div>
+{% end %}
