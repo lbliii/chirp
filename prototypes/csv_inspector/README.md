@@ -50,9 +50,10 @@ open -n -W --stdout /tmp/chirp-csv-smoke.json --stderr /tmp/chirp-csv-smoke.log 
 cat /tmp/chirp-csv-smoke.json
 ```
 
-The earlier Apple Silicon bundle ran this flow on CPython 3.14.8t with the GIL
-still off after an edit. This branch does not rebuild that bundle. The exact
-commands and the unverified list are in the Chirp Desktop README.
+The icon is `icon.png`. Signing, notarization, and the `desktop-v*` tag are
+in the [Chirp Desktop release notes](../chirp_desktop/RELEASING.md). The macOS
+workflow rebuilds this app on Apple Silicon. The exact local commands are in
+the Chirp Desktop README.
 
 ## Where the pieces live
 

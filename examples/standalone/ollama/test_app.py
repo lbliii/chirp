@@ -114,6 +114,55 @@ class TestRoutes:
             assert "Ollama Chat" in response.text
             assert "Say something" in response.text
 
+    def test_missing_default_picks_the_smallest_installed_model(self, example_module) -> None:
+        example_module._set_model(example_module.DEFAULT_MODEL)
+        chosen = example_module._get_model(
+            [
+                {"name": "qwen3:27b", "size": 18_000_000_000},
+                {"name": "llama3.2:1b", "size": 1_300_000_000},
+                {"name": "mid", "size": 5_000_000_000},
+            ]
+        )
+        assert chosen == "llama3.2:1b"
+        assert example_module._get_model() == "llama3.2:1b"
+
+    def test_default_model_stays_when_it_is_installed(self, example_module) -> None:
+        example_module._set_model(example_module.DEFAULT_MODEL)
+        chosen = example_module._get_model(
+            [
+                {"name": "llama3.2:3b", "size": 2_000_000_000},
+                {"name": "tiny", "size": 10},
+            ]
+        )
+        assert chosen == "llama3.2:3b"
+
+    def test_an_explicit_model_is_kept_when_it_is_installed(self, example_module) -> None:
+        example_module._set_model("qwen3:27b")
+        chosen = example_module._get_model(
+            [
+                {"name": "qwen3:27b", "size": 18_000_000_000},
+                {"name": "llama3.2:1b", "size": 1_300_000_000},
+            ]
+        )
+        assert chosen == "qwen3:27b"
+
+    async def test_index_selects_the_smallest_installed_model(
+        self, example_app, monkeypatch
+    ) -> None:
+        import httpx
+
+        payload = {
+            "models": [
+                {"name": "qwen3:27b", "size": 18_000_000_000},
+                {"name": "llama3.2:1b", "size": 1_300_000_000},
+            ]
+        }
+        _install_mock_transport(monkeypatch, lambda _: httpx.Response(200, json=payload))
+        async with TestClient(example_app) as client:
+            response = await client.get("/")
+            assert '<option value="llama3.2:1b" selected>' in response.text
+            assert '<option value="qwen3:27b"' in response.text
+
     async def test_index_explains_empty_model_library(self, example_app, monkeypatch) -> None:
         import httpx
 
@@ -373,8 +422,9 @@ class TestChatNonStreaming:
     2. GET /chat/complete → assistant response (deferred)
     """
 
-    async def test_chat_post_returns_pending(self, example_app) -> None:
-        """POST /chat without stream returns user bubble + spinner."""
+    async def test_chat_post_returns_pending(self, example_app, example_module) -> None:
+        """POST /chat without stream returns the user bubble and a loading status."""
+        example_module._set_model("example-model")
         async with TestClient(example_app) as client:
             response = await client.fragment(
                 "/chat",
@@ -385,7 +435,26 @@ class TestChatNonStreaming:
             assert response.status == 200
             assert "msg-user" in response.text
             assert "Hello" in response.text
+            assert "Loading example-model…" in response.text
             assert "/chat/complete" in response.text
+
+    async def test_chat_complete_renders_a_timeout(
+        self, example_app, example_module, monkeypatch
+    ) -> None:
+        import httpx
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            raise httpx.ReadTimeout("timed out", request=request)
+
+        _install_mock_transport(monkeypatch, handler)
+        example_module._set_model("qwen3:27b")
+        await _seed_user(example_module, "Hello")
+        async with TestClient(example_app) as client:
+            response = await client.fragment("/chat/complete")
+            assert response.status == 200
+            assert 'class="msg msg-error"' in response.text
+            assert "timed out while loading qwen3:27b" in response.text
+            assert "OLLAMA_TIMEOUT" in response.text
 
     async def test_chat_complete_returns_response(
         self, example_app, example_module, monkeypatch
@@ -538,18 +607,23 @@ class TestChatStreaming:
         assert response.status_code == 200
         assert response.headers["content-type"] == "text/event-stream"
         events, _ = parse_sse_frames(response.text)
-        user, first_token, second_token, done = events
-        assert [event.event for event in events] == [None, None, None, "done"]
+        assert events[-1].event == "done"
+        assert [event.event for event in events[:-1]] == [None, None, None, None]
+        user = events[0]
+        assert "Loading " in user.data
         assert '<div class="msg msg-user">Hi &lt;Ollama&gt;</div>' in user.data
         reply = re.search(r'<span id="(reply-[a-f0-9]+)"></span>', user.data)
         assert reply is not None
         reply_id = reply[1]
-        for token, html in [(first_token, "Hello "), (second_token, "&lt;world&gt;!")]:
-            assert token.data == (
+        tokens = [event for event in events if f'hx-target="#{reply_id}"' in event.data]
+        assert [event.data for event in tokens] == [
+            (
                 f'<hx-partial hx-target="#{reply_id}" hx-swap="beforeend">'
                 f"<span>{html}</span></hx-partial>"
             )
-        assert done.data == f"{reply_id}-cursor"
+            for html in ("Hello ", "&lt;world&gt;!")
+        ]
+        assert events[-1].data == f"{reply_id}-cursor"
         assert await example_module._visible_history() == [
             {"role": "user", "content": "Hi <Ollama>"},
             {"role": "assistant", "content": "Hello <world>!"},
@@ -568,13 +642,12 @@ class TestChatStreaming:
         assert response.status_code == 200
         assert state["n"] == 2
         events, _ = parse_sse_frames(response.text)
-        user, tools, *tokens, done = events
-        assert "What time is it?" in user.data
-        assert 'hx-swap="outerHTML"' in tools.data
-        assert "used: get_current_time" in tools.data
-        assert "noon " in tokens[1].data
-        assert "UTC." in tokens[2].data
-        assert done.event == "done"
+        body = "\n".join(event.data for event in events)
+        assert "What time is it?" in events[0].data
+        assert "used: get_current_time" in body
+        assert "noon " in body
+        assert "UTC." in body
+        assert events[-1].event == "done"
 
     async def test_chat_post_streams_error_and_done(self, example_app, monkeypatch) -> None:
         import httpx
@@ -586,6 +659,50 @@ class TestChatStreaming:
         assert "Tell me a joke" in user.data
         assert "Ollama returned an error: 503" in error.data
         assert done.event == "done"
+
+    async def test_chat_post_shows_thinking_separately_from_the_answer(
+        self, example_app, example_module, monkeypatch
+    ) -> None:
+        import httpx
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            if request.url.path == "/api/tags":
+                return httpx.Response(200, json={"models": [{"name": "llama3.2:3b"}]})
+            body = json.loads(request.content)
+            if body.get("stream"):
+                lines = [
+                    'data: {"choices":[{"delta":{"reasoning":"checking"}}]}',
+                    'data: {"choices":[{"delta":{"content":"779"}}]}',
+                    "data: [DONE]",
+                ]
+                return httpx.Response(200, content="\n".join(lines).encode())
+            return httpx.Response(200, json=_openai_complete(content=""))
+
+        _install_mock_transport(monkeypatch, handler)
+        response = await _submit_stream(example_app, "41 times 19")
+        assert "Loading " in response.text
+        assert "Thinking…" in response.text
+        assert "checking" in response.text
+        assert "779" in response.text
+        history = await example_module._visible_history()
+        assert history[-1] == {"role": "assistant", "content": "779"}
+
+    async def test_chat_post_shows_a_timeout(
+        self, example_app, example_module, monkeypatch
+    ) -> None:
+        import httpx
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            raise httpx.ReadTimeout("timed out", request=request)
+
+        _install_mock_transport(monkeypatch, handler)
+        example_module._set_model("qwen3:27b")
+        response = await _submit_stream(example_app, "Hello")
+        assert 'class="msg msg-error"' in response.text
+        assert "timed out while loading qwen3:27b" in response.text
+        assert "OLLAMA_TIMEOUT" in response.text
+        events, _ = parse_sse_frames(response.text)
+        assert events[-1].event == "done"
 
     async def test_chat_post_with_blank_message_never_starts_stream(self, example_app) -> None:
         response = await _submit_stream(example_app, "  ")

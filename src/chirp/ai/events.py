@@ -15,9 +15,15 @@ from chirp.ai.errors import AIError
 
 @dataclass(frozen=True, slots=True)
 class TokenEvent:
-    """Incremental text token from the model."""
+    """Incremental text token from the model.
+
+    ``kind`` is ``content`` for the reply and ``thinking`` for reasoning the
+    provider streams separately (Ollama's ``delta.reasoning``). Thinking text
+    is for the live transcript, not the stored assistant message.
+    """
 
     text: str
+    kind: str = "content"
 
 
 @dataclass(frozen=True, slots=True)

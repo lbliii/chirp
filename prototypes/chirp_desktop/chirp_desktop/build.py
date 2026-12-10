@@ -11,6 +11,7 @@ import ast
 import importlib.util
 import os
 import shutil
+import subprocess
 import sys
 import sysconfig
 from dataclasses import dataclass
@@ -28,6 +29,9 @@ class BundlePlan:
     entry_source: str
     args: tuple[str, ...]
     smoke: Path | None
+    icon_source: Path | None = None
+    icon: Path | None = None
+    icon_file: str | None = None
 
     def format(self) -> str:
         lines = [
@@ -36,12 +40,21 @@ class BundlePlan:
             "bundle: macOS .app via PyInstaller --windowed --onedir; built only on Darwin",
             f"output: {self.output}",
             f"script: {self.work / 'desktop_main.py'}",
-            "pyinstaller:",
-            *(f"  {arg}" for arg in self.args),
-            "entry:",
-            self.entry_source.rstrip(),
-            "",
         ]
+        if self.icon_source is not None:
+            lines.append(f"icon source: {self.icon_source}")
+        if self.icon_file is not None:
+            # PyInstaller copies the .icns and records this Info.plist key.
+            lines.append(f"CFBundleIconFile: {self.icon_file}")
+        lines.extend(
+            [
+                "pyinstaller:",
+                *(f"  {arg}" for arg in self.args),
+                "entry:",
+                self.entry_source.rstrip(),
+                "",
+            ]
+        )
         return "\n".join(lines)
 
 
@@ -71,6 +84,8 @@ def plan_bundle(project: Project, smoke: Path | None = None) -> BundlePlan:
         str(work),
         "--paths",
         str(project.root),
+        "--paths",
+        str(_desktop_package_root()),
         "--osx-bundle-identifier",
         project.bundle_id,
         # Chirp's public names are lazy. Kida and Pounce read their metadata.
@@ -87,6 +102,22 @@ def plan_bundle(project: Project, smoke: Path | None = None) -> BundlePlan:
     ]
     for package in ("chirp", "pounce", "chirp_desktop"):
         args.extend(["--collect-data", package])
+    # A PEP 660 editable install (uv pip install -e) is invisible to
+    # PyInstaller's module graph. Collect the real package so the frozen app
+    # can import chirp_desktop.host and chirp_desktop.session.
+    args.extend(
+        [
+            "--collect-submodules",
+            "chirp_desktop",
+            "--hidden-import",
+            "chirp_desktop.host",
+            "--hidden-import",
+            "chirp_desktop.session",
+        ]
+    )
+    icon_path, icon_file = _planned_icon(project, work)
+    if icon_path is not None:
+        args.extend(["--icon", str(icon_path)])
     # The markdown extra resolves syntax lexers by import name at render time.
     if importlib.util.find_spec("rosettes") is not None:
         for package in ("rosettes.lexers", "rosettes.formatters"):
@@ -99,6 +130,9 @@ def plan_bundle(project: Project, smoke: Path | None = None) -> BundlePlan:
         entry_source=_entry_source(project, smoke is not None),
         args=tuple(args),
         smoke=smoke,
+        icon_source=project.icon,
+        icon=icon_path,
+        icon_file=icon_file,
     )
 
 
@@ -121,13 +155,110 @@ def build_bundle(project: Project, smoke: Path | None = None, *, dry_run: bool =
         ) from exc
 
     plan.work.mkdir(parents=True, exist_ok=True)
+    if project.icon is not None and project.icon.suffix.lower() == ".png":
+        _render_icns(project.icon, plan.work / "AppIcon.icns")
     os.environ.setdefault("PYINSTALLER_CONFIG_DIR", str(plan.work / "cache"))
     if plan.smoke is not None:
         shutil.copyfile(plan.smoke, plan.work / "_desktop_verify.py")
     entry = plan.work / "desktop_main.py"
     entry.write_text(plan.entry_source, encoding="utf-8")
     run([*plan.args, str(entry)])
+    if plan.icon is not None and plan.icon_file is not None:
+        _assign_bundle_icon(plan.output, plan.icon, plan.icon_file)
     return plan.output
+
+
+def _desktop_package_root() -> Path:
+    """Directory PyInstaller should search so an editable install is collected.
+
+    ``uv pip install -e`` is a PEP 660 editable install. Its finder is not
+    visible to PyInstaller, so the frozen app misses ``chirp_desktop.host``
+    and ``chirp_desktop.session``. ``--paths`` has to be the directory that
+    contains the ``chirp_desktop`` package.
+    """
+    spec = importlib.util.find_spec("chirp_desktop")
+    origin = spec.origin if spec is not None else None
+    if origin:
+        package_dir = Path(origin).resolve().parent
+        if package_dir.name == "chirp_desktop" and (package_dir / "__init__.py").is_file():
+            return package_dir.parent
+    raise ValueError(
+        "chirp-desktop could not find the chirp_desktop package source to pass "
+        "to PyInstaller. Install bengal-chirp-desktop from prototypes/chirp_desktop "
+        "so chirp_desktop/__init__.py is a real file. An editable install is fine."
+    )
+
+
+def _planned_icon(project: Project, work: Path) -> tuple[Path | None, str | None]:
+    source = project.icon
+    if source is None:
+        return None, None
+    if source.suffix.lower() == ".icns":
+        return source, source.name
+    return work / "AppIcon.icns", "AppIcon.icns"
+
+
+_ICONSET_SIZES = (
+    (16, "icon_16x16.png"),
+    (32, "icon_16x16@2x.png"),
+    (32, "icon_32x32.png"),
+    (64, "icon_32x32@2x.png"),
+    (128, "icon_128x128.png"),
+    (256, "icon_128x128@2x.png"),
+    (256, "icon_256x256.png"),
+    (512, "icon_256x256@2x.png"),
+    (512, "icon_512x512.png"),
+    (1024, "icon_512x512@2x.png"),
+)
+
+
+def _render_icns(png: Path, dest: Path) -> None:
+    """Build an .icns with sips and iconutil. macOS only."""
+    if sys.platform != "darwin":
+        raise ValueError("Generating an .icns from a PNG requires macOS (sips and iconutil).")
+    if shutil.which("sips") is None or shutil.which("iconutil") is None:
+        raise ValueError("Generating an .icns requires sips and iconutil, which ship with macOS.")
+    iconset = dest.with_suffix(".iconset")
+    if iconset.exists():
+        shutil.rmtree(iconset)
+    iconset.mkdir(parents=True)
+    for size, name in _ICONSET_SIZES:
+        _run(
+            [
+                "sips",
+                "-z",
+                str(size),
+                str(size),
+                str(png),
+                "--out",
+                str(iconset / name),
+            ]
+        )
+    _run(["iconutil", "-c", "icns", str(iconset), "-o", str(dest)])
+
+
+def _assign_bundle_icon(app: Path, icon: Path, icon_file: str) -> None:
+    """Copy the .icns into the bundle and set ``CFBundleIconFile``."""
+    resources = app / "Contents" / "Resources"
+    resources.mkdir(parents=True, exist_ok=True)
+    target = resources / icon_file
+    if not target.is_file():
+        shutil.copyfile(icon, target)
+    plist = app / "Contents" / "Info.plist"
+    if not plist.is_file():
+        raise ValueError(f"PyInstaller did not write {plist}.")
+    probe = _run(["plutil", "-extract", "CFBundleIconFile", "raw", str(plist)], check=False)
+    verb = "-replace" if probe.returncode == 0 else "-insert"
+    _run(["plutil", verb, "CFBundleIconFile", "-string", icon_file, str(plist)])
+
+
+def _run(argv: list[str], *, check: bool = True) -> subprocess.CompletedProcess[str]:
+    try:
+        return subprocess.run(argv, check=check, capture_output=True, text=True)  # noqa: S603
+    except subprocess.CalledProcessError as exc:
+        detail = (exc.stderr or exc.stdout or "").strip()
+        command = argv[0]
+        raise ValueError(f"{command} failed. {detail}".strip()) from exc
 
 
 def _require_verify(path: Path) -> None:

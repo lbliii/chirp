@@ -83,10 +83,16 @@ class TestProviderParsing:
 
     def test_ollama_provider(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setenv("OLLAMA_BASE", "http://ollama.test:11434")
+        monkeypatch.delenv("OLLAMA_TIMEOUT", raising=False)
         config = parse_provider("ollama:llama3.2")
         assert config.provider == "ollama"
         assert config.model == "llama3.2"
         assert config.base_url == "http://ollama.test:11434"
+        assert config.timeout == 600.0
+        monkeypatch.setenv("OLLAMA_TIMEOUT", "900")
+        assert parse_provider("ollama:llama3.2").timeout == 900.0
+        monkeypatch.setenv("OLLAMA_TIMEOUT", "nope")
+        assert parse_provider("ollama:llama3.2").timeout == 600.0
 
     def test_invalid_provider_string_raises(self) -> None:
         with pytest.raises(ValueError, match="Invalid provider string"):
@@ -199,6 +205,32 @@ class TestLLMStream:
         llm = LLM("openai:gpt-4o", api_key="sk-test")
         tokens = [token async for token in llm.stream("Hi")]
         assert tokens == ["A", "B", "C"]
+
+    @pytest.mark.asyncio
+    async def test_ollama_reasoning_is_a_thinking_event(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        import httpx
+
+        from chirp.ai.events import DoneEvent, TokenEvent
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            lines = [
+                'data: {"choices":[{"delta":{"reasoning":"hmm"}}]}',
+                'data: {"choices":[{"delta":{"content":"ok"}}]}',
+                "data: [DONE]",
+            ]
+            return httpx.Response(200, content="\n".join(lines).encode())
+
+        _install_mock_transport(monkeypatch, handler)
+        llm = LLM("ollama:qwen3:8b")
+        events = [event async for event in llm.stream_events("Hi")]
+        assert events[:-1] == [
+            TokenEvent(text="hmm", kind="thinking"),
+            TokenEvent(text="ok", kind="content"),
+        ]
+        assert isinstance(events[-1], DoneEvent)
+        assert [token async for token in llm.stream("Hi")] == ["ok"]
 
 
 @dataclasses.dataclass(frozen=True, slots=True)

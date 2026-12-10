@@ -9,7 +9,8 @@ The Ollama example's window is named **Chirp Ollama Chat**. A separate coding
 workspace called Perch is not this package; see the open questions below.
 
 PyShip is not used. macOS packaging is a PyInstaller `--windowed` bundle.
-Windows installers stay deferred.
+Windows installers stay deferred. Signing, notarization, and the
+`desktop-v*` tag are in [RELEASING.md](RELEASING.md).
 
 ## What a project configures
 
@@ -21,7 +22,14 @@ app = "app:app"            # a Chirp application object
 name = "My App"
 bundle-id = "com.example.myapp"
 resources = ["templates"]  # copied into the bundle next to the app module
+icon = "icon.png"          # 1024x1024 PNG, or an .icns; optional
 ```
+
+`icon` is a project-relative 1024x1024 PNG or an `.icns` file. On macOS,
+`build` turns a PNG into an `.icns` with `sips` and `iconutil`, passes that
+file to PyInstaller `--icon`, and sets `CFBundleIconFile`. `--icon` on the
+command line overrides the config. Without an icon the bundle uses the
+generic macOS icon. `build --dry-run` prints the planned icon on any host.
 
 `entry = "main:main"` is the other shape. Use it when the app has to see the
 native window, which is how CSV Inspector presents the macOS save dialog.
@@ -55,11 +63,12 @@ Other hosts, a second use of the ticket, and cross-origin writes get 403.
 script. It does not write a bundle and it does not require macOS. `build`
 without `--dry-run` writes `dist/<name>.app` and only runs on Darwin.
 
-When the app sets `htmx=True` at the bundled pin (4.0.2), `run` serves the
-verified bundle from `/_desktop/assets/`. Chirp injects those same-origin
-scripts into full HTML responses. Launching the app without desktop asset
-preparation uses the usual CDN defaults. Existing layouts can keep calling
-`desktop_htmx()` and Chirp will use the scripts already present in the page.
+When the app sets `htmx=True` at the bundled pin (4.0.2), `run` verifies the
+vendored files and sets `htmx_asset_prefix` to `/_desktop/assets/htmx-4.0.2`.
+Chirp injects those same-origin scripts into full HTML responses. Leaving
+that prefix unset keeps the CDN default. Existing layouts can keep calling
+`desktop_htmx()`; the `data-chirp="htmx"` marker keeps Chirp from adding a
+second copy.
 
 ## Attach to a running local service
 
@@ -95,6 +104,11 @@ uv venv --python 3.14t .venv-desktop
 uv pip install --python .venv-desktop/bin/python \
   -e '.[ai,markdown,sessions]' \
   -e 'prototypes/chirp_desktop[build]'
+
+# That -e install is PEP 660. PyInstaller does not follow it on its own.
+# chirp-desktop build passes the chirp_desktop source with --paths, adds
+# --collect-submodules chirp_desktop, and names chirp_desktop.host and
+# chirp_desktop.session as hidden imports. A non-editable install also works.
 
 # Plan only. Safe anywhere, including this Mac before the long build.
 .venv-desktop/bin/chirp-desktop build \
@@ -181,10 +195,14 @@ the process is frozen, and whether the GIL is enabled after the edit.
 ## What Linux CI actually checks
 
 - Private-window rules, as an ASGI app and through a real Pounce port.
-- Managed htmx stays on the CDN until `prepare_assets` rewrites the pin, and
-  the rewritten bytes match the manifest hashes.
+- Managed htmx stays on the CDN until `prepare_assets` sets
+  `htmx_asset_prefix`, and the served bytes match the manifest hashes.
+- `macos_release.sh decide` prints `adhoc` when all five Apple secrets are
+  absent, `signed` when all five are set, and refuses a partial set.
 - `chirp-desktop build --dry-run` for the Ollama example and the CSV inspector:
-  name, bundle id, entry script, hidden imports, and resource destinations.
+  name, bundle id, entry script, hidden imports, resource destinations,
+  `--paths` to the `chirp_desktop` source, `--collect-submodules chirp_desktop`,
+  and `CFBundleIconFile`.
 - `build` on a non-Mac host exits with an error instead of writing a fake `.app`.
 - The Ollama page explains a down server, an empty library, and a bad model list.
 - CSV import, edit, and export over HTTP, and the atomic file replace used by
@@ -192,10 +210,12 @@ the process is frozen, and whether the GIL is enabled after the edit.
 
 ## What is not verified here
 
-- No `.app` was produced. PyInstaller, pywebview, WKWebView, code signing, and
-  Gatekeeper were not run.
-- The Ollama smoke check was not driven against a live model.
-- Notarization, Developer ID signing, and a clean-machine install were not run.
+- Linux CI does not produce a `.app`. PyInstaller, pywebview, and WKWebView
+  run in the `desktop-macos` workflow on macOS.
+- The Ollama smoke check was not driven against a live model in this checkout.
+- Developer ID notarization and `spctl` run in that workflow when all five
+  Apple secrets are set. With the secrets absent, the job ad-hoc signs and
+  skips notarization. A clean-machine install was not run here.
 - Windows (WebView2, a native save dialog, a GIL reading, PyShip) was not run.
 - `package:vendor/htmx-4.0.2` is planned as a PyInstaller `--add-data` pair
   with the same shape as the inspector build that previously ran on a Mac.
@@ -207,6 +227,12 @@ the process is frozen, and whether the GIL is enabled after the edit.
   `chirp-desktop`, matching the rest of the Bengal package names. The product
   words "Chirp Desktop" and the demo name "Perch" are not settled. This branch
   does not ship Perch. It ships the existing Ollama chat as "Chirp Ollama Chat".
-- **Packaging.** PyInstaller is the build that already produced one Mac app.
-  Signing, notarization, and updates are still the app author's step. PyShip
-  remains a Windows-installer question, not the Mac path.
+- **Packaging.** PyInstaller is the Mac build. Signing, notarization, the
+  Apple secrets, and the `desktop-v*` tag are in
+  [RELEASING.md](RELEASING.md). When those secrets are absent, the workflow
+  ad-hoc signs and skips notarization. PyShip remains a Windows-installer
+  question.
+- **Native window.** Generic apps use `app`. Apps that need the window object
+  use `entry`, including `open_window` for an existing loopback service. A
+  callback on the generic host could replace `entry` later if a second native
+  dialog shows up. One inspector is not enough to add it.
