@@ -12,6 +12,21 @@ PyShip is not used. macOS packaging is a PyInstaller `--windowed` bundle.
 Windows installers stay deferred. Signing, notarization, and the
 `desktop-v*` tag are in [RELEASING.md](RELEASING.md).
 
+## Experimental Swift host
+
+To opt into the native host, use Swift 6.2 and add this directory from a pinned
+Chirp checkout as a local Swift package. Link the `ChirpDesktopHost` library
+into your macOS 13 or later app. Its `DesktopWindowController` opens an
+HTTP(S) URL on `127.0.0.1` or `::1` in WKWebView. Your executable owns service
+startup, authentication, and app bundle assembly. The Python CLI continues to
+open PyWebView windows and build PyInstaller bundles.
+
+On macOS, run the origin tests from a Chirp checkout:
+
+```sh
+swift test --package-path prototypes/chirp_desktop
+```
+
 ## What a project configures
 
 Exactly one of `app` or `entry`:

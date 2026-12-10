@@ -154,6 +154,9 @@ They describe only the captured environment. They do not promise production
 capacity or universal performance. The machine-checked
 [claims ledger](docs/design/public-claims.json) governs public positioning.
 
+To open the same HTTP app in a macOS window, try the separately installable
+[Chirp Desktop prototype](https://lbliii.github.io/chirp/docs/quality/deployment/desktop/).
+
 ### Experimental HTTP QUERY
 
 Chirp supports RFC 10008 `QUERY` on explicit ASGI routes for controlled
