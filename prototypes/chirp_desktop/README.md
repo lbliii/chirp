@@ -90,6 +90,59 @@ the GUI session. If the service uses Chirp with managed htmx, call
 The current desktop bundle requires `package:vendor/htmx-4.0.2` in its resources
 when enabling managed htmx in a packaged app.
 
+## One service for many clients
+
+`connect` starts a loopback service for an app id, or attaches when that
+service is already healthy. The descriptor is `service.json` inside
+`<data-dir>/<app-id>/`. That directory is mode `0700` and the file is mode
+`0600`. A descriptor whose process is dead, or that fails the health proof, is
+replaced. The new service does not send its credential to the old port.
+
+```python
+from chirp_desktop.host import open_window
+from chirp_desktop.service import (
+    InstancePolicy,
+    LifetimePolicy,
+    ServicePolicy,
+    connect,
+    redeem_ticket,
+)
+
+service = connect(
+    "myapp",
+    data_dir,
+    app=app,
+    policy=ServicePolicy(
+        instance=InstancePolicy.MULTI_WINDOW,
+        lifetime=LifetimePolicy.UNTIL_STOP,
+    ),
+)
+if service.should_open_window:
+    ticket = service.issue_ticket("window", "Main")
+    open_window(service.launch_url(ticket), title="Main")
+
+cli = redeem_ticket(service.url, service.issue_ticket("cli", "watch"))
+```
+
+Each window gets its own HttpOnly `SameSite=Strict` cookie. A CLI or agent
+client gets its own bearer token from `redeem_ticket`. Revoking one client
+leaves the others signed in. An authenticated request sets
+`scope["chirp.client"]` to that client's id, kind, and label. Requests with a
+foreign `Host`, a foreign `Origin`, or `Sec-Fetch-Site: cross-site` are
+rejected.
+
+The default policy is `single_window` and `quit_with_last_window`. A second
+`connect` on a single-window service returns `should_open_window` false; this
+package does not focus the existing window. Releasing the last window stops a
+`quit_with_last_window` service. `until_stop` keeps it until `close()`.
+
+`chirp-desktop run` still opens one window and stops its server when that
+window closes. Call `connect` from an entry point when several windows and a
+CLI share one process.
+
+Still separate: focusing the existing window, a frozen `--service` re-exec,
+idle shutdown, and Unix-socket peer credentials.
+
 ## macOS: build and open Chirp Ollama Chat
 
 These commands are for a Mac with uv and the free-threaded 3.14 build. They
@@ -195,6 +248,10 @@ the process is frozen, and whether the GIL is enabled after the edit.
 ## What Linux CI actually checks
 
 - Private-window rules, as an ASGI app and through a real Pounce port.
+- Attach-or-start: two windows and a CLI share one service, revoking one
+  client leaves the others working, a stale descriptor is replaced, and a bad
+  Host, Origin, or Sec-Fetch-Site is rejected. The descriptor file is mode
+  `0600`.
 - Managed htmx stays on the CDN until `prepare_assets` sets
   `htmx_asset_prefix`, and the served bytes match the manifest hashes.
 - `macos_release.sh decide` prints `adhoc` when all five Apple secrets are
