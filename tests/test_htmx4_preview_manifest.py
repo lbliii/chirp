@@ -45,6 +45,19 @@ def test_managed_default_and_explicit_rollback_select_matching_bundles() -> None
     assert [asset.role for asset in rollback.assets] == ["core"]
 
 
+def test_manifest_local_prefix_preserves_order_and_integrity() -> None:
+    cdn = compile_htmx_manifest(enabled=True, version=HTMX4_GA_VERSION)
+    local = compile_htmx_manifest(
+        enabled=True, version=HTMX4_GA_VERSION, asset_prefix="/vendor/htmx"
+    )
+    assert [asset.role for asset in local.assets] == [asset.role for asset in cdn.assets]
+    assert [asset.sha256 for asset in local.assets] == [asset.sha256 for asset in cdn.assets]
+    assert [asset.url for asset in local.assets] == [
+        "/vendor/htmx/" + asset.url.split(f"/htmx.org@{HTMX4_GA_VERSION}/", 1)[1]
+        for asset in cdn.assets
+    ]
+
+
 @pytest.mark.parametrize(
     ("version", "digests"),
     [

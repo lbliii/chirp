@@ -63,13 +63,32 @@ Other hosts, a second use of the ticket, and cross-origin writes get 403.
 script. It does not write a bundle and it does not require macOS. `build`
 without `--dry-run` writes `dist/<name>.app` and only runs on Darwin.
 
-When the app sets `htmx=True` at the bundled pin (4.0.2), `run` registers a
-`desktop_htmx()` template global and serves those scripts from
-`/_desktop/assets/`. The Ollama template calls it only when that global
-exists, so `python app.py` still uses the CDN. Chirp's injector sees
-`data-chirp="htmx"` and does not add a second copy. This reaches into
-`chirp.app.htmx_manifest` and `chirp.server.htmx` because there is no public
-"serve the managed pin locally" setting. That seam is an open question.
+When the app sets `htmx=True` at the bundled pin (4.0.2), `run` verifies the
+vendored files and sets `htmx_asset_prefix` to `/_desktop/assets/htmx-4.0.2`.
+Chirp injects those same-origin scripts into full HTML responses. Leaving
+that prefix unset keeps the CDN default. Existing layouts can keep calling
+`desktop_htmx()`; the `data-chirp="htmx"` marker keeps Chirp from adding a
+second copy.
+
+## Attach to a running local service
+
+An `entry` application that manages its own service can open its ready-to-use
+launch URL on the main thread:
+
+```python
+from chirp_desktop.host import open_window
+
+open_window(launch_url, title="My App")
+```
+
+`open_window` accepts an HTTP or HTTPS loopback URL. The application owns
+service startup, authentication, and shutdown. Closing the window returns
+control to the entry point. Use `on_ready` to drive a loaded window in a smoke
+test and `window_context` for application-specific setup and cleanup around
+the GUI session. If the service uses Chirp with managed htmx, call
+`chirp_desktop.assets.prepare_assets(app)` before the application freezes.
+The current desktop bundle requires `package:vendor/htmx-4.0.2` in its resources
+when enabling managed htmx in a packaged app.
 
 ## macOS: build and open Chirp Ollama Chat
 
@@ -176,8 +195,10 @@ the process is frozen, and whether the GIL is enabled after the edit.
 ## What Linux CI actually checks
 
 - Private-window rules, as an ASGI app and through a real Pounce port.
-- Managed htmx stays on the CDN until `prepare_assets` rewrites the pin, and
-  the rewritten bytes match the manifest hashes.
+- Managed htmx stays on the CDN until `prepare_assets` sets
+  `htmx_asset_prefix`, and the served bytes match the manifest hashes.
+- `macos_release.sh decide` prints `adhoc` when all five Apple secrets are
+  absent, `signed` when all five are set, and refuses a partial set.
 - `chirp-desktop build --dry-run` for the Ollama example and the CSV inspector:
   name, bundle id, entry script, hidden imports, resource destinations,
   `--paths` to the `chirp_desktop` source, `--collect-submodules chirp_desktop`,
@@ -189,10 +210,12 @@ the process is frozen, and whether the GIL is enabled after the edit.
 
 ## What is not verified here
 
-- No `.app` was produced. PyInstaller, pywebview, WKWebView, code signing, and
-  Gatekeeper were not run.
-- The Ollama smoke check was not driven against a live model.
-- Notarization, Developer ID signing, and a clean-machine install were not run.
+- Linux CI does not produce a `.app`. PyInstaller, pywebview, and WKWebView
+  run in the `desktop-macos` workflow on macOS.
+- The Ollama smoke check was not driven against a live model in this checkout.
+- Developer ID notarization and `spctl` run in that workflow when all five
+  Apple secrets are set. With the secrets absent, the job ad-hoc signs and
+  skips notarization. A clean-machine install was not run here.
 - Windows (WebView2, a native save dialog, a GIL reading, PyShip) was not run.
 - `package:vendor/htmx-4.0.2` is planned as a PyInstaller `--add-data` pair
   with the same shape as the inspector build that previously ran on a Mac.
@@ -206,10 +229,10 @@ the process is frozen, and whether the GIL is enabled after the edit.
   does not ship Perch. It ships the existing Ollama chat as "Chirp Ollama Chat".
 - **Packaging.** PyInstaller is the Mac build. Signing, notarization, the
   Apple secrets, and the `desktop-v*` tag are in
-  [RELEASING.md](RELEASING.md). PyShip remains a Windows-installer question.
-- **Public htmx seam.** Offline managed assets import Chirp modules that are
-  not in `from chirp import ...`. A supported `AppConfig` switch would retire
-  that import. It is not added here, because it would be a public contract.
+  [RELEASING.md](RELEASING.md). When those secrets are absent, the workflow
+  ad-hoc signs and skips notarization. PyShip remains a Windows-installer
+  question.
 - **Native window.** Generic apps use `app`. Apps that need the window object
-  use `entry`. A callback on the generic host could replace `entry` later if
-  a second native dialog shows up. One inspector is not enough to add it.
+  use `entry`, including `open_window` for an existing loopback service. A
+  callback on the generic host could replace `entry` later if a second native
+  dialog shows up. One inspector is not enough to add it.

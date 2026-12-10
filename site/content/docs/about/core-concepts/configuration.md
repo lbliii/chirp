@@ -83,6 +83,8 @@ The commonly-set ones:
   - `allowed_hosts` (comma/space-separated)
 * - `CHIRP_TRUSTED_PROXIES`
   - `trusted_proxies` (comma/space-separated)
+* - `CHIRP_HTMX_ASSET_PREFIX`
+  - `htmx_asset_prefix` (root-relative directory for managed htmx files)
 * - `CHIRP_FEATURE_<NAME>`
   - a `feature_flags` entry (`CHIRP_FEATURE_BETA=true`)
 :::
@@ -277,6 +279,7 @@ wire the secure-by-default stack, see
 | `alpine_csp` | `bool` | `False` | Use the CSP-safe Alpine build |
 | `htmx` | `bool` | `False` | Enable opt-in managed htmx bundle injection |
 | `htmx_version` | `str` | `"4.0.2"` | Exact managed htmx pin. Set `"2.0.10"` for the legacy bundle. |
+| `htmx_asset_prefix` | `str \| None` | `None` | Serve managed package-relative assets from a same-origin directory instead of the CDN. |
 ::::{/dropdown}
 
 Enable managed htmx to load the stable v4 bundle.
@@ -290,6 +293,13 @@ same live CSP nonce. Unknown htmx 4 pins fail during app freeze. Roll back with
 `htmx_version="2.0.10"` and the matching template attributes. Apps serving their own
 2.x scripts alongside `htmx=True` must set this pin before upgrading.
 See [[docs/build-apps/ui-extensions/htmx4-preview|managed htmx and rollback]].
+
+To serve the managed files locally, set `htmx_asset_prefix` to a root-relative
+directory such as `"/vendor/htmx"`. The manifest then requests
+`/vendor/htmx/dist/htmx.min.js` and the matching compatibility and SSE files.
+Serve the pinned package files independently at those paths; their bytes must
+match the hashes associated with the selected managed pin. The default `None`
+continues to load the bundle from the CDN.
 
 ::::{dropdown} Cache & environment
 :icon: database
