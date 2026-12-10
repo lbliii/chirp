@@ -51,9 +51,9 @@ def test_precomputed_schemas_match_typed_lazy_handlers() -> None:
 @pytest.mark.issue(573)
 def test_agent_surfaces_use_an_explicit_read_only_allowlist() -> None:
     cli = _build_cli()
-    exposed = {"check", "diff", "routes"}
+    exposed = {"check", "diff", "routes", "inspect"}
 
-    assert len(cli.commands) == 11
+    assert len(cli.commands) == 12
     assert "skill" in cli.groups
     assert set(cli.groups["skill"].commands) == {"publish"}
     assert cli.groups["skill"].commands["publish"].surfaces == ("cli",)

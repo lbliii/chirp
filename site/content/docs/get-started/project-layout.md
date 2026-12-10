@@ -53,6 +53,14 @@ myapp/
     test_app.py       # Auth flow + smoke tests
 ```
 
+`AGENTS.md` tells a coding agent to run
+`chirp inspect app:app --agent-context --json` before editing templates.
+That document is schema `chirp.agent-context/1`: the framework versions, the
+Kida dialect, and the components this app actually loads. Paste `import` and
+`call` when they are present. Until Kida 0.13.1 those fields are null and
+`snippets` is `unavailable`. `dialect_digest` stays null until Kida publishes
+`kida syntax --json`. Do not guess Jinja.
+
 The `pages/` tree also recognizes other special files — `_context.py`,
 `_meta.py`, and `_actions.py` — that the default scaffold does not write but the
 filesystem router reads when present. See

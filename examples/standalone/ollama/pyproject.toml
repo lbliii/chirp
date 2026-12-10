@@ -8,3 +8,4 @@ app = "app:app"
 name = "Chirp Ollama Chat"
 bundle-id = "dev.chirp.ollama-chat"
 resources = ["templates"]
+icon = "icon.png"

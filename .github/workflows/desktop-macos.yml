@@ -1,0 +1,259 @@
+name: Chirp Desktop macOS
+
+# Builds Chirp Ollama Chat and Chirp CSV Inspector on Apple Silicon.
+# desktop-v* tags sign, notarize, and attach zips to the GitHub Release.
+# workflow_dispatch does the same and uploads artifacts; it publishes a
+# Release only for a desktop-v* tag. Pull requests run the same job.
+# Signing secrets and the identity are documented in
+# prototypes/chirp_desktop/RELEASING.md. If every signing secret is unset,
+# the job ad-hoc signs, skips notarization, and still uploads artifacts.
+
+on:
+  push:
+    tags:
+      - "desktop-v*"
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/desktop-macos.yml"
+      - "prototypes/chirp_desktop/**"
+      - "prototypes/csv_inspector/**"
+      - "examples/standalone/ollama/**"
+
+concurrency:
+  group: desktop-macos-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  apps:
+    runs-on: macos-15
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.14t"
+
+      - name: Install the free-threaded app environment
+        run: |
+          set -euo pipefail
+          uv venv --python 3.14t .venv-desktop
+          uv pip install --python .venv-desktop/bin/python \
+            -e '.[ai,markdown,sessions,forms]' \
+            -e 'prototypes/chirp_desktop[build]'
+          PYTHON_GIL=0 .venv-desktop/bin/python - <<'PY'
+          import sys
+          import sysconfig
+          print(sys.version)
+          assert sysconfig.get_config_var("Py_GIL_DISABLED") == 1, sys.version
+          PY
+
+      - name: Build the apps
+        env:
+          PYTHON_GIL: "0"
+        run: |
+          set -euo pipefail
+          .venv-desktop/bin/chirp-desktop build \
+            --project examples/standalone/ollama \
+            --smoke prototypes/chirp_desktop/checks/ollama_window.py
+          .venv-desktop/bin/chirp-desktop build \
+            --project prototypes/csv_inspector
+          .venv-desktop/bin/python - <<'PY'
+          import pathlib
+          import subprocess
+          apps = [
+              pathlib.Path("examples/standalone/ollama/dist/Chirp Ollama Chat.app"),
+              pathlib.Path("prototypes/csv_inspector/dist/Chirp CSV Inspector.app"),
+          ]
+          for app in apps:
+              plist = app / "Contents" / "Info.plist"
+              icon = subprocess.check_output(
+                  ["plutil", "-extract", "CFBundleIconFile", "raw", str(plist)],
+                  text=True,
+              ).strip()
+              resources = app / "Contents" / "Resources"
+              if not (resources / icon).is_file() and not (resources / f"{icon}.icns").is_file():
+                  raise SystemExit(f"{app} is missing bundle icon {icon}")
+              print(f"{app.name}: CFBundleIconFile={icon}")
+          PY
+
+      - name: Decide whether to sign
+        id: signing
+        env:
+          MACOS_CERT_P12_BASE64: ${{ secrets.MACOS_CERT_P12_BASE64 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+          APPLE_API_KEY_P8_BASE64: ${{ secrets.APPLE_API_KEY_P8_BASE64 }}
+        run: |
+          set -euo pipefail
+          chmod +x prototypes/chirp_desktop/script/macos_release.sh
+          mode="$(prototypes/chirp_desktop/script/macos_release.sh decide)"
+          echo "mode=${mode}" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Chirp Desktop macOS"
+            echo
+            echo "Signing mode: \`${mode}\`."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Import the Developer ID certificate
+        if: steps.signing.outputs.mode == 'signed'
+        env:
+          MACOS_CERT_P12_BASE64: ${{ secrets.MACOS_CERT_P12_BASE64 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+          APPLE_API_KEY_P8_BASE64: ${{ secrets.APPLE_API_KEY_P8_BASE64 }}
+        run: prototypes/chirp_desktop/script/macos_release.sh keychain-open
+
+      - name: Sign with Developer ID
+        if: steps.signing.outputs.mode == 'signed'
+        run: |
+          set -euo pipefail
+          prototypes/chirp_desktop/script/macos_release.sh sign "examples/standalone/ollama/dist/Chirp Ollama Chat.app"
+          prototypes/chirp_desktop/script/macos_release.sh sign "prototypes/csv_inspector/dist/Chirp CSV Inspector.app"
+
+      - name: Ad-hoc sign
+        if: steps.signing.outputs.mode == 'adhoc'
+        run: |
+          set -euo pipefail
+          echo "::notice title=Signing skipped::Developer ID signing and notarization were skipped because the Apple secrets are not configured. Uploading ad-hoc-signed apps."
+          prototypes/chirp_desktop/script/macos_release.sh adhoc "examples/standalone/ollama/dist/Chirp Ollama Chat.app"
+          prototypes/chirp_desktop/script/macos_release.sh adhoc "prototypes/csv_inspector/dist/Chirp CSV Inspector.app"
+
+      - name: Smoke-test the apps
+        id: smoke
+        continue-on-error: true
+        env:
+          PYTHON_GIL: "0"
+        run: |
+          set -euo pipefail
+          smoke() {
+            local label="$1"
+            local bin="$2"
+            shift 2
+            local out="${RUNNER_TEMP}/${label}.stdout"
+            local err="${RUNNER_TEMP}/${label}.stderr"
+            set +e
+            perl -e 'alarm shift; exec @ARGV or die $!' 180 env "$@" "$bin" --smoke-test >"$out" 2>"$err"
+            local status=$?
+            set -e
+            echo "----- ${label} stdout -----"
+            cat "$out" || true
+            echo "----- ${label} stderr -----"
+            cat "$err" || true
+            if [[ "$status" -ne 0 ]]; then
+              echo "${label} smoke exited ${status}" >&2
+              return "$status"
+            fi
+            .venv-desktop/bin/python - "$out" "$label" <<'PY'
+          import json
+          import sys
+          path, label = sys.argv[1], sys.argv[2]
+          lines = open(path, encoding="utf-8", errors="replace").read().splitlines()
+          payload = None
+          for line in reversed(lines):
+              text = line.strip()
+              if text.startswith("{") and text.endswith("}"):
+                  payload = json.loads(text)
+                  break
+          if payload is None:
+              raise SystemExit(f"{label}: smoke printed no JSON")
+          if payload.get("error"):
+              raise SystemExit(str(payload["error"]))
+          if payload.get("frozen") is not True or payload.get("free_threaded_build") is not True:
+              raise SystemExit(f"{label}: expected a frozen free-threaded app: {payload}")
+          if label == "ollama" and payload.get("provider") != "unavailable":
+              raise SystemExit(f"ollama smoke did not run the unavailable case: {payload}")
+          print(json.dumps(payload, indent=2))
+          PY
+          }
+          smoke ollama \
+            "examples/standalone/ollama/dist/Chirp Ollama Chat.app/Contents/MacOS/Chirp Ollama Chat" \
+            PYTHON_GIL=0 CHIRP_DESKTOP_CHECK=unavailable
+          smoke csv \
+            "prototypes/csv_inspector/dist/Chirp CSV Inspector.app/Contents/MacOS/Chirp CSV Inspector" \
+            PYTHON_GIL=0
+
+      - name: Notarize, staple, and assess
+        id: notarize
+        if: steps.signing.outputs.mode == 'signed'
+        env:
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+          APPLE_API_KEY_P8_BASE64: ${{ secrets.APPLE_API_KEY_P8_BASE64 }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist-zips
+          prototypes/chirp_desktop/script/macos_release.sh notarize \
+            "examples/standalone/ollama/dist/Chirp Ollama Chat.app" \
+            "dist-zips/Chirp-Ollama-Chat-macos-arm64.zip"
+          prototypes/chirp_desktop/script/macos_release.sh notarize \
+            "prototypes/csv_inspector/dist/Chirp CSV Inspector.app" \
+            "dist-zips/Chirp-CSV-Inspector-macos-arm64.zip"
+          {
+            echo
+            echo "Notarization was accepted and \`spctl -a -vv\` reported Notarized Developer ID."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Zip ad-hoc apps
+        if: steps.signing.outputs.mode == 'adhoc'
+        run: |
+          set -euo pipefail
+          mkdir -p dist-zips
+          prototypes/chirp_desktop/script/macos_release.sh zip \
+            "examples/standalone/ollama/dist/Chirp Ollama Chat.app" \
+            "dist-zips/Chirp-Ollama-Chat-macos-arm64-adhoc.zip"
+          prototypes/chirp_desktop/script/macos_release.sh zip \
+            "prototypes/csv_inspector/dist/Chirp CSV Inspector.app" \
+            "dist-zips/Chirp-CSV-Inspector-macos-arm64-adhoc.zip"
+          printf '%s\n' "signing: ad-hoc" "notarized: false" "reason: Apple signing secrets are absent" > dist-zips/build-info.txt
+
+      - name: Record the signed build
+        if: steps.signing.outputs.mode == 'signed'
+        run: |
+          printf '%s\n' \
+            "signing: Developer ID Application: Lawrence Lane (P7MTH6R43K)" \
+            "notarized: true" \
+            > dist-zips/build-info.txt
+
+      - name: Forget the temporary keychain
+        if: always() && steps.signing.outputs.mode == 'signed'
+        run: prototypes/chirp_desktop/script/macos_release.sh keychain-close
+
+      - name: Upload app zips
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: chirp-desktop-macos
+          path: dist-zips/
+          if-no-files-found: error
+
+      - name: Publish the GitHub Release
+        if: steps.signing.outputs.mode == 'signed' && startsWith(github.ref, 'refs/tags/desktop-v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF#refs/tags/}"
+          notes="Signed and notarized Chirp Desktop prototypes for Apple Silicon.
+
+          - Chirp Ollama Chat
+          - Chirp CSV Inspector
+
+          These are not a bengal-chirp release. See prototypes/chirp_desktop/RELEASING.md."
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --title "$tag" --notes "$notes"
+          fi
+          gh release upload "$tag" dist-zips/*.zip --clobber
+
+      - name: Fail when a smoke test failed
+        if: steps.smoke.outcome == 'failure'
+        run: |
+          echo "A desktop smoke test failed. See the smoke-test step." >&2
+          exit 1
