@@ -10,7 +10,7 @@ import pytest
 pytest.importorskip("httpx")
 
 from chirp.ai.agent import AgentRun
-from chirp.ai.events import StreamToolApprovalEvent, StreamToolResultEvent
+from chirp.ai.events import StatusEvent, StreamToolApprovalEvent, StreamToolResultEvent
 from chirp.ai.llm import LLM
 from chirp.ai.memory import InMemoryConversationStore
 from chirp.tools.approval import InMemoryToolApprovalStore
@@ -159,6 +159,11 @@ class TestAgentRunApproval:
         ]
         types = [type(e).__name__ for e in resume_events]
         assert "StreamToolResultEvent" in types
+        assert [event.phase for event in resume_events if isinstance(event, StatusEvent)] == [
+            "queued",
+            "loading",
+            "streaming",
+        ]
         assert types[-2:] == ["TokenEvent", "DoneEvent"]
         result_event = next(e for e in resume_events if isinstance(e, StreamToolResultEvent))
         assert result_event.error is None

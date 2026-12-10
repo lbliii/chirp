@@ -153,6 +153,9 @@ chirp = [
 [tool.ruff]
 line-length = 100
 target-version = "py314"
+# Shared Graphify baseline tool, copied verbatim. It fails this repo's lint
+# selectors and formatter; keep the bytes identical and leave it out of Ruff.
+extend-exclude = ["scripts/graphify_baseline.py"]
 
 [tool.ruff.lint]
 select = [
@@ -363,6 +366,7 @@ lint-fix = { cmd = "ruff check . --fix", help = "Run ruff linter with auto-fix" 
 format = { cmd = "ruff format .", help = "Format code with ruff" }
 format-check = { cmd = "ruff format . --check", help = "Check formatting" }
 check-dependency-imports = { cmd = "python scripts/check_dependency_imports.py", help = "Check first-party dependency import boundaries" }
+check-internal-imports = { cmd = "python scripts/check_internal_imports.py", help = "Reject new cross-subpackage private imports inside chirp" }
 
 # Pre-commit
 hooks = { cmd = "prek run --all-files", help = "Run all pre-commit hooks" }
@@ -384,6 +388,7 @@ preflight = { sequence = [
     "lint",
     "format-check",
     "check-dependency-imports",
+    "check-internal-imports",
     "ty",
     "test-invariants",
 ], help = "Fast pre-push: cheap whole-repo invariants (no full suite)" }

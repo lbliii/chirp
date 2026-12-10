@@ -11,6 +11,7 @@ import pytest
 pytest.importorskip("httpx")
 
 from chirp.ai.agent import AgentRun
+from chirp.ai.events import StatusEvent, TokenEvent
 from chirp.ai.llm import LLM
 from chirp.ai.memory import InMemoryConversationStore, SessionConversationStore
 from chirp.tools.events import ToolEventBus
@@ -69,8 +70,21 @@ class TestStreamEvents:
         _install_mock_transport(monkeypatch, handler)
         llm = LLM("openai:gpt-4o", api_key="sk-test")
         events = [e async for e in llm.stream_events("Hello")]
-        assert [type(e).__name__ for e in events] == ["TokenEvent", "DoneEvent"]
-        assert events[0].text == "Hi"  # type: ignore[union-attr]
+        assert [type(e).__name__ for e in events] == [
+            "StatusEvent",
+            "StatusEvent",
+            "StatusEvent",
+            "TokenEvent",
+            "DoneEvent",
+        ]
+        assert [event.phase for event in events if isinstance(event, StatusEvent)] == [
+            "queued",
+            "loading",
+            "streaming",
+        ]
+        token = events[3]
+        assert isinstance(token, TokenEvent)
+        assert token.text == "Hi"
 
 
 class TestCompleteWithTools:
@@ -207,4 +221,9 @@ class TestAgentRun:
         events = [e async for e in agent.stream("go")]
         types = [type(e).__name__ for e in events]
         assert "StreamToolCallEvent" in types
+        assert [event.phase for event in events if isinstance(event, StatusEvent)] == [
+            "queued",
+            "loading",
+            "streaming",
+        ]
         assert types[-2:] == ["TokenEvent", "DoneEvent"]
