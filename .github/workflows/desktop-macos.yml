@@ -63,7 +63,7 @@ jobs:
             --smoke prototypes/chirp_desktop/checks/ollama_window.py
           .venv-desktop/bin/chirp-desktop build \
             --project prototypes/csv_inspector
-          python3 - <<'PY'
+          .venv-desktop/bin/python - <<'PY'
           import pathlib
           import subprocess
           apps = [
