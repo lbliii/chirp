@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Desktop smoke</title>
+</head>
+<body>
+  <p id="ready">{{ marker }}</p>
+  <form method="post" action="/note" hx-post="/note" hx-target="#noted" hx-swap="innerHTML">
+    <label for="note">Note</label>
+    <input id="note" name="note" value="">
+    <button type="submit">Save</button>
+  </form>
+  <p id="noted">desktop-smoke-noted: {{ note }}</p>
+  <div hx-ext="sse" sse-connect="/events" hx-disinherit="hx-target hx-swap"></div>
+</body>
+</html>

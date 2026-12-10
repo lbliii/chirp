@@ -12,6 +12,7 @@ __pycache__/
 # Build artifacts
 build/
 dist/
+desktop-smoke.json
 # The desktop prototype vendors a pinned htmx release whose npm layout uses dist/.
 !prototypes/chirp_desktop/chirp_desktop/vendor/htmx-4.0.2/dist/
 !prototypes/chirp_desktop/chirp_desktop/vendor/htmx-4.0.2/dist/**

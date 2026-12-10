@@ -190,6 +190,7 @@ ignore = [
 "tests/**/*.py" = ["S101", "S104", "S105", "S106", "S107", "S603", "TRY301"] # Tests use asserts, test secrets, subprocess, raise-in-try
 "examples/**/*.py" = ["E402", "S101", "S105", "S106", "S107", "S307", "S311", "S608", "T20"] # Examples are demos
 "prototypes/**/test_*.py" = ["S101", "S104", "S105", "S106", "S603", "TRY301"] # Prototype tests assert behavior
+"prototypes/chirp_desktop/chirp_desktop/smoke.py" = ["S603", "S607"] # Launches the frozen app and inspects it with ps, lsof, or ditto
 "prototypes/**/checks/**/*.py" = ["S101", "SLF001"] # Manual macOS smoke, not a pytest module
 "prototypes/csv_inspector/smoke.py" = ["S101", "SLF001"]
 "benchmarks/**/*.py" = ["T20", "S101", "S603"] # Prints, asserts, subprocess in benchmarks

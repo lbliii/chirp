@@ -145,8 +145,10 @@ idle shutdown, and Unix-socket peer credentials.
 
 ## macOS: build and open Chirp Ollama Chat
 
-These commands are for a Mac with uv and the free-threaded 3.14 build. They
-were not run in CI. CI runs the dry-run and the tests below on Linux.
+These commands are for a Mac with uv and the free-threaded 3.14 build.
+Linux CI runs the dry-run and the desktop tests. The frozen fixture smoke
+runs on the macOS arm64 workflow, not in that Linux job. The Ollama and
+CSV Inspector bundles are not built by that smoke.
 
 ```sh
 git clone https://github.com/lbliii/chirp.git
@@ -245,6 +247,54 @@ That opens a real window, feeds a CSV to the file input, edits a flagged row,
 and checks that export becomes available. It records the interpreter, whether
 the process is frozen, and whether the GIL is enabled after the edit.
 
+## Windowless frozen smoke
+
+`chirp-desktop smoke` builds `prototypes/desktop_fixture` and proves the
+frozen executable can serve a page without opening a window. The fixture
+renders a Kida template, posts a form, and sends one SSE event. It does
+not call Ollama. The workflow is
+`.github/workflows/desktop-frozen-smoke.yml`. Signing and notarization
+are a different workflow (`desktop-macos.yml` in the signed-release pull
+request). This command does not call them.
+
+The frozen executable is launched with `--service`, which runs
+`serve_headless` instead of pywebview. The smoke redeems the one-time
+launch ticket, fetches `/`, reads `/events`, and posts the form. It then
+checks that the process is frozen, that a free-threaded build has the GIL
+disabled, that every TCP socket is loopback, and that the process and
+port are gone after shutdown.
+
+From a Mac with the free-threaded 3.14 build:
+
+```sh
+uv venv --python 3.14t .venv-desktop
+uv pip install --python .venv-desktop/bin/python \
+  -e '.[sessions]' \
+  -e 'prototypes/chirp_desktop[build]'
+
+.venv-desktop/bin/chirp-desktop smoke \
+  --project prototypes/desktop_fixture \
+  --output desktop-smoke.json
+```
+
+The command writes `desktop-smoke.json` (`chirp.desktop-smoke/1`) with the
+uncompressed `.app` size, a zip size, cold and warm launch times, idle and
+post-render RSS, and three phase timestamps. Those numbers are recorded
+and are not compared to a budget. The GUI `--smoke-test` path stays
+manual. This command does not open a window.
+
+`import_s` and `listen_s` are seconds from the executable's first Python
+line until imports finish and until the port accepts connections.
+`first_byte_s`, `cold_launch_s`, and `warm_launch_s` are seconds from
+process spawn, measured by the smoke, and stop when the page body arrives.
+`app_bytes` sums regular files in the bundle. On macOS, `zip_bytes` is a
+`ditto` zip of the `.app`.
+
+The same service checks, without PyInstaller, are what
+`prototypes/chirp_desktop/tests/test_smoke.py` runs on any platform.
+`chirp-desktop smoke` itself requires a macOS arm64 free-threaded build,
+because that is the host that produces the `.app`.
+
 ## What Linux CI actually checks
 
 - Private-window rules, as an ASGI app and through a real Pounce port.
@@ -261,6 +311,8 @@ the process is frozen, and whether the GIL is enabled after the edit.
   `--paths` to the `chirp_desktop` source, `--collect-submodules chirp_desktop`,
   and `CFBundleIconFile`.
 - `build` on a non-Mac host exits with an error instead of writing a fake `.app`.
+- The windowless service protocol for the fixture: rendered page, form post,
+  one SSE event, loopback sockets, and a clean shutdown. That run is not frozen.
 - The Ollama page explains a down server, an empty library, and a bad model list.
 - CSV import, edit, and export over HTTP, and the atomic file replace used by
   the save dialog. The dialog itself needs pywebview.
@@ -268,15 +320,18 @@ the process is frozen, and whether the GIL is enabled after the edit.
 ## What is not verified here
 
 - Linux CI does not produce a `.app`. PyInstaller, pywebview, and WKWebView
-  run in the `desktop-macos` workflow on macOS.
+  run on macOS: the `desktop-macos` workflow builds, signs, and notarizes, and the
+  frozen-smoke workflow builds the fixture and runs the windowless smoke. The
+  smoke does not open a window, and it does not sign or notarize.
+- App size and startup time are recorded on the smoke workflow and are not
+  enforced. A budget file is not committed yet.
 - The Ollama smoke check was not driven against a live model in this checkout.
-- Developer ID notarization and `spctl` run in that workflow when all five
-  Apple secrets are set. With the secrets absent, the job ad-hoc signs and
+- Developer ID notarization and `spctl` run in the `desktop-macos` workflow when all
+  five Apple secrets are set. With the secrets absent, the job ad-hoc signs and
   skips notarization. A clean-machine install was not run here.
 - Windows (WebView2, a native save dialog, a GIL reading, PyShip) was not run.
-- `package:vendor/htmx-4.0.2` is planned as a PyInstaller `--add-data` pair
-  with the same shape as the inspector build that previously ran on a Mac.
-  The on-disk layout inside a new bundle was not opened.
+- The fixture smoke fetches the bundled htmx script from the frozen app.
+  The Ollama and CSV Inspector bundles are not opened by that job.
 
 ## Open questions
 
