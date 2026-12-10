@@ -1,6 +1,8 @@
 """Tests for SSE contract validation — fragments, self-swap, scope, event crossref."""
 
-from chirp import App, EventStream, Fragment, SSEEvent
+import pytest
+
+from chirp import App, EventStream, Fragment, SSEEvent, Template
 from chirp.config import AppConfig
 from chirp.contracts import (
     FragmentContract,
@@ -10,6 +12,7 @@ from chirp.contracts import (
     contract,
 )
 from chirp.contracts.rules_sse import (
+    check_sse_connect_fanout,
     check_sse_connect_scope,
     check_sse_self_swap,
 )
@@ -320,3 +323,87 @@ class TestSSEEventCrossref:
         infos = [i for i in crossref if i.severity == Severity.INFO]
         assert len(infos) == 1
         assert "title" in infos[0].message
+
+
+class TestSSEConnectFanout:
+    """hx-sse:connect must not swap messages beneath itself under htmx-2-compat."""
+
+    def test_sink_inside_source_is_flagged(self):
+        sources = {
+            "page.html": (
+                '<div hx-sse:connect="/events" hx-target="#sink" hx-swap="beforeend">'
+                '<div id="sink"></div></div>'
+            )
+        }
+        issues = check_sse_connect_fanout(sources)
+        assert [issue.category for issue in issues] == ["sse_connect_fanout"]
+        assert issues[0].severity == Severity.ERROR
+        assert issues[0].template == "page.html"
+
+    def test_hx_disinherit_does_not_clear_the_finding(self):
+        sources = {
+            "page.html": (
+                '<div hx-sse:connect="/events" hx-target="#sink" '
+                'hx-disinherit="hx-sse:connect hx-target hx-swap"><div id="sink"></div></div>'
+            )
+        }
+        assert check_sse_connect_fanout(sources)
+
+    @pytest.mark.parametrize("target", ["this", "find .sink"])
+    def test_self_targeting_source_is_flagged(self, target):
+        sources = {"page.html": f'<div hx-sse:connect="/events" hx-target="{target}"></div>'}
+        assert check_sse_connect_fanout(sources)
+
+    def test_sibling_sink_is_clean(self):
+        sources = {
+            "page.html": (
+                '<div><div hx-sse:connect="/events" hx-target="#sink" hx-swap="beforeend"></div>'
+                '<div id="sink"></div></div>'
+            )
+        }
+        assert check_sse_connect_fanout(sources) == []
+
+    def test_unrelated_children_with_an_external_target_are_clean(self):
+        sources = {
+            "page.html": (
+                '<div hx-sse:connect="/events" hx-target="#feed"><span>Connecting</span></div>'
+                '<div id="feed"></div>'
+            )
+        }
+        assert check_sse_connect_fanout(sources) == []
+
+    def test_same_id_after_the_source_closes_is_clean(self):
+        sources = {
+            "page.html": (
+                '<section><div hx-sse:connect="/events" hx-target="#sink"><div></div></div></section>'
+                '<div id="sink"></div>'
+            )
+        }
+        assert check_sse_connect_fanout(sources) == []
+
+    def test_self_closing_source_does_not_swallow_following_markup(self):
+        sources = {
+            "page.html": (
+                '<input hx-sse:connect="/events" hx-target="#sink" /><p><span id="sink"></span></p>'
+            )
+        }
+        assert check_sse_connect_fanout(sources) == []
+
+    def test_commented_out_and_framework_templates_are_skipped(self):
+        bad = '<div hx-sse:connect="/events" hx-target="this"></div>'
+        assert check_sse_connect_fanout({"page.html": f"{{# {bad} #}}"}) == []
+        assert check_sse_connect_fanout({"page.html": f"<!-- {bad} -->"}) == []
+        assert check_sse_connect_fanout({"chirp/sse.html": bad}) == []
+
+    def test_wired_into_the_hypermedia_checker(self, tmp_path):
+        (tmp_path / "page.html").write_text(
+            '<div hx-sse:connect="/events" hx-target="#sink"><div id="sink"></div></div>'
+        )
+        app = App(AppConfig(template_dir=str(tmp_path)))
+
+        @app.route("/")
+        def index():
+            return Template("page.html")
+
+        result = check_hypermedia_surface(app)
+        assert any(issue.category == "sse_connect_fanout" for issue in result.issues)

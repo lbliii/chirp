@@ -37,6 +37,8 @@ class TestBoostLayout:
         # Container must NOT have transition:true (only nav links do)
         assert 'hx-swap="innerHTML"' in html
         assert 'hx-select="#page-content"' in html
+        # Newest navigation wins: older in-flight boosted requests are cancelled.
+        assert 'hx-sync="#main:replace"' in html
         assert 'id="page-content"' in html
         main_swap = html[html.find('id="main"') : html.find('id="main"') + 120]
         assert "transition:true" not in main_swap

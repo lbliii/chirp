@@ -49,7 +49,7 @@
 <body>
   {% block body_before %}{% end %}
   <div id="main" hx-boost="true" hx-target="#main" hx-swap="innerHTML"
-       hx-select="#page-content">
+       hx-select="#page-content" hx-sync="#main:replace">
     <div id="page-content">
       {% block content %}{% end %}
     </div>

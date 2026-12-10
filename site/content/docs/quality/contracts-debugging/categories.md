@@ -160,6 +160,7 @@ original origin.
 |---|---|---|
 | `sse` | ERROR | Fix route-level `SSEContract` declarations that point at missing or inconsistent event/template data. |
 | `sse_self_swap` | ERROR | Move `sse-swap` from the `sse-connect` element to a child sink. |
+| `sse_connect_fanout` | ERROR | Keep `hx-sse:connect` elements empty and put the swap sink beside them (or use `sse_scope()`). Under htmx-2-compat swapped children inherit the connect and open one stream each; `hx-disinherit` does not stop it. |
 | `sse_scope` | ERROR | Add an SSE scope boundary such as `hx-disinherit="hx-target hx-swap"` when streams live inside broad htmx targets. |
 | `sse_crossref` | ERROR / INFO | Align `sse-swap="event"` listeners with declared or inferred `SSEEvent(event=...)` and `Fragment(target=...)` channels. |
 | `sse_speculation` | WARNING | Add `referenced=True` to SSE routes so browser speculation does not open long-lived prefetch streams. |

@@ -503,3 +503,93 @@ def check_sse_event_crossref(
                 for event_name in sorted(unlistened)
             )
     return issues
+
+
+# ---------------------------------------------------------------------------
+# htmx 4 + compat: one hx-sse:connect must not swap markup beneath itself
+# ---------------------------------------------------------------------------
+#
+# Under htmx-2-compat (Chirp's managed default) attribute inheritance is implicit,
+# so any element swapped *inside* an ``hx-sse:connect`` element inherits the connect
+# attribute and opens its own stream. Each streamed message then spawns more
+# connections until the browser's per-host cap (6 on HTTP/1.1) is exhausted and
+# every later request, including navigation, stalls. ``hx-disinherit`` on the source
+# does not stop this (measured against htmx 4.0.2 + compat), so the only safe shape is
+# a source element that never contains its own swap target; ``sse_scope()`` renders it.
+_HX_SSE_CONNECT_OPEN = re.compile(
+    r"<(?P<tag>[a-zA-Z][\w-]*)\b"
+    r"(?P<attrs>(?:[^>\"']|\"[^\"]*\"|'[^']*')*?\bhx-sse:connect\s*=\s*(?:\"[^\"]*\"|'[^']*')"
+    r"(?:[^>\"']|\"[^\"]*\"|'[^']*')*)>",
+    re.IGNORECASE,
+)
+_HX_TARGET_VALUE = re.compile(r"\bhx-target\s*=\s*(?:\"([^\"]*)\"|'([^']*)')", re.IGNORECASE)
+
+
+def _element_inner_html(source: str, opening: re.Match[str]) -> str:
+    """Return the markup between an opening tag and its matching close tag."""
+    if opening.group(0).rstrip(">").rstrip().endswith("/"):
+        return ""
+    tag = re.escape(opening.group("tag"))
+    tag_pattern = re.compile(rf"<(/?){tag}\b[^>]*?(/?)>", re.IGNORECASE)
+    depth = 1
+    for match in tag_pattern.finditer(source, opening.end()):
+        if match.group(2):
+            continue
+        depth += -1 if match.group(1) else 1
+        if depth == 0:
+            return source[opening.end() : match.start()]
+    return source[opening.end() :]
+
+
+def _swaps_beneath_itself(attrs: str, inner: str) -> str | None:
+    """Describe how the connect element's swap target sits inside it, if it does."""
+    target_match = _HX_TARGET_VALUE.search(attrs)
+    if target_match is None:
+        return None
+    target = (target_match.group(1) or target_match.group(2) or "").strip()
+    if target == "this":
+        return 'hx-target="this"'
+    if target.startswith("find "):
+        return f'hx-target="{target}"'
+    if target.startswith("#") and re.fullmatch(r"#[\w-]+", target):
+        id_pattern = re.compile(rf"\bid\s*=\s*[\"']{re.escape(target[1:])}[\"']", re.IGNORECASE)
+        if id_pattern.search(inner):
+            return f'hx-target="{target}" (a descendant)'
+    return None
+
+
+def check_sse_connect_fanout(template_sources: dict[str, str]) -> list[ContractIssue]:
+    """Error when an ``hx-sse:connect`` element swaps messages beneath itself.
+
+    Under htmx-2-compat the swapped children inherit the connect attribute and each
+    opens another stream, exhausting the browser connection pool. Keep the source
+    element empty and put the sink beside it (see ``chirp/sse.html`` ``sse_scope``).
+    """
+    issues: list[ContractIssue] = []
+    for template_name, source in template_sources.items():
+        if template_name.startswith(("chirp/", "chirpui/")):
+            continue
+        source = strip_template_comments(source)
+        for match in _HX_SSE_CONNECT_OPEN.finditer(source):
+            attrs = match.group("attrs")
+            shape = _swaps_beneath_itself(attrs, _element_inner_html(source, match))
+            if shape is None:
+                continue
+            issues.append(
+                ContractIssue(
+                    severity=Severity.ERROR,
+                    category="sse_connect_fanout",
+                    message=(
+                        f"hx-sse:connect element swaps into itself ({shape}). Under "
+                        "htmx-2-compat the swapped children inherit hx-sse:connect and "
+                        "each opens another stream until the browser connection cap "
+                        "stalls the app. hx-disinherit does not prevent this. Keep the "
+                        "connect element empty and put the sink beside it, or use "
+                        '{% from "chirp/sse.html" import sse_scope %} {{ sse_scope(url) }}.'
+                    ),
+                    template=template_name,
+                    details=f"<{match.group('tag')} ... hx-sse:connect=...>",
+                )
+            )
+            break
+    return issues
