@@ -225,7 +225,8 @@ class TestLLMStream:
         _install_mock_transport(monkeypatch, handler)
         llm = LLM("ollama:qwen3:8b")
         events = [event async for event in llm.stream_events("Hi")]
-        assert events[:-1] == [
+        # Lifecycle StatusEvents interleave; the token stream is unchanged.
+        assert [event for event in events if isinstance(event, TokenEvent)] == [
             TokenEvent(text="hmm", kind="thinking"),
             TokenEvent(text="ok", kind="content"),
         ]
