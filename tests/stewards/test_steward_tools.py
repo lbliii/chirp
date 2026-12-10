@@ -48,27 +48,40 @@ point_of_view = "fixture"
     assert "STALE maps" in result.stdout
 
 
-def test_generated_root_exposes_commands_without_maintenance_context() -> None:
+def test_generated_root_is_a_short_command_map() -> None:
     root_map = (PROJECT / "AGENTS.md").read_text(encoding="utf-8")
 
+    assert len(root_map.splitlines()) <= 40
     assert "Do not open `.stewards/PROTOCOL.md`" in root_map
-    assert "[contributor factory guide](docs/contributor-factory.md) when you need" in root_map
-    assert "Read the nearest scoped map" in root_map
-    assert "a graph for the current source revision" in root_map
-    assert "`python scripts/source_map.py neighbors FILE`" in root_map
-    assert "suspected import cycles or startup import regressions" in root_map
-    assert "bounded implementation" in root_map
-    assert "goldfish reviewer before implementation" in root_map
-    assert "exact proof to an independent reviewer" in root_map
+    assert "[contributor factory guide](docs/contributor-factory.md)" in root_map
+    assert "Start with this file and the nearest scoped map." in root_map
     assert (
         "Do not take, implement, close, or batch-plan issues labeled `good first issue`" in root_map
     )
     assert "scripts/backlog.py next" in root_map
-    assert "uv run poe check-dependency-imports" in root_map
+    assert "uv run python scripts/check_dependency_imports.py" in root_map
+    assert "uv run python scripts/check_internal_imports.py" in root_map
     assert "uv run ruff check ." in root_map
     assert "uv run pytest tests/test_lazy_imports.py tests/test_public_api_docs.py -q" in root_map
     assert "python .stewards/verify.py --coverage" in root_map
+    assert "Ask before a public contract" in root_map
+    assert "Irreversible actions, external writes, and publication need explicit authority." in (
+        root_map
+    )
+    assert "## Pillars" not in root_map
+    assert "## Stop & Ask" not in root_map
+    assert "source_map.py" not in root_map
     assert "| Steward | Map |" not in root_map
+
+
+def test_nested_maps_stay_within_fifteen_lines() -> None:
+    skip = {".venv", ".git", "node_modules", "public", ".bengal"}
+    for path in PROJECT.rglob("AGENTS.md"):
+        if path == PROJECT / "AGENTS.md":
+            continue
+        if any(part in skip for part in path.relative_to(PROJECT).parts):
+            continue
+        assert len(path.read_text(encoding="utf-8").splitlines()) <= 15, path
 
 
 def test_templating_map_routes_boosted_navigation_to_its_regression_proof() -> None:
@@ -82,22 +95,6 @@ def test_templating_map_routes_boosted_navigation_to_its_regression_proof() -> N
         f"`{proof_path}`" in line
         for line in templating_map.splitlines()
         if line.startswith("- **tests:**")
-    )
-
-
-def test_generated_root_allows_accepted_work_and_guards_scope_and_authority() -> None:
-    root_map = (PROJECT / "AGENTS.md").read_text(encoding="utf-8")
-    stop_rules, done_criteria = root_map.split("## Stop & Ask\n", 1)[1].split(
-        "## Done Criteria\n", 1
-    )
-
-    assert "Proceed within the accepted scope, including safe investigation" in stop_rules
-    assert "new evidence conflicts with accepted intent" in stop_rules
-    assert "before expanding the brief to change a public contract" in stop_rules
-    assert "Obtain explicit authority for irreversible actions" in stop_rules
-    assert "Refer maintainer-only backlog decisions to a maintainer" in stop_rules
-    assert "Verify render and hypermedia changes through the affected public entry point" in (
-        done_criteria
     )
 
 
