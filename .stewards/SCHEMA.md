@@ -1,34 +1,20 @@
 # Steward Manifest Schema
 
-`.stewards/manifest.toml` is the source of truth for generated `AGENTS.md`
-maps. Stable repository knowledge belongs in the manifest; generated maps stay
-small enough for ordinary task context.
-
-Top-level fields define the network, active-context budget, code-domain
-coverage roots, project pillars, progressive search policy, and stop-and-ask
-boundaries. `operating_rules` preserves repository-wide maintainer workflows;
-`done_criteria` renders exact proof expected before handoff.
+`.stewards/manifest.toml` is the source of truth. Generated `AGENTS.md` maps stay
+short: the root map is at most 40 lines (commands, gotchas, pointers) and each
+nested map is at most 15 lines. `verify.py` enforces those line caps and the
+active-chain byte budget (`max_active_bytes`, 24 KiB).
 
 Each `[check.<id>]` registers an exact command and an existing proof location.
 Optional `proof_contains` text prevents a check from being wired to an unrelated
-file merely because the path exists.
+file merely because the path exists. A machine invariant shows that command.
+Manual invariants keep an evidence file and anchor. `verification = "none"`
+records a claim with no command and no anchor.
 
-Each `[[steward]]` owns one generated map and may declare code, test, and docs
-paths, guardrails, and typed graph edges to other stewards.
-
-Each `[[invariant]]` is `machine`, `manual`, or explicit `none`:
-
-- `machine` names a registered check through `enforced_by`.
-- `manual` names an evidence file and stable text anchor.
-- `none` records visible verification debt rather than overstating coverage.
-
-`[judgment.<steward>]` contains non-enforceable advocacy, refusal patterns, and
-the peers a steward serves.
-
-Generated maps render exact machine-check commands. Ordinary agents should not
-open this manifest or the protocol merely to translate check identifiers.
-The root map shows the constitution and its checks. Use the manifest to inspect
-steward ownership during maintenance and the verifier to check coverage.
+Each `[[steward]]` owns one generated map. Guardrails hold the non-obvious
+rules that do not fit a command. Nested maps render invariants, then as many
+guardrails and ownership lines as fit in 15 lines. Edges stay in the manifest
+for the verifier and are not copied into the map.
 
 Validate with:
 

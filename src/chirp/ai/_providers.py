@@ -54,6 +54,21 @@ class ProviderConfig:
     base_url: str
     api_version: str = ""
     region: str = ""
+    timeout: float = 120.0
+
+
+def _request_timeout(env_name: str, default: float) -> float:
+    """Read a positive timeout from the environment, otherwise ``default``."""
+    raw = os.environ.get(env_name, "").strip()
+    if not raw:
+        return default
+    try:
+        value = float(raw)
+    except ValueError:
+        return default
+    if value <= 0:
+        return default
+    return value
 
 
 def parse_provider(provider_string: str, /, *, api_key: str | None = None) -> ProviderConfig:
@@ -125,6 +140,9 @@ def parse_provider(provider_string: str, /, *, api_key: str | None = None) -> Pr
             model=model,
             api_key=api_key or "ollama",
             base_url=base,
+            # A cold load of a large local model can sit past two minutes
+            # before the first token. OLLAMA_TIMEOUT is seconds.
+            timeout=_request_timeout("OLLAMA_TIMEOUT", 600.0),
         )
 
     if provider == "lmstudio":
@@ -251,7 +269,7 @@ async def anthropic_generate(
                 "anthropic-version": "2023-06-01",
                 "content-type": "application/json",
             },
-            timeout=120.0,
+            timeout=config.timeout,
         )
 
     if response.status_code != 200:
@@ -293,7 +311,7 @@ async def anthropic_complete(
                 "anthropic-version": "2023-06-01",
                 "content-type": "application/json",
             },
-            timeout=120.0,
+            timeout=config.timeout,
         )
 
     if response.status_code != 200:
@@ -334,7 +352,7 @@ async def anthropic_stream(
                 "anthropic-version": "2023-06-01",
                 "content-type": "application/json",
             },
-            timeout=120.0,
+            timeout=config.timeout,
         ) as response,
     ):
         if response.status_code != 200:
@@ -378,7 +396,7 @@ async def openai_generate(
             _openai_chat_url(config),
             json=body,
             headers=_openai_auth_headers(config),
-            timeout=120.0,
+            timeout=config.timeout,
         )
 
     if response.status_code != 200:
@@ -414,7 +432,7 @@ async def openai_complete(
             _openai_chat_url(config),
             json=body,
             headers=_openai_auth_headers(config),
-            timeout=120.0,
+            timeout=config.timeout,
         )
 
     if response.status_code != 200:
@@ -437,7 +455,7 @@ class _StreamPart:
 
 def _openai_reasoning_text(delta: dict[str, Any]) -> str:
     """Return the first non-empty reasoning string on an OpenAI delta."""
-    for key in ("reasoning_content", "reasoning"):
+    for key in ("reasoning_content", "reasoning", "thinking"):
         value = delta.get(key)
         if isinstance(value, str) and value:
             return value
@@ -453,7 +471,7 @@ async def openai_stream_parts(
 ) -> AsyncIterator[_StreamPart]:
     """Yield lifecycle parts from an OpenAI-compatible Chat Completions stream.
 
-    The provider client timeout stays 120 seconds. Callers that need a shorter
+    The provider client timeout is the config's (OLLAMA_TIMEOUT for Ollama). Callers that need a shorter
     wait pass :class:`~chirp.ai.events.StreamWatch` to ``LLM.stream_events``.
     """
     httpx = _get_httpx()
@@ -473,7 +491,7 @@ async def openai_stream_parts(
             _openai_chat_url(config),
             json=body,
             headers=_openai_auth_headers(config),
-            timeout=120.0,
+            timeout=config.timeout,
         ) as response,
     ):
         if response.status_code != 200:
@@ -572,7 +590,7 @@ async def gemini_generate(
         f"?key={config.api_key}"
     )
     async with httpx.AsyncClient() as client:
-        response = await client.post(url, json=body, timeout=120.0)
+        response = await client.post(url, json=body, timeout=config.timeout)
 
     if response.status_code != 200:
         raise ProviderError("gemini", response.status_code, response.text)
@@ -623,7 +641,7 @@ async def gemini_complete(
         f"?key={config.api_key}"
     )
     async with httpx.AsyncClient() as client:
-        response = await client.post(url, json=body, timeout=120.0)
+        response = await client.post(url, json=body, timeout=config.timeout)
 
     if response.status_code != 200:
         raise ProviderError("gemini", response.status_code, response.text)
@@ -694,7 +712,7 @@ async def gemini_stream(
     )
     async with (
         httpx.AsyncClient() as client,
-        client.stream("POST", url, json=body, timeout=120.0) as response,
+        client.stream("POST", url, json=body, timeout=config.timeout) as response,
     ):
         if response.status_code != 200:
             text = await response.aread()
@@ -797,7 +815,7 @@ async def bedrock_generate(
     )
 
     async with httpx.AsyncClient() as client:
-        response = await client.post(url, content=payload, headers=headers, timeout=120.0)
+        response = await client.post(url, content=payload, headers=headers, timeout=config.timeout)
 
     if response.status_code != 200:
         raise ProviderError("bedrock", response.status_code, response.text)
@@ -848,7 +866,7 @@ async def bedrock_complete(
     )
 
     async with httpx.AsyncClient() as client:
-        response = await client.post(url, content=payload, headers=headers, timeout=120.0)
+        response = await client.post(url, content=payload, headers=headers, timeout=config.timeout)
 
     if response.status_code != 200:
         raise ProviderError("bedrock", response.status_code, response.text)
@@ -919,7 +937,9 @@ async def bedrock_stream(
 
     async with (
         httpx.AsyncClient() as client,
-        client.stream("POST", url, content=payload, headers=headers, timeout=120.0) as response,
+        client.stream(
+            "POST", url, content=payload, headers=headers, timeout=config.timeout
+        ) as response,
     ):
         if response.status_code != 200:
             text = await response.aread()

@@ -126,6 +126,10 @@ def verify(repo: Path, manifest_path: Path, coverage: bool) -> list[str]:
         target = repo / path
         if not target.exists() or target.read_text(encoding="utf-8") != expected:
             errors.append(f"stale generated map: {path}")
+        line_limit = projector.ROOT_LINE_LIMIT if path == "AGENTS.md" else projector.NODE_LINE_LIMIT
+        line_count = len(expected.splitlines())
+        if line_count > line_limit:
+            errors.append(f"map exceeds line budget: {path} ({line_count} > {line_limit})")
         chain = _ancestor_maps(path, set(maps))
         active_bytes = sum(len(maps[item].encode()) for item in chain)
         if active_bytes > max_bytes:

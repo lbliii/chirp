@@ -1,0 +1,470 @@
+{
+  "schema": 1,
+  "findings": [
+    {
+      "path": "src/chirp/ai/llm.py",
+      "symbol": "chirp.telemetry._SpanScope",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/app/__init__.py",
+      "symbol": "chirp._internal.asgi.Receive",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/app/__init__.py",
+      "symbol": "chirp._internal.asgi.Scope",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/app/__init__.py",
+      "symbol": "chirp._internal.asgi.Send",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/app/__init__.py",
+      "symbol": "chirp.context._app_runtime",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/app/compiler.py",
+      "symbol": "chirp._internal.invoke_plan.compile_invoke_plan",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/app/compiler.py",
+      "symbol": "chirp.realtime.sse._validate_htmx4_sse_target",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/app/diagnostics.py",
+      "symbol": "chirp._internal.asgi.Receive",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/app/diagnostics.py",
+      "symbol": "chirp._internal.asgi.Scope",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/app/diagnostics.py",
+      "symbol": "chirp._internal.asgi.Send",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/app/diagnostics.py",
+      "symbol": "chirp.context._app_runtime",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/app/diagnostics.py",
+      "symbol": "chirp.security.audit._isolated_security_event_sink",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/app/lifecycle.py",
+      "symbol": "chirp._internal.asgi.Receive",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/app/lifecycle.py",
+      "symbol": "chirp._internal.asgi.Scope",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/app/lifecycle.py",
+      "symbol": "chirp._internal.asgi.Send",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/app/lifecycle.py",
+      "symbol": "chirp.context._app_runtime",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/app/lifecycle.py",
+      "symbol": "chirp.server.terminal_errors._plain_error_message",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/app/registry.py",
+      "symbol": "chirp._internal.invoke.invoke",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/app/registry.py",
+      "symbol": "chirp.pages.context._call_provider",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/app/runtime.py",
+      "symbol": "chirp._internal.asgi.Receive",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/app/runtime.py",
+      "symbol": "chirp._internal.asgi.Scope",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/app/runtime.py",
+      "symbol": "chirp._internal.asgi.Send",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/app/state.py",
+      "symbol": "chirp._internal.types.ErrorHandler",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/app/state.py",
+      "symbol": "chirp._internal.types.Handler",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/app/state.py",
+      "symbol": "chirp.realtime.signal_backplane._SignalBackplaneDescriptor",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/cli/_shapes_codegen.py",
+      "symbol": "chirp._internal.sql_projection.parse_select_columns",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/cli/_shapes_codegen.py",
+      "symbol": "chirp.contracts.rules_shapecheck._check_registry_drift",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/contracts/checker.py",
+      "symbol": "chirp.routing.router._route_path_has_flask_syntax",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/contracts/explorer_evidence.py",
+      "symbol": "chirp.server.intent_timeline._CaptureSnapshot",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/contracts/explorer_evidence.py",
+      "symbol": "chirp.server.intent_timeline._ResponseObservation",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/contracts/rules_data_shapes.py",
+      "symbol": "chirp._internal.sql_projection.parse_select_columns",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/contracts/rules_defer_coupling.py",
+      "symbol": "chirp.app._suspense_dag._SuspenseDeferDAG",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/contracts/rules_passkeys.py",
+      "symbol": "chirp.security.passkeys._has_webauthn",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/contracts/rules_password_extra.py",
+      "symbol": "chirp.security.passwords._has_argon2",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/contracts/rules_shapecheck.py",
+      "symbol": "chirp.data.shapes._scope_injectable",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/contracts/rules_signal_backplane.py",
+      "symbol": "chirp.realtime.signal_backplane._SignalBackplaneDescriptor",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/contracts/rules_skill_contract.py",
+      "symbol": "chirp._internal.skill_contract.SkillContractRecord",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/data/shapes.py",
+      "symbol": "chirp._internal.sql_projection.parse_select_columns",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/data/shapes.py",
+      "symbol": "chirp._internal.sql_projection.strip_sql_comments",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/freeze.py",
+      "symbol": "chirp.middleware.inject._html_insertions",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/freeze.py",
+      "symbol": "chirp.templating.integration._render_capture",
+      "count": 2
+    },
+    {
+      "path": "src/chirp/http/_body_replay.py",
+      "symbol": "chirp._internal.asgi.Receive",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/http/_body_replay.py",
+      "symbol": "chirp._internal.asgi.Scope",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/http/request.py",
+      "symbol": "chirp._internal.asgi.Receive",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/http/request.py",
+      "symbol": "chirp._internal.asgi.Scope",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/i18n/__init__.py",
+      "symbol": "chirp.context._app_runtime",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/pages/resolve.py",
+      "symbol": "chirp._internal.kwargs_resolve.build_base_kwargs",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/realtime/emit_bridge.py",
+      "symbol": "chirp.context._app_runtime",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/realtime/sse.py",
+      "symbol": "chirp._internal.asgi.Receive",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/realtime/sse.py",
+      "symbol": "chirp._internal.asgi.Send",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/realtime/sse.py",
+      "symbol": "chirp.middleware.auth._reset_stream_user",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/realtime/sse.py",
+      "symbol": "chirp.middleware.auth._set_stream_user",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/realtime/sse.py",
+      "symbol": "chirp.middleware.csp_nonce._reset_csp_nonce",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/realtime/sse.py",
+      "symbol": "chirp.middleware.csp_nonce._set_csp_nonce",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/realtime/sse.py",
+      "symbol": "chirp.middleware.csrf._reset_stream_csrf",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/realtime/sse.py",
+      "symbol": "chirp.middleware.csrf._set_stream_csrf",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/realtime/sse.py",
+      "symbol": "chirp.server.streaming_context._CapturedRequestContext",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/realtime/sse.py",
+      "symbol": "chirp.server.terminal_errors._is_kida_error",
+      "count": 2
+    },
+    {
+      "path": "src/chirp/realtime/sse.py",
+      "symbol": "chirp.server.terminal_errors._plain_error_message",
+      "count": 2
+    },
+    {
+      "path": "src/chirp/routing/route.py",
+      "symbol": "chirp._internal.invoke_plan.InvokePlan",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/security/auth_core.py",
+      "symbol": "chirp.middleware.auth._active_config",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/security/decorators.py",
+      "symbol": "chirp._internal.invoke.invoke",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/server/fragment_dispatch.py",
+      "symbol": "chirp._internal.invoke.invoke",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/server/handler.py",
+      "symbol": "chirp._internal.asgi.Receive",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/server/handler.py",
+      "symbol": "chirp._internal.asgi.Scope",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/server/handler.py",
+      "symbol": "chirp._internal.asgi.Send",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/server/handler.py",
+      "symbol": "chirp._internal.invoke._handler_runtime_context",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/server/handler.py",
+      "symbol": "chirp._internal.invoke.invoke",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/server/handler.py",
+      "symbol": "chirp._internal.invoke_plan.InvokePlan",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/server/handler.py",
+      "symbol": "chirp.http.handoff._prepare_htmx4_focus_handoff",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/server/handler.py",
+      "symbol": "chirp.templating.integration._active_kida_env",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/server/handler_kwargs.py",
+      "symbol": "chirp._internal.invoke_plan.InvokePlan",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/server/handler_kwargs.py",
+      "symbol": "chirp._internal.kwargs_resolve.build_base_kwargs",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/server/htmx.py",
+      "symbol": "chirp.http.handoff._finalize_htmx4_focus_handoff",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/server/htmx.py",
+      "symbol": "chirp.http.handoff._prepare_htmx4_focus_handoff",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/server/htmx.py",
+      "symbol": "chirp.http.handoff._without_focus_content_length",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/server/sender.py",
+      "symbol": "chirp._internal.asgi.Send",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/server/sender.py",
+      "symbol": "chirp.middleware.auth._reset_stream_user",
+      "count": 2
+    },
+    {
+      "path": "src/chirp/server/sender.py",
+      "symbol": "chirp.middleware.auth._set_stream_user",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/server/sender.py",
+      "symbol": "chirp.middleware.csp_nonce._reset_csp_nonce",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/server/sender.py",
+      "symbol": "chirp.middleware.csp_nonce._set_csp_nonce",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/server/sender.py",
+      "symbol": "chirp.middleware.csrf._reset_stream_csrf",
+      "count": 2
+    },
+    {
+      "path": "src/chirp/server/sender.py",
+      "symbol": "chirp.middleware.csrf._set_stream_csrf",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/server/streaming_context.py",
+      "symbol": "chirp._internal.invoke.take_handler_runtime_context",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/server/streaming_context.py",
+      "symbol": "chirp.middleware.csrf._csrf_field_name_var",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/server/sync_handler.py",
+      "symbol": "chirp._internal.invoke_plan.InvokePlan",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/skill/__init__.py",
+      "symbol": "chirp._internal.skill_contract.SkillContractRecord",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/skill/mount.py",
+      "symbol": "chirp._internal.invoke.invoke",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/skill/mount.py",
+      "symbol": "chirp._internal.skill_contract.SkillContractRecord",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/templating/suspense.py",
+      "symbol": "chirp.contracts._kida_ast.compiled_template_tree",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/testing/client.py",
+      "symbol": "chirp._internal.asgi.Receive",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/testing/client.py",
+      "symbol": "chirp._internal.asgi.Scope",
+      "count": 1
+    },
+    {
+      "path": "src/chirp/testing/client.py",
+      "symbol": "chirp._internal.asgi.Send",
+      "count": 1
+    }
+  ]
+}

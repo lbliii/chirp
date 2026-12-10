@@ -230,15 +230,18 @@ from chirp.ai import LLM, StatusEvent, StreamWatch, stream_events_to_fragments
 | Name | Purpose |
 |------|---------|
 | `StatusEvent` | In-progress phase: `queued`, `loading`, `thinking`, or `streaming`. `detail` is a short label. `elapsed_ms` is set only by a `StreamWatch` tick. |
-| `StreamWatch` | Optional `stall_seconds` and `tick_seconds` for `LLM.stream_events`. The provider client timeout stays 120 seconds. |
+| `StreamWatch` | Optional `stall_seconds` and `tick_seconds` for `LLM.stream_events`. The provider client keeps its configured request timeout. |
 | `stream_events_to_fragments` | Renders answer tokens as before. Pass `status_block` to also render status, error, and done fragments. |
 
 `LLM.stream_events` yields `StatusEvent(phase="queued")` before the provider
 call, then `phase="streaming"` once, immediately before the first answer
 token. OpenAI-compatible providers, including Ollama, also yield
 `phase="loading"` when response headers are accepted and `phase="thinking"`
-when a delta contains `reasoning_content` or `reasoning`. Answer text stays
-on `TokenEvent`. `LLM.stream` still yields only answer strings.
+when a delta contains `reasoning_content`, `reasoning` or `thinking`. Each reasoning
+delta is also emitted as `TokenEvent(kind="thinking")` for live transcripts; it is
+never part of the answer, the saved assistant message, or the
+`stream_events_to_fragments` answer text. Answer text is `TokenEvent` with
+`kind="content"`. `LLM.stream` still yields only answer strings.
 `DoneEvent` and `ErrorEvent` are unchanged. Closing the async generator
 stops the local read. It does not cancel the provider. That is issue #939.
 

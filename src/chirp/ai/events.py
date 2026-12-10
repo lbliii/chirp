@@ -36,7 +36,7 @@ class StreamWatch:
     """Opt-in stall and elapsed-time watch for :meth:`~chirp.ai.LLM.stream_events`.
 
     With no intervals set, the stream emits the same provider parts as an
-    unwatched call and the provider client still times out at 120 seconds.
+    unwatched call and the provider client still times out at its configured request timeout.
     ``tick_seconds`` repeats the current :class:`StatusEvent` phase with
     ``elapsed_ms`` filled in. ``stall_seconds`` cancels the provider iteration
     and surfaces :class:`ErrorEvent` when no provider part arrives in that
@@ -58,9 +58,15 @@ class StreamWatch:
 
 @dataclass(frozen=True, slots=True)
 class TokenEvent:
-    """Incremental text token from the model."""
+    """Incremental text token from the model.
+
+    ``kind`` is ``content`` for the reply and ``thinking`` for reasoning the
+    provider streams separately (Ollama's ``delta.reasoning``). Thinking text
+    is for the live transcript, not the stored assistant message.
+    """
 
     text: str
+    kind: str = "content"
 
 
 @dataclass(frozen=True, slots=True)

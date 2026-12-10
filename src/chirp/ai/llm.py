@@ -369,7 +369,7 @@ class LLM:
         turn a silent provider iterator into an error. ``clock`` injects the
         monotonic clock used by that watch. The default clock waits with
         ``asyncio.sleep``. Passing a clock does not change the provider
-        client's 120-second timeout.
+        client's configured request timeout.
 
         Closing this async generator stops the local read. It does not cancel
         the provider request. That behavior is issue #939.
@@ -415,6 +415,8 @@ class LLM:
                     phase = "thinking"
                     detail = item.text
                     yield StatusEvent(phase="thinking", detail=item.text)
+                    token_count += 1
+                    yield TokenEvent(text=item.text, kind="thinking")
                 elif item.kind == "content" and item.text:
                     if not announced_streaming:
                         phase = "streaming"

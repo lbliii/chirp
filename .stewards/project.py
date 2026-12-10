@@ -1,4 +1,7 @@
-"""Render compact AGENTS.md maps from the Chirp steward manifest."""
+"""Render compact AGENTS.md maps from the Chirp steward manifest.
+
+Shared steward generator (kida lineage); candidate for a shared package.
+"""
 
 from __future__ import annotations
 
@@ -8,7 +11,8 @@ import tomllib
 from pathlib import Path
 
 MARKER = "<!-- generated from .stewards/manifest.toml — edit the manifest, not this file -->"
-BACKING = {"machine": "machine-backed", "manual": "manual", "none": "none"}
+ROOT_LINE_LIMIT = 40
+NODE_LINE_LIMIT = 15
 
 
 def load_manifest(path: Path) -> dict:
@@ -21,115 +25,113 @@ def _proof(invariant: dict, checks: dict[str, dict]) -> str:
         check_id = invariant.get("enforced_by", "?")
         invoke = checks.get(check_id, {}).get("invoke")
         if invoke:
-            return f"`{invoke.replace('|', '\\|')}` (`{check_id}`)"
+            return f"`{invoke}` (`{check_id}`)"
         return f"`{check_id}`"
     if invariant.get("evidence_file"):
         anchor = invariant.get("anchor", "")
         return f"{invariant['evidence_file']} · `{anchor}`"
-    return "—"
+    return ""
 
 
-def _bullets(output: list[str], heading: str, items: list[str]) -> None:
-    if items:
-        output.extend(["", f"## {heading}", ""])
-        output.extend(f"- {item}" for item in items)
+def _line(text: str) -> str:
+    return " ".join(text.split())
+
+
+def _protect_line(invariant: dict, checks: dict[str, dict]) -> str:
+    statement = _line(invariant["statement"])
+    proof = _proof(invariant, checks)
+    if proof:
+        return f"- {statement} {proof}"
+    return f"- {statement}"
+
+
+def _finish(lines: list[str], limit: int, label: str) -> str:
+    text = "\n".join(lines).rstrip() + "\n"
+    count = len(text.splitlines())
+    if count > limit:
+        raise RuntimeError(f"{label} map is {count} lines (limit {limit})")
+    return text
 
 
 def render_node(
     steward: dict,
     invariants: list[dict],
     checks: dict[str, dict],
-    judgment: dict,
+    _judgment: dict,
 ) -> str:
-    output = [
-        MARKER,
-        "",
-        f"# Steward: {steward['id']}",
-        "",
-        steward.get("point_of_view", ""),
-        "",
-        "Ordinary work: use this map directly with the root map and run only affected checks.",
-        "Do not open `.stewards/PROTOCOL.md` or `.stewards/manifest.toml` unless the task is an explicit review/audit or steward-network maintenance.",
-        "",
-        "## Protects",
-        "",
-        "| Invariant | Sev | Backing | Proof / anchor |",
-        "| --- | --- | --- | --- |",
-    ]
-    for invariant in invariants:
-        statement = invariant["statement"].replace("|", "\\|")
-        output.append(
-            f"| {statement} | {invariant.get('severity', '')} | "
-            f"{BACKING.get(invariant.get('verification'), 'none')} | {_proof(invariant, checks)} |"
-        )
-    _bullets(output, "Guardrails", steward.get("guardrails", []))
-    edges = steward.get("edges", [])
-    if edges:
-        output.extend(["", "## Edges", ""])
-        output.extend(
-            f"- {edge.get('type', '?')} → **{edge.get('to')}** ({edge.get('what', '')})"
-            for edge in edges
-        )
-    owns = steward.get("owns", {})
-    if owns:
-        output.extend(["", "## Owns", ""])
-        for key in ("code", "tests", "docs"):
-            if owns.get(key):
-                values = ", ".join(f"`{value}`" for value in owns[key])
-                output.append(f"- **{key}:** {values}")
-    _bullets(output, "Advocate", judgment.get("advocate", []))
-    _bullets(output, "Do Not", judgment.get("do_not", []))
-    _bullets(output, "Serves", judgment.get("serves", []))
-    return "\n".join(output).rstrip() + "\n"
+    # Refusal text lives in manifest guardrails; maps stay within 15 lines.
+    pov = _line(steward.get("point_of_view", ""))
+    head = [MARKER, f"# Steward: {steward['id']}", pov]
+    protect = ["## Protects"] if invariants else []
+    protect.extend(_protect_line(invariant, checks) for invariant in invariants)
+    guards = ["- " + _line(item) for item in steward.get("guardrails") or [] if str(item).strip()]
+    owns = steward.get("owns") or {}
+    own_lines: list[str] = []
+    for key in ("tests", "code", "docs"):
+        values = [value for value in owns.get(key) or [] if value]
+        if values:
+            rendered = ", ".join(f"`{value}`" for value in values)
+            own_lines.append(f"- **{key}:** {rendered}")
+
+    def pack(guard_count: int, owned: list[str]) -> list[str]:
+        out = list(head)
+        out.extend(protect)
+        if guard_count:
+            out.append("## Guardrails")
+            out.extend(guards[:guard_count])
+        if owned:
+            out.append("## Owns")
+            out.extend(owned)
+        return out
+
+    owned = list(own_lines)
+    while True:
+        guard_count = len(guards)
+        while guard_count >= 0:
+            lines = pack(guard_count, owned)
+            if len(lines) <= NODE_LINE_LIMIT:
+                return _finish(lines, NODE_LINE_LIMIT, steward["id"])
+            guard_count -= 1
+        if len(owned) > 1:
+            owned.pop()
+            continue
+        if len(protect) > 2:
+            protect.pop()
+            continue
+        break
+    return _finish(pack(0, owned[:1]), NODE_LINE_LIMIT, steward["id"])
 
 
 def render_root(data: dict, invariants: list[dict]) -> str:
-    output = [
+    checks = data.get("check", {})
+    lines = [
         MARKER,
         "",
         f"# Agent Constitution — {data.get('network', 'repository')}",
         "",
-        "Start with this file and the nearest scoped maps for the affected paths.",
-        "Open the [contributor factory guide](docs/contributor-factory.md) when you need "
-        "the workflow for discovery, delegation, independent review, or behavioral proof.",
-        "Do not open `.stewards/PROTOCOL.md` or `.stewards/manifest.toml` unless the task is an explicit review/audit or steward-network maintenance.",
+        "Start with this file and the nearest scoped map.",
+        "Factory workflow: [contributor factory guide](docs/contributor-factory.md).",
+        "Do not open `.stewards/PROTOCOL.md` or `.stewards/manifest.toml` unless the task "
+        "is an explicit review/audit or steward-network maintenance.",
         "",
-        "## Pillars",
+        "## Commands",
         "",
+        "- `make preflight` — ruff, format, first-party import boundaries, the internal-import "
+        "ratchet, ty, and public-API invariants.",
     ]
-    output.extend(f"- {pillar}" for pillar in data.get("pillars", []))
-    _bullets(output, "Search Discipline", data.get("search_policy", []))
-    _bullets(output, "Operating Rules", data.get("operating_rules", []))
-    if invariants:
-        output.extend(
-            [
-                "",
-                "## Protects (constitution)",
-                "",
-                "| Invariant | Sev | Backing | Proof / anchor |",
-                "| --- | --- | --- | --- |",
-            ]
-        )
-        for invariant in invariants:
-            statement = invariant["statement"].replace("|", "\\|")
-            output.append(
-                f"| {statement} | {invariant.get('severity', '')} | "
-                f"{BACKING.get(invariant.get('verification'), 'none')} | "
-                f"{_proof(invariant, data.get('check', {}))} |"
-            )
-    _bullets(output, "Stop & Ask", data.get("stop_and_ask", []))
-    _bullets(output, "Done Criteria", data.get("done_criteria", []))
-    output.extend(
-        [
-            "",
-            "---",
-            "",
-            "For an explicit review or audit, use the [steward protocol](.stewards/PROTOCOL.md).",
-            "For steward maintenance, use the [ownership manifest](.stewards/manifest.toml) "
-            "and run `python .stewards/verify.py --coverage`.",
-        ]
-    )
-    return "\n".join(output).rstrip() + "\n"
+    for invariant in invariants:
+        if invariant.get("verification") != "machine":
+            continue
+        check_id = invariant.get("enforced_by", "?")
+        invoke = checks.get(check_id, {}).get("invoke")
+        lines.append(f"- `{invoke}` (`{check_id}`)" if invoke else f"- `{check_id}`")
+    lines.append("- `python .stewards/verify.py --coverage`")
+    root = next((item for item in data.get("steward", []) if item.get("id") == "root"), {})
+    guardrails = [_line(item) for item in root.get("guardrails") or [] if str(item).strip()]
+    if guardrails:
+        lines.extend(["", "## Gotchas", ""])
+        lines.extend(f"- {item}" for item in guardrails)
+    return _finish(lines, ROOT_LINE_LIMIT, "root")
 
 
 def build_maps(data: dict) -> dict[str, str]:

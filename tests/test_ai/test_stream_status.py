@@ -82,7 +82,7 @@ async def _drive(stream: AsyncIterator[object], found: list[object]) -> None:
 
 
 class TestOpenAIStatusPhases:
-    async def test_reasoning_content_never_becomes_a_token(
+    async def test_reasoning_is_status_and_thinking_token_never_answer(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         import httpx
@@ -107,6 +107,7 @@ class TestOpenAIStatusPhases:
             "StatusEvent",
             "StatusEvent",
             "StatusEvent",
+            "TokenEvent",
             "StatusEvent",
             "TokenEvent",
             "TokenEvent",
@@ -119,7 +120,17 @@ class TestOpenAIStatusPhases:
             ("thinking", "secret-reasoning", None),
             ("streaming", None, None),
         ]
-        tokens = [event.text for event in events if isinstance(event, TokenEvent)]
+        # Reasoning is emitted both as a status and as a thinking token ...
+        thinking_tokens = [
+            event for event in events if isinstance(event, TokenEvent) and event.kind == "thinking"
+        ]
+        assert [event.text for event in thinking_tokens] == ["secret-reasoning"]
+        # ... but never as answer text.
+        tokens = [
+            event.text
+            for event in events
+            if isinstance(event, TokenEvent) and event.kind == "content"
+        ]
         assert tokens == ["Hello", " there"]
         assert "secret-reasoning" not in "".join(tokens)
         assert isinstance(events[-1], DoneEvent)
@@ -149,7 +160,15 @@ class TestOpenAIStatusPhases:
         ]
         assert len(thinking) == 1
         assert thinking[0].detail == "fallback-thought"
-        assert [event.text for event in events if isinstance(event, TokenEvent)] == ["Answer"]
+        assert [event.text for event in events if isinstance(event, TokenEvent)] == [
+            "fallback-thought",
+            "Answer",
+        ]
+        assert [
+            event.text
+            for event in events
+            if isinstance(event, TokenEvent) and event.kind == "content"
+        ] == ["Answer"]
 
     async def test_reasoning_content_wins_when_both_fields_are_set(
         self, monkeypatch: pytest.MonkeyPatch
@@ -521,3 +540,67 @@ class TestStreamWatch:
             "detail": "provider blew up",
             "elapsed_ms": None,
         }
+
+
+class TestThinkingKeyAndSavedMessage:
+    @pytest.mark.asyncio
+    async def test_thinking_delta_field_is_a_reasoning_source(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        import httpx
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(
+                200,
+                content=_openai_sse([{"thinking": "deep-thought"}, {"content": "Answer"}]),
+            )
+
+        _install_mock_transport(monkeypatch, handler)
+        llm = LLM("ollama:qwen3:8b", api_key="local")
+        events = [event async for event in llm.stream_events("Hi")]
+        assert any(
+            isinstance(event, StatusEvent)
+            and event.phase == "thinking"
+            and event.detail == "deep-thought"
+            for event in events
+        )
+        assert [(event.kind, event.text) for event in events if isinstance(event, TokenEvent)] == [
+            ("thinking", "deep-thought"),
+            ("content", "Answer"),
+        ]
+        assert [token async for token in llm.stream("Hi")] == ["Answer"]
+
+    @pytest.mark.asyncio
+    async def test_reasoning_never_reaches_saved_agent_message(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        import httpx
+
+        from chirp.ai.agent import AgentRun
+        from chirp.ai.memory import InMemoryConversationStore
+        from chirp.tools.events import ToolEventBus
+        from chirp.tools.registry import ToolRegistry
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            if not json.loads(request.content).get("stream"):
+                return httpx.Response(
+                    200, json={"choices": [{"message": {"role": "assistant", "content": ""}}]}
+                )
+            return httpx.Response(
+                200,
+                content=_openai_sse([{"reasoning_content": "secret-reasoning"}, {"content": "Hi"}]),
+            )
+
+        _install_mock_transport(monkeypatch, handler)
+        store = InMemoryConversationStore()
+        agent = AgentRun(
+            LLM("ollama:llama3.2", api_key="local"),
+            ToolRegistry([], ToolEventBus()),
+            store=store,
+            thread_id="t",
+        )
+        events = [event async for event in agent.stream("Hello")]
+        assert any(isinstance(e, TokenEvent) and e.kind == "thinking" for e in events)
+        saved = json.dumps(await store.load("t"), default=str)
+        assert "secret-reasoning" not in saved
+        assert "Hi" in saved

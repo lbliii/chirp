@@ -65,16 +65,54 @@ SYSTEM_PROMPT = (
 )
 
 
-def _get_model(installed: list[str] | None = None) -> str:
-    """Return the selected model, or the first installed one when it is missing."""
+def _installed_entries(installed: list[Any]) -> list[dict[str, Any]]:
+    entries: list[dict[str, Any]] = []
+    for item in installed:
+        if isinstance(item, str) and item:
+            entries.append({"name": item})
+        elif isinstance(item, dict):
+            name = item.get("name")
+            if isinstance(name, str) and name:
+                entries.append(item)
+    return entries
+
+
+def _entry_size(entry: dict[str, Any]) -> int:
+    """Ollama ``/api/tags`` reports on-disk size in bytes. Missing sizes sort last."""
+    size = entry.get("size")
+    if isinstance(size, int) and not isinstance(size, bool) and size >= 0:
+        return size
+    return 2**62
+
+
+def _get_model(installed: list[Any] | None = None) -> str:
+    """Return the selected model.
+
+    When that model is not installed, pick the smallest one by ``/api/tags``
+    ``size`` instead of whichever model the server listed first. A missing
+    ``llama3.2:3b`` must not silently load an 18 GB model.
+    """
     global _model, _agent, _agent_model
     with _model_lock:
-        if installed and _model not in installed:
-            _model = installed[0]
-            # AgentRun captured the previous model name.
-            _agent = None
-            _agent_model = None
+        entries = _installed_entries(installed or [])
+        names = {str(entry["name"]) for entry in entries}
+        if entries and _model not in names:
+            chosen = min(entries, key=lambda entry: (_entry_size(entry), str(entry["name"])))
+            name = str(chosen["name"])
+            if name != _model:
+                _model = name
+                # AgentRun captured the previous model name.
+                _agent = None
+                _agent_model = None
         return _model
+
+
+def _timeout_message(model: str) -> str:
+    return (
+        f"Ollama timed out while loading {model}. "
+        "A large model can take several minutes the first time it is used. "
+        "Set OLLAMA_TIMEOUT to a larger number of seconds and send the message again."
+    )
 
 
 def _set_model(name: str) -> None:
@@ -96,7 +134,11 @@ async def _visible_history() -> list[dict[str, Any]]:
 
 
 def _get_agent() -> AgentRun:
-    """Return (and cache) an AgentRun wired to the current Ollama model."""
+    """Return (and cache) an AgentRun wired to the current Ollama model.
+
+    Chat requests use ``OLLAMA_TIMEOUT`` seconds (default 600) so a cold load
+    can finish before httpx gives up.
+    """
     global _agent, _agent_model
     app.freeze()
     model = _get_model()
@@ -124,25 +166,32 @@ async def _agent_events(
 
 async def _collect_agent_reply(
     *, append_user: bool = False, user_message: str = ""
-) -> tuple[str, list[str]]:
-    """Run the agent loop and return (assistant_text, tool_names)."""
+) -> tuple[str, list[str], bool]:
+    """Run the agent loop and return (assistant_text, tool_names, failed)."""
     tools_called: list[str] = []
     parts: list[str] = []
+    model = _get_model()
     try:
         async for event in _agent_events(append_user=append_user, user_message=user_message):
             if isinstance(event, StreamToolCallEvent):
                 tools_called.append(event.name)
-            elif isinstance(event, TokenEvent):
+            elif isinstance(event, TokenEvent) and event.kind != "thinking":
                 parts.append(event.text)
     except ProviderError as exc:
-        return f"Ollama returned an error: {exc.status}", tools_called
+        return f"Ollama returned an error: {exc.status}", tools_called, True
+    except httpx.TimeoutException:
+        return _timeout_message(model), tools_called, True
     except httpx.ConnectError:
-        return "Could not connect to Ollama. Make sure it's running: `ollama serve`", tools_called
+        return (
+            "Could not connect to Ollama. Make sure it's running: `ollama serve`",
+            tools_called,
+            True,
+        )
     except AIError as exc:
-        return str(exc), tools_called
+        return str(exc), tools_called, True
     except Exception as exc:
-        return f"Error: {exc}", tools_called
-    return "".join(parts) or "(no response)", tools_called
+        return f"Error: {exc}", tools_called, True
+    return "".join(parts) or "(no response)", tools_called, False
 
 
 # ---------------------------------------------------------------------------
@@ -257,10 +306,11 @@ def format_args(args: dict) -> str:
 async def index():
     history = await _visible_history()
     models: list[str] = []
+    raw_models: list[dict[str, Any]] = []
     setup_message = ""
     try:
         raw_models = await ollama_list_models(_get_client())
-        models = [str(entry["name"]) for entry in raw_models]
+        models = [str(entry["name"]) for entry in raw_models if entry.get("name")]
         if not models:
             setup_message = f"Install a model with ollama pull {DEFAULT_MODEL}."
     except httpx.RequestError:
@@ -273,7 +323,7 @@ async def index():
     return Template(
         "chat.html",
         history=history,
-        model=_get_model(models),
+        model=_get_model(raw_models),
         models=models,
         setup_message=setup_message,
     )
@@ -300,41 +350,84 @@ async def post_chat(request: Request):
         return EventStream(_stream_reply(user_message))
 
     await _store.append(_THREAD_ID, {"role": "user", "content": user_message})
-    return Fragment("chat.html", "chat_pending", user_content=user_message)
+    return Fragment(
+        "chat.html",
+        "chat_pending",
+        user_content=user_message,
+        model=_get_model(),
+    )
 
 
 @app.route("/chat/complete", name="chat.complete")
 async def chat_complete():
-    final_content, tools_called = await _collect_agent_reply(append_user=False)
+    final_content, tools_called, failed = await _collect_agent_reply(append_user=False)
     return Fragment(
         "chat.html",
         "chat_response",
         assistant_content=final_content,
         tools_used=tools_called,
+        failed=failed,
     )
 
 
 async def _stream_reply(user_message: str) -> AsyncIterator[Fragment | SSEEvent]:
+    model = _get_model()
     reply_id = f"reply-{uuid4().hex}"
     tools_id = f"{reply_id}-tools"
     cursor_id = f"{reply_id}-cursor"
+    status_id = f"{reply_id}-status"
+    thinking_id = f"{reply_id}-thinking"
     yield Fragment(
         "chat.html",
         "stream_start",
         user_content=user_message,
+        model=model,
         reply_id=reply_id,
         tools_id=tools_id,
         cursor_id=cursor_id,
+        status_id=status_id,
+        thinking_id=thinking_id,
     )
 
     tools_called: list[str] = []
     tools_banner_sent = False
+    thinking_started = False
+    answer_started = False
     error = None
     try:
         async for event in _agent_events(append_user=True, user_message=user_message):
             if isinstance(event, StreamToolCallEvent):
                 tools_called.append(event.name)
             elif isinstance(event, TokenEvent) and event.text:
+                if event.kind == "thinking":
+                    if not thinking_started:
+                        thinking_started = True
+                        yield Fragment(
+                            "chat.html",
+                            "stream_status",
+                            target=status_id,
+                            swap="outerHTML",
+                            status_id=status_id,
+                            status="Thinking…",
+                        )
+                    yield Fragment(
+                        "chat.html",
+                        "stream_thinking",
+                        target=thinking_id,
+                        swap="beforeend",
+                        chunk=event.text,
+                    )
+                    continue
+                if not answer_started:
+                    answer_started = True
+                    yield Fragment(
+                        "chat.html",
+                        "stream_status",
+                        target=status_id,
+                        swap="outerHTML",
+                        status_id=status_id,
+                        status="",
+                    )
                 if tools_called and not tools_banner_sent:
                     yield Fragment(
                         "chat.html",
@@ -349,13 +442,22 @@ async def _stream_reply(user_message: str) -> AsyncIterator[Fragment | SSEEvent]
                 )
     except ProviderError as exc:
         error = f"Ollama returned an error: {exc.status}"
+    except httpx.TimeoutException:
+        error = _timeout_message(model)
     except httpx.ConnectError:
         error = "Could not connect to Ollama. Make sure it's running: `ollama serve`"
     except Exception as exc:
         error = f"Error: {exc}"
 
     if error:
-        yield Fragment("chat.html", "stream_token", target=reply_id, swap="beforeend", chunk=error)
+        yield Fragment(
+            "chat.html",
+            "stream_error",
+            target=status_id,
+            swap="outerHTML",
+            status_id=status_id,
+            message=error,
+        )
     yield SSEEvent(event="done", data=cursor_id)
 
 

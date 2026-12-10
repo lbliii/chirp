@@ -225,6 +225,9 @@ async def _stream_event_fragments(
                 },
             )
         elif isinstance(event, token_event_cls):
+            if getattr(event, "kind", "content") == "thinking":
+                # Reasoning is shown through the status event, never as answer text.
+                continue
             accumulated += event.text
             yield fragment_cls(
                 template_name,
