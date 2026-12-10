@@ -199,6 +199,7 @@ _CATEGORY_CONCERNS: dict[str, str] = {
     "sse": "OOB / Suspense / SSE",
     "sse_self_swap": "OOB / Suspense / SSE",
     "sse_scope": "OOB / Suspense / SSE",
+    "sse_connect_fanout": "OOB / Suspense / SSE",
     "sse_crossref": "OOB / Suspense / SSE",
     "live_block_unknown": "OOB / Suspense / SSE",
     "live_block_unreachable_route": "OOB / Suspense / SSE",

@@ -102,6 +102,7 @@ from .rules_signals import (
     check_signal_scope,
 )
 from .rules_sse import (
+    check_sse_connect_fanout,
     check_sse_connect_scope,
     check_sse_event_crossref,
     check_sse_self_swap,
@@ -682,6 +683,7 @@ def check_with_fragment_targets(
         result.issues.extend(check_sse_self_swap(template_sources))
         broad_targets = collect_broad_targets(template_sources)
         result.issues.extend(check_sse_connect_scope(template_sources, broad_targets))
+        result.issues.extend(check_sse_connect_fanout(template_sources))
         result.issues.extend(check_sse_event_crossref(template_sources, router))
         result.issues.extend(check_template_stream_client_shape(template_sources, router))
         result.issues.extend(check_sse_token_swap_mode(template_sources, router))

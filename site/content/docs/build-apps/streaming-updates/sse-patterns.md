@@ -393,6 +393,7 @@ wire format, `SSEEvent` fields, and connection lifecycle in full.
 |---|---|---|
 | `sse_self_swap` | ERROR | `sse-swap` on the same element as `sse-connect` |
 | `sse_scope` | ERROR | `sse-connect` inside broad `hx-target` without mitigation |
+| `sse_connect_fanout` | ERROR | `hx-sse:connect` element that swaps into itself (`hx-target="this"` or a descendant sink); each swapped child opens another stream under htmx-2-compat |
 | `swap_safety` | WARNING | `sse-swap` element inheriting a broad `hx-target` |
 | `swap_safety` | INFO | `sse-swap` without `hx-target="this"` (suggests adding it) |
 | `select_inheritance` | WARNING | Mutating element may inherit a broad `hx-select` from a layout ancestor, silently discarding fragment responses (see [[docs/build-apps/html-fragments/layout-patterns|Layout Patterns]]) |

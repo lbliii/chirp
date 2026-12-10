@@ -92,7 +92,7 @@ SHELL_LAYOUT_HTML = """\
 {% block shell %}
 <header class="app-nav" style="margin-bottom:var(--space-4)">
     <nav aria-label="Main" hx-boost="true" hx-target="#main"
-         hx-swap="innerHTML" hx-select="#page-content">
+         hx-swap="innerHTML" hx-select="#page-content" hx-sync="#main:replace">
         <a href="/" style="font-weight:600">Home</a>
         <a href="/items">Items</a>
     </nav>
@@ -110,7 +110,7 @@ SHELL_LAYOUT_HTML = """\
     </form>
 </header>
 <main id="main" hx-boost="true" hx-target="#main"
-      hx-swap="innerHTML" hx-select="#page-content">
+      hx-swap="innerHTML" hx-select="#page-content" hx-sync="#main:replace">
     <div id="page-content">
         {% block content %}{% end %}
     </div>

@@ -254,7 +254,7 @@ V2_LAYOUT_HTML = """\
 <body>
     {% set user = current_user() %}
     <nav class="app-nav" hx-boost="true" hx-target="#page-root"
-         hx-select="#page-root" hx-swap="outerHTML">
+         hx-select="#page-root" hx-swap="outerHTML" hx-sync="#page-root:replace">
         <a href="/">Home</a>
         {% if user.is_authenticated %}
         <a href="/dashboard">Dashboard</a>
