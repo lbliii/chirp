@@ -35,7 +35,8 @@ from the typed adapters.
 | --- | --- | --- | --- | --- |
 | `chirp` | Milo root help | Empty | `0` | No command is a successful help request. |
 | `chirp -h`, `chirp --help` | Milo root help | Empty | `0` | Command order and summaries are stable; framework root options follow them. |
-| `chirp -V`, `chirp --version` | Chirp, Kida, Bengal Pounce, and Python versions | Empty | `0` | Dependency lookup stays lazy until invoked. |
+| `chirp -V`, `chirp --version` | Chirp, Kida, Bengal Pounce, Python, and Kida dialect | Empty | `0` | Dependency lookup stays lazy until invoked. The dialect clause is additive. |
+| `chirp --version --json`, `chirp -V --json` | Schema `chirp.version/1` | Empty | `0` | Same version numbers as the human line. `dialect_digest` is null until Kida publishes it. Flag order does not matter. |
 | Parse failure or unknown option | Empty | `usage:` plus `error:` | `2` | Parser-owned failure; handler is not imported. |
 
 The legacy aliases `-h`/`--help` and `-V`/`--version` remain. There are no
@@ -43,7 +44,7 @@ command aliases. Nested commands are limited to the `skill` group
 (`chirp skill publish`). Milo adds its standard root operations
 (`--llms-txt`, `--mcp`, gateway registration, completions, verbosity, quiet,
 dry-run, output-file, and force) plus per-command `--format`. `check`, `diff`,
-and `routes` use `surfaces=("cli", "mcp", "llms")`; the other top-level commands
+`routes`, and `inspect` use `surfaces=("cli", "mcp", "llms")`; the other top-level commands
 and `skill.publish` remain `surfaces=("cli",)`. The selected handlers return
 domain dictionaries, and Milo's terminal renderer preserves their established
 human text and exit policy. `--format json` and `--output-file` therefore govern
@@ -63,6 +64,7 @@ required.
 | `check` | `app`; `--warnings-as-errors`, `--coverage`, `--deploy`, `--json`, `--baseline PATH`, `--include-info` | Flags default `false`, baseline `None`. `--deploy` implies strict warnings. `--include-info` affects structured modes. | Read-only CLI/programmatic/MCP/llms inspection. Returns stable issues and optional coverage; imports project code. |
 | `diff` | `app`; required `--base REF`; `--json`, `--warnings-as-errors`, `--deploy`, `--include-info` | Flags default `false`. `--deploy` implies strict warnings. | Read-only CLI/programmatic/MCP/llms inspection. Reads git and uses a temporary detached worktree; imports project code at both revisions. |
 | `routes` | `app` | No options beyond help. Freezes the app before printing. | Read-only CLI/programmatic/MCP/llms inspection. Returns method, path, handler, and route name records. |
+| `inspect` | `app`; `--agent-context`, `--json` | Flags default `false`. The command emits schema `chirp.agent-context/1` with or without `--agent-context` (that flag names the only profile). `--json` selects JSON on the terminal; MCP and `--format json` use the same document. | Read-only CLI/programmatic/MCP/llms inspection. Versions, Kida dialect, template roots, and the component catalog. No secrets or absolute paths. |
 | `security-check` | `app` | No options beyond help. | Human-only today; security findings need a stable structured schema before exposure. |
 | `freeze` | `app`, `output`; `--exclude PREFIX [PREFIX ...]` | `exclude=None`; one or more values when present. | Human-only; intentionally not agent-exposed because it writes an output tree. |
 | `makemigrations` | required `--db`, required `--schema`; `--migrations-dir` | Migrations directory defaults to `migrations`. | Human-only; intentionally not agent-exposed because it inspects a database and writes migration files. |
@@ -73,7 +75,7 @@ required.
 
 ## App resolution and environment ownership
 
-`run`, `dev`, `check`, `diff`, `routes`, `security-check`, `freeze`,
+`run`, `dev`, `check`, `diff`, `routes`, `inspect`, `security-check`, `freeze`,
 `skill publish`, and `shapes-codegen --audit` accept `module[:attribute]`.
 Missing attributes default to `app`; a non-`App` callable is invoked as a
 factory. Module, attribute, factory, and type failures normally become
@@ -98,19 +100,28 @@ Environment behavior remains handler-owned:
 
 ## Agent discovery and trust boundary
 
-`chirp --llms-txt` describes only the three reviewed inspections. Running
-`chirp --mcp` exposes those same names and input schemas to an MCP host:
+`chirp --llms-txt` describes only the reviewed inspections (`check`, `diff`,
+`routes`, and `inspect`). Running `chirp --mcp` exposes those same names and
+input schemas to an MCP host:
 
 ```bash
 chirp --llms-txt
 chirp --mcp
 ```
 
-All three tools are annotated `readOnlyHint=true` and `openWorldHint=true`.
+All four tools are annotated `readOnlyHint=true` and `openWorldHint=true`.
 Read-only describes their persistent application effect, not a sandbox:
 resolving an app import executes that project's Python import/factory code.
 `diff` additionally reads the current git repository and creates then removes a
-temporary detached worktree. Run this MCP server only for a project and git
+temporary detached worktree. `inspect` reads the app's template roots, including
+an installed chirp-ui package, and returns schema `chirp.agent-context/1`.
+Template root paths are relative to the app (package roots use the loader name,
+such as `chirp_ui/templates`). Absolute paths, home directories, and secret
+environment values are omitted. Component `import` and `call` are copied when
+the installed Kida catalog exposes them (Kida 0.13.1+) and are otherwise null
+with `"snippets": "unavailable"`. `dialect_digest` is null until Kida publishes
+`kida syntax --json`; Chirp does not invent one. The core Kida floor stays
+`kida-templates>=0.12.0`. Run this MCP server only for a project and git
 history the host already trusts. Resolution and baseline failures return stable
 error codes, the failing app/ref/path context, and a repair suggestion.
 
@@ -123,6 +134,7 @@ error codes, the failing app/ref/path context, and a repair suggestion.
 | `check` | Human report or JSON on stdout; exit `0` | Contract errors, strict warnings, or added baseline failures exit `1`; resolution text uses stderr |
 | `diff` | Human report or JSON on stdout; exit `0` | Added errors, strict added warnings, or resolution failure exit `1` |
 | `routes` | Fixed-width table on stdout; exit `0` | Resolution or missing router on stderr; exit `1` |
+| `inspect` | Human summary or JSON on stdout; exit `0` | Resolution failure on stderr; exit `1` |
 | `security-check` | Checklist and totals on stdout; explicit exit `0` | Failed checklist remains on stdout; exit `1`. Resolution errors currently traceback on stderr. |
 | `freeze` | Summary on stdout; exit `0` | Partial summary on stdout, individual render errors on stderr; exit `1` |
 | `makemigrations` | No-change or generated SQL summary on stdout; exit `0` | Missing/empty schema currently prints on stdout; exit `1` |
@@ -140,7 +152,8 @@ Importing `chirp.cli`, rendering root/subcommand help, and reporting parse
 errors do not import command handlers. `_new`, `_run`, `_check`, `_diff`,
 `_routes`, `_security_check`, `_freeze`, `_makemigrations`, `_migrate`,
 `_shapes_codegen`, and `_skill_publish` load only after their command is
-selected. `_version` loads only for `-V`/`--version`.
+selected. `_agent_context` loads only for `inspect`. `_version` loads only for
+`-V`/`--version` and `chirp --version --json`.
 
 The Milo registry and parser are built inside each `main()` call, so concurrent
 callers do not share parser state. Registration uses fresh precomputed schema
@@ -169,11 +182,11 @@ version-report, and terminal-rendering gaps identified by this contract.
 
 | Chirp requirement | Milo public seam | Implemented boundary |
 | --- | --- | --- |
-| Command registration and typed parameters | `CLI.lazy_command()`, `CLI.group()`, `Positional`, `Option`, `function_to_schema()` | Eleven top-level typed adapters plus `skill.publish`; precomputed schemas are parity-tested via `walk_commands()`. |
+| Command registration and typed parameters | `CLI.lazy_command()`, `CLI.group()`, `Positional`, `Option`, `function_to_schema()` | Twelve top-level typed adapters plus `skill.publish`; precomputed schemas are parity-tested via `walk_commands()`. |
 | Deferred command imports | `LazyCommandDef` with `schema=` | Root and command help load no Chirp handler module. |
 | Human output and exit ownership | `terminal_renderer` plus JSON-compatible handler results | Selected inspections preserve terminal text/streams/exits without scraping prose; other handlers retain `display_result=False`. |
-| Surface policy | Explicit per-command `surfaces` | Only `check`, `diff`, and `routes` appear in MCP and llms.txt; all mutation/lifecycle commands remain CLI-only. |
-| Version report | `version_flags` and lazy `version_report` | `-V` and `--version` retain the four-version report. |
+| Surface policy | Explicit per-command `surfaces` | `check`, `diff`, `routes`, and `inspect` appear in MCP and llms.txt; all mutation/lifecycle commands remain CLI-only. |
+| Version report | `version_flags` and lazy `version_report` | `-V` and `--version` report Chirp, Kida, Pounce, Python, and the Kida dialect. `--version --json` is schema `chirp.version/1` with those same numbers. |
 | Positionals and legacy option spelling | `x-milo-cli` generated by typed markers | Existing argv remains valid, including `--migrations` and one-or-more `--exclude`. |
 | Free-threaded parser lifecycle | Invocation-local `CLI` | No mutable registry/parser is shared across callers. |
 

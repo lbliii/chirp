@@ -28,13 +28,14 @@ Scaffolding and migration commands instead take filesystem/database arguments;
 The command tree is registered through Milo 0.4.x. Existing Chirp command
 names, positionals, flags, defaults, output channels, and exit codes remain the
 compatibility contract. Help uses Milo's typed presentation and adds framework
-root operations. `check`, `diff`, and `routes` are the explicit read-only MCP
+root operations. `check`, `diff`, `routes`, and `inspect` are the explicit read-only MCP
 and llms.txt allowlist; every lifecycle or write-capable command remains
 CLI-only. The selected inspections also support Milo's `--format json` and
 `--output-file` controls while preserving their existing terminal output.
 
 ```bash
-chirp --version        # chirp, kida, pounce, and Python versions
+chirp --version        # chirp, kida, pounce, Python, and the Kida dialect
+chirp --version --json # the same numbers as schema chirp.version/1
 chirp <command> --help # flags for any command
 ```
 
@@ -63,6 +64,8 @@ maintained in [`docs/cli-compatibility-contract.md`](https://github.com/lbliii/c
   - Dev server with browser reload on template/CSS changes.
 * - `chirp routes <app>`
   - Print registered routes and normalized QUERY media ranges. The command imports the app and runs its registration code. An eager `mount_pages()` reads layout metadata during that setup. Listing the resulting routes skips template compilation, migration parsing, and debug contract checks. With `lazy_pages=True`, layout reads also wait until startup.
+* - `chirp inspect <app>`
+  - Report schema `chirp.agent-context/1`: versions, the Kida dialect, template roots, and the app's component catalog.
 * - `chirp security-check <app>`
   - Audit config against an OWASP checklist.
 * - `chirp freeze <app> <out>`
@@ -85,12 +88,50 @@ Use `chirp --llms-txt` to inspect the agent-readable command contract or
 
 - `check` — structured contract issues and optional coverage;
 - `diff` — the existing stable git-baseline diff payload;
-- `routes` — method, path, handler, and route-name records.
+- `routes` — method, path, handler, and route-name records;
+- `inspect` — schema `chirp.agent-context/1` (versions, Kida dialect, template roots, and the component catalog).
 
 These tools are read-only but open-world: importing `myapp:app` executes trusted
 project Python code, and `diff` reads git history through a temporary detached
-worktree. Scaffold, server, freeze, migration, security-check, and codegen
-commands are not discoverable or callable through MCP.
+worktree. `inspect` reads template roots and does not print absolute paths,
+home directories, or secret environment values. Scaffold, server, freeze,
+migration, security-check, and codegen commands are not discoverable or
+callable through MCP.
+
+## `chirp inspect` — agent context
+
+`chirp inspect <app> --agent-context --json` prints schema
+`chirp.agent-context/1`. The same document is what MCP clients receive. It
+reports the Chirp, Kida, and Pounce versions, the Python version, whether the
+interpreter is free-threaded, Kida's `dialect_id`, the app's template roots,
+and the components those roots define.
+
+```bash
+chirp inspect myapp:app --agent-context --json
+chirp --version --json
+```
+
+`--agent-context` names this profile. The command only emits that profile, so
+the flag is optional. `--json` prints the document on the terminal. The human
+summary includes the same `chirp --version` line.
+
+`dialect_digest` is null until Kida publishes `kida syntax --json`. Chirp does
+not hash a stand-in. Component rows copy Kida's `import` and `call` fields when
+the installed catalog exposes them, which needs Kida 0.13.1 or newer. On older
+Kida, including the supported `kida-templates>=0.12.0` floor, those fields are
+null and each row sets `"snippets": "unavailable"`. `component_snippets` on the
+document says `unavailable` or `kida`. The catalog stops at 500 rows and sets
+`"truncated": true` instead of failing.
+
+Template root paths are relative to the app. A chirp-ui loader is root
+`chirp-ui` with path `chirp_ui/templates`. App directories use root `app`.
+Rows are ordered by root, template, name, and line number. `source_path` is
+not emitted.
+
+`chirp --version` stays a single human line and adds `, dialect kida-1` (or
+the dialect id Kida publishes). `chirp --version --json` is schema
+`chirp.version/1` with the same numbers. A `0.0.0-dev` fallback is marked
+`[metadata missing]` on the human line and listed in `metadata_missing`.
 
 ---
 

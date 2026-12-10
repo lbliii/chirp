@@ -212,6 +212,25 @@ def diff_command(
     )
 
 
+def inspect_command(
+    app: Annotated[str, Positional("app")],
+    agent_context: bool = False,
+    json: bool = False,
+) -> dict[str, Any]:
+    """Report versions, the Kida dialect, and the app component catalog.
+
+    Args:
+        app: Application import string, for example myapp:app.
+        agent_context: Select the chirp.agent-context/1 profile.
+        json: Emit the stable JSON agent-context document.
+    """
+    # The flag names the only profile. Omitting it still emits that document.
+    _ = agent_context
+    from chirp.cli._agent_context import collect_agent_context
+
+    return collect_agent_context(app, json_output=json)
+
+
 def routes_command(app: Annotated[str, Positional("app")]) -> dict[str, Any]:
     """List registered routes.
 
