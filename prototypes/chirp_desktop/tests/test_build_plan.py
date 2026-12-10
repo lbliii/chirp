@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import sys
 from pathlib import Path
 
@@ -12,6 +13,7 @@ from chirp_desktop.cli import main, read_project
 REPO = Path(__file__).resolve().parents[3]
 OLLAMA = REPO / "examples" / "standalone" / "ollama"
 INSPECTOR = REPO / "prototypes" / "csv_inspector"
+FIXTURE = REPO / "prototypes" / "desktop_fixture"
 SMOKE = REPO / "prototypes" / "chirp_desktop" / "checks" / "ollama_window.py"
 
 
@@ -26,6 +28,11 @@ def test_ollama_plan_packages_the_example_and_local_assets() -> None:
     assert "from app import app as application" in plan.entry_source
     assert "on_ready=verify" in plan.entry_source
     assert "--smoke-test" in plan.entry_source
+    assert "--service" in plan.entry_source
+    assert "serve_headless" in plan.entry_source
+    ast.parse(plan.entry_source)
+    assert "chirp_desktop.headless" in plan.args
+    assert "--collect-submodules" in plan.args
     assert "--windowed" in plan.args
     assert "--osx-bundle-identifier" in plan.args
     assert "dev.chirp.ollama-chat" in plan.args
@@ -47,6 +54,7 @@ def test_csv_inspector_plan_uses_its_own_entry_and_vendored_htmx() -> None:
     assert plan.output.name == "Chirp CSV Inspector.app"
     assert "from main import main" in plan.entry_source
     assert "run_app" not in plan.entry_source
+    assert "serve_headless" not in plan.entry_source
     destinations = {resource.dest for resource in project.resources}
     assert {"templates", "static", ".", "vendor/htmx-4.0.2"} <= destinations
     vendor = next(item for item in project.resources if item.dest == "vendor/htmx-4.0.2")
@@ -54,6 +62,24 @@ def test_csv_inspector_plan_uses_its_own_entry_and_vendored_htmx() -> None:
     assert f"{vendor.source}:vendor/htmx-4.0.2" in plan.args
     with pytest.raises(ValueError, match="owns --smoke-test"):
         plan_bundle(project, SMOKE)
+
+
+def test_fixture_plan_launches_a_windowless_service() -> None:
+    project = read_project(FIXTURE)
+    assert project.kind == "app"
+    assert project.name == "Chirp Desktop Smoke"
+    plan = plan_bundle(project)
+    assert plan.output.name == "Chirp Desktop Smoke.app"
+    assert "--service" in plan.entry_source
+    assert "serve_headless" in plan.entry_source
+    assert "--smoke-test" not in plan.entry_source
+    ast.parse(plan.entry_source)
+    assert "chirp.realtime.sse" in plan.args
+    assert "chirp_desktop.build" in plan.args
+    assert "--exclude-module" in plan.args
+    template = next(item for item in project.resources if item.dest == "templates")
+    assert template.source == (FIXTURE / "templates").resolve()
+    assert f"{template.source}:templates" in plan.args
 
 
 def test_build_on_this_host_refuses_to_pretend(monkeypatch: pytest.MonkeyPatch) -> None:

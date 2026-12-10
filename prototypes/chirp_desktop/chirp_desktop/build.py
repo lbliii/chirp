@@ -18,6 +18,21 @@ from pathlib import Path
 
 from chirp_desktop.cli import Project
 
+# ``from chirp import App`` is lazy, and an editable install does not put a
+# normal file on PyInstaller's module graph. These names are what the
+# windowless ``--service`` entry imports while the fixture renders.
+_SERVICE_HIDDEN_IMPORTS = (
+    "chirp.config",
+    "chirp.http.request",
+    "chirp.realtime.events",
+    "chirp.realtime.sse",
+    "chirp.templating.integration",
+    "chirp_desktop.assets",
+    "chirp_desktop.headless",
+    "chirp_desktop.host",
+    "chirp_desktop.session",
+)
+
 
 @dataclass(frozen=True, slots=True)
 class BundlePlan:
@@ -87,6 +102,17 @@ def plan_bundle(project: Project, smoke: Path | None = None) -> BundlePlan:
     ]
     for package in ("chirp", "pounce", "chirp_desktop"):
         args.extend(["--collect-data", package])
+    # uv's editable install is invisible to PyInstaller's graph. Search the
+    # real source trees and collect chirp_desktop so ``--service`` can import it.
+    for root in _analysis_paths():
+        args.extend(["--paths", str(root)])
+    args.extend(["--collect-submodules", "chirp_desktop"])
+    for module in _SERVICE_HIDDEN_IMPORTS:
+        args.extend(["--hidden-import", module])
+    # The frozen app serves pages. It does not rebuild itself, and collecting
+    # the builder pulls PyInstaller and setuptools into the bundle.
+    for module in ("chirp_desktop.build", "chirp_desktop.cli", "chirp_desktop.smoke"):
+        args.extend(["--exclude-module", module])
     # The markdown extra resolves syntax lexers by import name at render time.
     if importlib.util.find_spec("rosettes") is not None:
         for package in ("rosettes.lexers", "rosettes.formatters"):
@@ -130,6 +156,29 @@ def build_bundle(project: Project, smoke: Path | None = None, *, dry_run: bool =
     return plan.output
 
 
+def _analysis_paths() -> tuple[Path, ...]:
+    """Source roots PyInstaller should search for editable local packages."""
+    roots: list[Path] = []
+    for name in ("chirp", "chirp_desktop"):
+        spec = importlib.util.find_spec(name)
+        origin = None if spec is None else spec.origin
+        package_dir = Path(origin).resolve().parent if origin else None
+        if (
+            package_dir is None
+            or package_dir.name != name
+            or not (package_dir / "__init__.py").is_file()
+        ):
+            raise ValueError(
+                f"chirp-desktop could not find the {name} package source to pass "
+                "to PyInstaller. Install the local checkout (an editable install is fine) "
+                f"so {name}/__init__.py is a real file."
+            )
+        root = package_dir.parent
+        if root not in roots:
+            roots.append(root)
+    return tuple(roots)
+
+
 def _require_verify(path: Path) -> None:
     if not path.is_file() or path.suffix != ".py":
         raise ValueError(f"--smoke must be a Python file that defines verify(window): {path}")
@@ -154,19 +203,25 @@ def _entry_source(project: Project, smoke: bool) -> str:
             )
         )
     lines = [
+        "import sys",
+        "import time",
         "from multiprocessing import freeze_support",
+        "",
+        "_started = time.perf_counter()",
         "freeze_support()",
         f"from {project.module} import {project.attribute} as application",
+        "from chirp_desktop.headless import serve_headless",
         "from chirp_desktop.host import run_app",
+        "",
+        'if "--service" in sys.argv:',
+        "    serve_headless(application, started=_started)",
     ]
     if smoke:
         lines.extend(
             [
-                "import json",
-                "import sys",
-                "from _desktop_verify import verify",
-                "",
-                'if "--smoke-test" in sys.argv:',
+                'elif "--smoke-test" in sys.argv:',
+                "    import json",
+                "    from _desktop_verify import verify",
                 f"    result = run_app(application, title={project.name!r}, on_ready=verify)",
                 '    sys.stdout.write(json.dumps(result) + "\\n")',
                 "else:",
@@ -174,6 +229,6 @@ def _entry_source(project: Project, smoke: bool) -> str:
             ]
         )
     else:
-        lines.append(f"run_app(application, title={project.name!r})")
+        lines.extend(["else:", f"    run_app(application, title={project.name!r})"])
     lines.append("")
     return "\n".join(lines)

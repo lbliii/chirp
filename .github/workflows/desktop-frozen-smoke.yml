@@ -1,0 +1,89 @@
+name: Desktop frozen smoke
+
+# Windowless smoke for a frozen macOS arm64 fixture. Separate from
+# .github/workflows/desktop-macos.yml (signed release pipeline, PR #1109).
+# This job does not sign, notarize, or publish. Size and startup time are
+# written to the job summary and to desktop-smoke.json. They are not enforced.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 7 * * *"
+  push:
+    tags:
+      - "desktop-v*"
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/desktop-frozen-smoke.yml"
+      - "prototypes/chirp_desktop/**"
+      - "prototypes/desktop_fixture/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - "src/chirp/templating/**"
+      - "src/chirp/realtime/**"
+      - "src/chirp/contracts/_kida_ast.py"
+      - "src/chirp/server/htmx.py"
+      - "src/chirp/app/htmx_manifest.py"
+
+concurrency:
+  group: desktop-frozen-smoke-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  frozen-smoke:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Require Apple Silicon
+        run: |
+          set -euo pipefail
+          arch="$(uname -m)"
+          if [[ "${arch}" != "arm64" ]]; then
+            echo "The frozen smoke requires a macOS arm64 runner. This runner is ${arch}." >&2
+            exit 1
+          fi
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.14t"
+          enable-cache: true
+
+      - name: Install the free-threaded app environment
+        run: |
+          set -euo pipefail
+          uv venv --python 3.14t .venv-desktop
+          uv pip install --python .venv-desktop/bin/python \
+            -e '.[sessions]' \
+            -e 'prototypes/chirp_desktop[build]'
+          PYTHON_GIL=0 .venv-desktop/bin/python - <<'PY'
+          import sys
+          import sysconfig
+          print(sys.version)
+          assert sysconfig.get_config_var("Py_GIL_DISABLED") == 1, sys.version
+          PY
+
+      - name: Smoke the frozen fixture
+        env:
+          PYTHON_GIL: "0"
+        run: |
+          set -euo pipefail
+          PYTHON_GIL=0 .venv-desktop/bin/chirp-desktop smoke \
+            --project prototypes/desktop_fixture \
+            --output desktop-smoke.json
+
+      - name: Upload the smoke report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: desktop-frozen-smoke-${{ github.run_id }}
+          path: desktop-smoke.json
+          if-no-files-found: warn
+          retention-days: 14

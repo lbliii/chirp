@@ -89,13 +89,26 @@ def main(argv: list[str] | None = None) -> None:
     subcommands = parser.add_subparsers(dest="action", required=True)
     run = subcommands.add_parser("run", help="Open the configured Chirp app in a local window.")
     build = subcommands.add_parser("build", help="Bundle the configured Chirp app as a macOS .app.")
-    for command in (run, build):
+    smoke = subcommands.add_parser(
+        "smoke",
+        help=(
+            "Build a macOS arm64 .app and run the windowless frozen smoke. "
+            "Records size and startup. Does not enforce budgets."
+        ),
+    )
+    for command in (run, build, smoke):
         command.add_argument(
             "--project",
             type=Path,
             default=Path.cwd(),
             help="Project directory containing pyproject.toml.",
         )
+    smoke.add_argument(
+        "--output",
+        type=Path,
+        default=Path("desktop-smoke.json"),
+        help="Where to write the chirp.desktop-smoke/1 report.",
+    )
     build.add_argument(
         "--dry-run",
         action="store_true",
@@ -118,6 +131,15 @@ def main(argv: list[str] | None = None) -> None:
                 return
             bundle = build_bundle(project, args.smoke)
             sys.stdout.write(f"{bundle}\n")
+            return
+        if args.action == "smoke":
+            from chirp_desktop.smoke import SmokeError, note_failure, run_frozen_smoke
+
+            try:
+                run_frozen_smoke(project, args.output)
+            except SmokeError as exc:
+                note_failure(exc)
+                parser.exit(1, f"chirp-desktop: {exc}\n")
             return
         _run(project)
     except (OSError, ValueError, TypeError, ImportError, AttributeError) as exc:
