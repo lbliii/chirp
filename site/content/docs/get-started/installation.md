@@ -48,6 +48,9 @@ uv sync --group dev
 
 ::::
 
+For a macOS window or app bundle, see the
+[[docs/quality/deployment/desktop|Chirp Desktop prototype installation]].
+
 ## Verify
 
 ```python
