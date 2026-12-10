@@ -5,7 +5,7 @@ VENV_DIR ?= .venv
 ENV_FILE ?= config/python.env
 UV_RUN = uv run --env-file $(ENV_FILE)
 
-.PHONY: all help install test lint format ty preflight site-serve site-build bengal clean build publish release gh-release changelog changelog-draft changelog-check
+.PHONY: all help install test lint format ty preflight check-internal-imports graphify-baseline site-serve site-build bengal clean build publish release gh-release changelog changelog-draft changelog-check
 
 all: help
 
@@ -23,7 +23,9 @@ help:
 	@echo "  make lint        - run ruff linter"
 	@echo "  make format      - run ruff formatter"
 	@echo "  make ty          - run ty type checker"
+	@echo "  make check-internal-imports - reject new cross-subpackage private imports"
 	@echo "  make preflight   - fast pre-push invariants"
+	@echo "  make graphify-baseline - write docs/audits/graphify-baseline.md (report, not a gate; notes stay in graphify-baseline-notes.md)"
 	@echo "  make site-serve  - Bengal dev server"
 	@echo "  make site-build  - build docs site locally"
 	@echo "  make bengal s    - any Bengal subcommand (e.g. make bengal ARGS='s')"
@@ -53,8 +55,14 @@ format:
 ty:
 	$(UV_RUN) ty check src/chirp/
 
+check-internal-imports:
+	$(UV_RUN) python scripts/check_internal_imports.py
+
 preflight:
 	$(UV_RUN) poe preflight
+
+graphify-baseline:
+	$(UV_RUN) python scripts/graphify_baseline.py --package src/chirp --graphify --out docs/audits/graphify-baseline.md
 
 site-serve:
 	./scripts/bengal-site serve --environment local

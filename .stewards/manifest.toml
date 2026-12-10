@@ -3,55 +3,6 @@ protocol = ".stewards/PROTOCOL.md"
 max_active_bytes = 24576
 coverage_roots = ["src/chirp"]
 
-pillars = [
-  "Chirp is hypermedia-native: typed return values connect server-rendered HTML to browser behavior without a parallel SPA or JSON architecture.",
-  "One template with named blocks serves full pages, htmx fragments, OOB updates, Suspense chunks, streaming HTML, and SSE payloads.",
-  "The public `from chirp import ...` surface, AppConfig, CLI, docs, examples, scaffolds, tests, and changelog move together.",
-  "Visible HTML corruption fails loud through rendering errors, app.check(), focused contract tests, and actionable diagnostics.",
-  "Optional extras remain optional, and shared runtime state is frozen, request-scoped, single-owner, or explicitly lock-guarded for free-threaded Python.",
-]
-
-search_policy = [
-  "Read the nearest scoped map before exploring its area. Start with the file, symbol, or public entry point named in the task.",
-  "When a graph for the current source revision can narrow the search, try `python scripts/source_map.py neighbors FILE` with optional `--symbol NAME`. Confirm leads in source and matched tests. Use scoped source search when the graph is absent, stale, or unhelpful.",
-  "For suspected import cycles or startup import regressions, inspect ancestor package initializers, the target's module-level imports, and the relevant repository-local edges. Follow imports that execute during startup, including any in class bodies. Skip deferred function bodies and TYPE_CHECKING-only imports.",
-]
-
-operating_rules = [
-  "Establish intended behavior, affected paths, and matched proof before delegating a bounded implementation. Give each delegated change a single owner and avoid overlapping edits.",
-  "Use a fresh goldfish reviewer before implementation when a consequential decision could be lost in a handoff. See the contributor factory guide for what to share and how to check the result.",
-  "Return the diff and exact proof to an independent reviewer. When the same error recurs, propose a focused test, steward-map update, or guide correction with evidence.",
-  "Do not take, implement, close, or batch-plan issues labeled `good first issue` or titled `[GF]`; they are reserved for external contributors.",
-  "The live GitHub issue graph is authoritative for active work, hierarchy, and blockers; roadmap prose, labels, markdown checklists, branches, and PR mentions do not replace native parent/sub-issue relationships.",
-  "For maintainer selection use `scripts/backlog.py next` and `scripts/backlog.py explain N`; selection is read-only, `ready` is leaf-only, and every unblocked parent reaches a ready leaf.",
-  "Backlog triggers retain their meaning: survey is read-only; next recommends; groom reconciles; cut decomposes into native sub-issues; reconcile verifies shipped behavior before closing.",
-  "`ask stewards`, `bugbash`, `review swarm`, `steward synthesis`, `audit docs`, `content audit`, and `accuracy pass` are explicit review triggers: open the protocol, consult independent affected maps, preserve dissent, and synthesize with evidence.",
-  "Behavioral issue closure needs `@pytest.mark.issue(N)` traceability or an explicit `Acceptance #N: n/a (<reason>)` receipt.",
-  "Generated output under `site/public/` and `site/.bengal/` is not source-of-truth; edit source content/config and build or record a no-build rationale.",
-  "Before finalizing agent-authored public files, remove customer names, private people or project names, private quotes, endpoints, and internal scale or cost figures.",
-  "For htmx, OOB, Suspense, SSE, or shell failures, use Chirp DevTools (`debug=True`, Ctrl+Shift+D, `window.ChirpHtmxDebug`) before guessing.",
-  "No silent except, unexplained type-ignore, vague error, speculative config, undocumented public behavior, or adjacent refactor unless it is the fix.",
-  "Chirp Desktop macOS signing, notarization, secrets, and `desktop-v*` releases are documented in [prototypes/chirp_desktop/RELEASING.md](prototypes/chirp_desktop/RELEASING.md).",
-]
-
-stop_and_ask = [
-  "Proceed within the accepted scope, including safe investigation and verification. Pause the affected work when a consequential product decision remains open or new evidence conflicts with accepted intent. Ask for the smallest decision that lets work proceed.",
-  "Ask before expanding the brief to change a public contract, compatibility promise, or safety boundary. Settle open API decisions before implementing or documenting the affected contract.",
-  "If a reported failure cannot be reproduced and the available evidence cannot establish the behavior or support a fix, ask for the missing evidence. Continue independent investigation and checks where possible.",
-  "Obtain explicit authority for irreversible actions, external writes, and publication. Refer maintainer-only backlog decisions to a maintainer.",
-]
-
-done_criteria = [
-  "Run `uv run ruff check .` and `uv run ruff format . --check` (or record a justified narrower docs-only check).",
-  "Run `uv run ty check src/chirp/` when Python source or public typing changes.",
-  "Run `uv run poe check-dependency-imports` when imports from first-party dependencies change.",
-  "Run the narrowest relevant pytest targets first and `uv run pytest` for release-class changes; code coverage remains at least 80 percent.",
-  "Verify render and hypermedia changes through the affected public entry point. Cover htmx and plain requests, missing blocks, sync and async paths, malformed forms, environment posture, and optional dependencies where relevant.",
-  "For sync fast-path changes, measure the affected path against its baseline.",
-  "Public behavior moves with docs, examples, scaffolds/templates, benchmarks or no-impact rationale, and a changelog fragment when required.",
-  "Every accepted steward finding names proof and collateral or an explicit no-impact reason; user-facing errors name the surface to fix.",
-]
-
 [check.steward-tools]
 invoke = "uv run pytest tests/stewards -q"
 location = "tests/stewards/test_steward_tools.py"
@@ -195,6 +146,16 @@ location = "pyproject.toml"
 invoke = "uv run ruff format . --check"
 location = "pyproject.toml"
 
+[check.dependency-imports]
+invoke = "uv run python scripts/check_dependency_imports.py"
+location = "scripts/check_dependency_imports.py"
+proof_contains = "private dependency import"
+
+[check.internal-imports]
+invoke = "uv run python scripts/check_internal_imports.py"
+location = "scripts/check_internal_imports.py"
+proof_contains = "internal_import_baseline.json"
+
 [check.internal-suite]
 invoke = "uv run pytest tests/test_asgi.py tests/test_invoke_plan.py tests/test_headers.py -q"
 location = "tests/test_invoke_plan.py"
@@ -207,6 +168,17 @@ location = "tests/test_settings_registry.py"
 id = "root"
 path = "AGENTS.md"
 point_of_view = "Protect Chirp's hypermedia-native architecture and route work to the narrowest knowledgeable steward."
+guardrails = [
+  "Do not take, implement, close, or batch-plan issues labeled `good first issue` or titled `[GF]`.",
+  "Maintainer selection uses `scripts/backlog.py next` and `scripts/backlog.py explain N`; it is read-only and `ready` is leaf-only.",
+  "Behavioral issue closure needs `@pytest.mark.issue(N)` or an explicit `Acceptance #N: n/a (<reason>)` receipt.",
+  "Generated output under `site/public/` and `site/.bengal/` is not source-of-truth.",
+  "For htmx, OOB, Suspense, SSE, or shell failures, use Chirp DevTools (`debug=True`, Ctrl+Shift+D, `window.ChirpHtmxDebug`) before guessing.",
+  "No silent except, unexplained type-ignore, vague error, or adjacent refactor unless it is the fix.",
+  "Ask before a public contract, compatibility promise, or safety boundary changes.",
+  "Irreversible actions, external writes, and publication need explicit authority.",
+  "Typed return values and named blocks are the architecture; see README.md `one-template/named-block render surface`.",
+]
 edges = [
   { to = "public", type = "governs", what = "public imports and configuration" },
   { to = "templating", type = "governs", what = "single-template rendering contract" },
@@ -221,6 +193,7 @@ point_of_view = "Keep the import path app authors memorize small, intentional, l
 guardrails = [
   "New top-level names move together across __all__, _LAZY_IMPORTS, _API_STATUS, public docs, tests, and changelog.",
   "AppConfig remains frozen and slotted; new fields are public API and require environment-parity review.",
+  "Do not add convenience exports, speculative AppConfig fields, or mandatory dependencies for optional capabilities.",
 ]
 owns.code = ["src/chirp/*.py"]
 owns.tests = ["tests/test_lazy_imports.py", "tests/test_config.py", "tests/test_public_api_docs.py"]
@@ -254,6 +227,7 @@ point_of_view = "Guard the boundary where setup-time mutation becomes immutable 
 guardrails = [
   "Freeze publishes a complete runtime state under the free-threaded lifecycle boundary.",
   "Registration after freeze and serving a consumed mounted app fail loud.",
+  "Do not add runtime mutation escape hatches or let checks observe half-published state.",
 ]
 owns.code = ["src/chirp/app/"]
 owns.tests = ["tests/test_app/", "tests/test_mount_app.py", "tests/test_url_for.py"]
@@ -294,7 +268,7 @@ edges = [{ to = "templating", type = "executes", what = "render plans" }, { to =
 id = "templating"
 path = "src/chirp/templating/AGENTS.md"
 point_of_view = "Protect one named-block template surface for pages, fragments, OOB, Suspense, streaming HTML, and SSE payloads."
-guardrails = ["Missing visible blocks fail with BlockNotFoundError rather than empty swaps.", "Layouts compose; page templates do not override sibling layout blocks.", "Stream, Suspense, and EventStream remain distinct contracts."]
+guardrails = ["Missing visible blocks fail with BlockNotFoundError rather than empty swaps.", "Layouts compose; page templates do not override sibling layout blocks.", "Stream, Suspense, and EventStream remain distinct contracts.", "Do not create a partials system, return empty swaps, or use inheritance to override sibling layout blocks."]
 owns.code = ["src/chirp/templating/"]
 owns.tests = ["tests/templating/", "tests/test_suspense.py", "tests/contracts/test_oob_pipeline_e2e.py", "tests/contracts/test_shell_outlet_boosted_navigation.py"]
 owns.docs = ["docs/hypermedia-footguns.md", "site/content/docs/build-apps/html-fragments/"]
@@ -304,7 +278,7 @@ edges = [{ to = "contracts", type = "verified-by", what = "OOB, composition, and
 id = "contracts"
 path = "src/chirp/contracts/AGENTS.md"
 point_of_view = "Make broken hypermedia, route, security, form, and extension wiring fail at startup through actionable app.check() issues."
-guardrails = ["Severity, category, coverage, message, and location are product behavior.", "Checks use stable frozen snapshots and the HypermediaProgram rather than rescanning independent truth."]
+guardrails = ["Severity, category, coverage, message, and location are product behavior.", "Checks use stable frozen snapshots and the HypermediaProgram rather than rescanning independent truth.", "Do not become a preference linter, emit warnings users learn to ignore, or silently change severity."]
 owns.code = ["src/chirp/contracts/"]
 owns.tests = ["tests/contracts/"]
 owns.docs = ["docs/hypermedia-footguns.md", "site/content/docs/quality/contracts-debugging/"]
@@ -342,6 +316,7 @@ guardrails = [
   "Machine scope denial emits authz.scope.denied with sorted missing names, or reason=missing_scopes_protocol plus sorted missing names; scope-name equality uses secrets.compare_digest.",
   "http.request is a single-producer AuditMiddleware event whose details preserve status_code, trusted source_ip, user_agent, and request-level body/body_omitted semantics.",
   "Bearer revocation checks fail open on store or claim errors; revoked events preserve jti or user_cutoff reason payloads and check errors expose only the exception class name.",
+  "Do not broaden policy assumptions, hide permissive fallbacks, or publish authorization examples based on user-controlled facts.",
 ]
 owns.code = ["src/chirp/security/", "src/chirp/middleware/auth.py"]
 owns.tests = ["tests/test_auth.py", "tests/test_auth_parity.py", "tests/test_safe_url.py", "tests/test_security_audit.py"]
@@ -372,7 +347,7 @@ edges = [{ to = "pelt", type = "adapts", what = "in-tree PostgreSQL driver" }, {
 id = "pelt"
 path = "src/chirp/data/drivers/_pelt/AGENTS.md"
 point_of_view = "Preserve the pure-Python, libpq-free, free-threading-native PostgreSQL wire driver and its sans-I/O seam."
-guardrails = ["Sans-I/O modules touch no socket or anyio.", "Framing returns a message/length, incomplete input, or ProtocolError—never arbitrary failure.", "Never hold a lock across await or I/O.", "Pool and connection signatures remain compatible with Chirp's Database facade."]
+guardrails = ["Sans-I/O modules touch no socket or anyio.", "Framing returns a message/length, incomplete input, or ProtocolError—never arbitrary failure.", "Never hold a lock across await or I/O.", "Pool and connection signatures remain compatible with Chirp's Database facade.", "Do not add compiled extensions or change the Database seam without coordinated proof."]
 owns.code = ["src/chirp/data/drivers/_pelt/"]
 owns.tests = ["tests/test_pelt/"]
 owns.docs = ["tests/docs/test_pelt_conformance_contract.py"]
@@ -540,7 +515,7 @@ edges = [{ to = "docs", type = "publishes", what = "canonical prose" }, { to = "
 id = "examples"
 path = "examples/AGENTS.md"
 point_of_view = "Keep examples executable, offline-testable, dependency-complete, safe to copy, and aligned with scaffolds and public return types."
-guardrails = ["Standalone examples do not require chirp-ui shell delegation.", "Flagship examples teach through running code and keep comments within the documented budget.", "Good-first-issue work remains reserved for external contributors."]
+guardrails = ["Standalone examples do not require chirp-ui shell delegation.", "Flagship examples teach through running code and keep comments within the documented budget.", "Good-first-issue work remains reserved for external contributors.", "Do not hide optional dependencies or commit secrets and private endpoints."]
 owns.code = ["examples/"]
 owns.tests = ["examples/"]
 owns.docs = ["examples/**/README.md"]
@@ -550,7 +525,7 @@ edges = [{ to = "cli", type = "mirrors", what = "scaffold defaults" }, { to = "d
 id = "benchmarks"
 path = "benchmarks/AGENTS.md"
 point_of_view = "Keep performance workloads, artifacts, comparisons, and claims reproducible, timestamped, versioned, and appropriately caveated."
-guardrails = ["Synthetic results are not presented as production throughput.", "Fast-path changes carry before/after evidence or explicit no-impact rationale."]
+guardrails = ["Synthetic results are not presented as production throughput.", "Fast-path changes carry before/after evidence or explicit no-impact rationale.", "Do not compare mismatched workloads or client limits."]
 owns.code = ["benchmarks/"]
 owns.tests = ["tests/test_benchmarks_core.py"]
 owns.docs = ["benchmarks/README.md", "docs/benchmark-*.md"]
@@ -570,7 +545,7 @@ edges = [{ to = "docs", type = "releases", what = "public behavior" }]
 id = "plan"
 path = "plan/AGENTS.md"
 point_of_view = "Keep roadmap and backlog artifacts honest about status, native GitHub hierarchy, blockers, decisions, proof, and not-now scope."
-guardrails = ["GitHub issues own active work and parent/sub-issue relationships.", "Ready is leaf-only; good-first issues remain contributor work.", "Plans never masquerade as shipped documentation."]
+guardrails = ["GitHub issues own active work and parent/sub-issue relationships.", "Ready is leaf-only; good-first issues remain contributor work.", "Plans never masquerade as shipped documentation.", "Do not duplicate issue scope in roadmap files or mark parents ready."]
 owns.code = ["plan/"]
 owns.tests = ["scripts/backlog.py"]
 owns.docs = ["plan/", "docs/rfcs/"]
@@ -636,6 +611,22 @@ statement = "Repository Python formatting remains stable under Ruff."
 severity = "P1"
 verification = "machine"
 enforced_by = "format"
+
+[[invariant]]
+id = "root-dependency-imports"
+steward = "root"
+statement = "Chirp does not import private modules or names of sibling first-party packages."
+severity = "P1"
+verification = "machine"
+enforced_by = "dependency-imports"
+
+[[invariant]]
+id = "root-internal-imports"
+steward = "root"
+statement = "New private imports across chirp subpackages fail until the internal-import baseline is updated."
+severity = "P1"
+verification = "machine"
+enforced_by = "internal-imports"
 
 [[invariant]]
 id = "root-hypermedia-native"
@@ -1000,6 +991,13 @@ evidence_file = "plan/roadmap.md"
 anchor = "GitHub"
 
 [[invariant]]
+id = "plan-live-hierarchy"
+steward = "plan"
+statement = "Every open unblocked parent reaches a ready leaf through live GitHub parent/sub-issue relationships."
+severity = "P1"
+verification = "none"
+
+[[invariant]]
 id = "desktop-release-identity"
 steward = "chirp_desktop"
 statement = "macOS desktop releases sign with the documented Developer ID identity and notarize only when the release secrets are present."
@@ -1007,46 +1005,3 @@ severity = "P1"
 verification = "manual"
 evidence_file = "prototypes/chirp_desktop/RELEASING.md"
 anchor = "Developer ID Application: Lawrence Lane (P7MTH6R43K)"
-
-[[invariant]]
-id = "plan-live-hierarchy"
-steward = "plan"
-statement = "Every open unblocked parent reaches a ready leaf through live GitHub parent/sub-issue relationships."
-severity = "P1"
-verification = "none"
-
-[judgment.public]
-advocate = ["Strict drift checks for exports, maturity tiers, config fields, and optional missing-extra behavior."]
-do_not = ["Add convenience exports, speculative AppConfig fields, or mandatory dependencies for optional capabilities."]
-
-[judgment.app]
-advocate = ["Whole-state publication, complete contract snapshots, and deterministic mount/freeze diagnostics."]
-do_not = ["Add runtime mutation escape hatches or let checks observe half-published state."]
-
-[judgment.templating]
-advocate = ["DOM-level assertions and diagnostics naming template, block, target, route, and registration source."]
-do_not = ["Create a partials system, return empty swaps, or use inheritance to override sibling layout blocks."]
-
-[judgment.contracts]
-advocate = ["Checks that prevent visible corruption and tell developers exactly what to fix."]
-do_not = ["Become a preference linter, emit warnings users learn to ignore, or silently change severity."]
-
-[judgment.security]
-advocate = ["Parity locks, constant-time comparisons, bounded shared state, fuzzed safe URLs, and deployment checks."]
-do_not = ["Broaden policy assumptions, hide permissive fallbacks, or publish authorization examples based on user-controlled facts."]
-
-[judgment.pelt]
-advocate = ["Sans-I/O fuzzing, free-threaded stress tests, actionable PELT_* errors, and honest benchmark caveats."]
-do_not = ["Add compiled extensions, hold locks across I/O, or change the Database seam without coordinated proof."]
-
-[judgment.examples]
-advocate = ["Offline copy-paste paths that teach return types and feed safer patterns back into scaffolds."]
-do_not = ["Take good-first issues, hide optional dependencies, or commit secrets and private endpoints."]
-
-[judgment.benchmarks]
-advocate = ["Versioned artifacts with environment capture, failure preservation, and explicit synthetic-workload caveats."]
-do_not = ["Overclaim production performance or compare mismatched workloads and client limits."]
-
-[judgment.plan]
-advocate = ["Ranked executable leaf work with explicit proof, dependencies, dissent, blockers, and not-now scope."]
-do_not = ["Duplicate issue scope in roadmap files, mark parents ready, or present speculative plans as shipped behavior."]
