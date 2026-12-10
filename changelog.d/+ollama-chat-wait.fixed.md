@@ -1,0 +1,1 @@
+**Ollama chat waits out loud** — when `llama3.2:3b` is not installed, the example uses the smallest model Ollama reports instead of the first one. Sending a message shows “Loading <model>…” immediately, then “Thinking…” and any reasoning tokens. A failed or timed-out request is an error in the transcript. `OLLAMA_TIMEOUT` defaults to 600 seconds.

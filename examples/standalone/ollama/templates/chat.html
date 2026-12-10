@@ -148,6 +148,17 @@
       border-radius: 50%; animation: spin 0.6s linear infinite;
       margin-left: 0.4rem; vertical-align: middle;
     }
+    .msg-status { align-self: flex-start; }
+    .msg-thinking {
+      align-self: flex-start; max-width: 80%; white-space: pre-wrap;
+      color: #94a3b8; font-size: 0.75rem; line-height: 1.45;
+    }
+    .msg-thinking:empty { display: none; }
+    .msg-error {
+      align-self: flex-start; max-width: 80%;
+      background: #3f1d1d; color: #fecaca; border: 1px solid #7f1d1d;
+      padding: 0.6rem 0.9rem; border-radius: 1rem; font-size: 0.875rem;
+    }
     @keyframes spin { to { transform: rotate(360deg); } }
 
     /* Activity panel */
@@ -296,14 +307,18 @@
   {% block chat_pending %}
   {% if (user_content ?? none) %}
   <div class="msg msg-user">{{ user_content }}</div>
-  <div class="spinner" hx-get="{{ url_for('chat.complete') }}" hx-trigger="load" hx-target="this" hx-swap="outerHTML">Thinking</div>
+  <div class="spinner" role="status" hx-get="{{ url_for('chat.complete') }}" hx-trigger="load" hx-target="this" hx-swap="outerHTML">Loading {{ model }}…</div>
   {% end %}
   {% end %}
 
   {% block chat_response %}
   {% if (assistant_content ?? none) %}
   {% if tools_used %}<div class="msg msg-tools">used: {{ tools_used | join(", ") }}</div>{% end %}
+  {% if (failed ?? none) %}
+  <div class="msg msg-error" role="alert">{{ assistant_content }}</div>
+  {% else %}
   <div class="msg msg-assistant prose">{{ assistant_content | markdown }}</div>
+  {% end %}
   {% end %}
   {% end %}
 
@@ -312,8 +327,30 @@
   {% block stream_start %}
   {% if (user_content ?? none) %}
   <div class="msg msg-user">{{ user_content }}</div>
+  <div class="msg msg-status spinner" id="{{ status_id }}" role="status">Loading {{ model }}…</div>
+  <div class="msg msg-thinking" id="{{ thinking_id }}"></div>
   <div id="{{ tools_id }}" hidden></div>
   <div class="msg-streaming"><span id="{{ reply_id }}"></span><span class="cursor" id="{{ cursor_id }}"></span></div>
+  {% end %}
+  {% end %}
+
+  {% block stream_status %}
+  {% if (status_id ?? none) %}
+  {% if (status ?? none) %}
+  <div class="msg msg-status spinner" id="{{ status_id }}" role="status">{{ status }}</div>
+  {% else %}
+  <div id="{{ status_id }}" hidden></div>
+  {% end %}
+  {% end %}
+  {% end %}
+
+  {% block stream_thinking %}
+  {% if (chunk ?? none) %}<span>{{ chunk }}</span>{% end %}
+  {% end %}
+
+  {% block stream_error %}
+  {% if (message ?? none) %}
+  <div class="msg msg-error" id="{{ status_id }}" role="alert">{{ message }}</div>
   {% end %}
   {% end %}
 

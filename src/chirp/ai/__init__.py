@@ -30,10 +30,12 @@ from chirp.ai.errors import AIError, ProviderError, ProviderNotInstalledError
 from chirp.ai.events import (
     DoneEvent,
     ErrorEvent,
+    StatusEvent,
     StreamEvent,
     StreamToolApprovalEvent,
     StreamToolCallEvent,
     StreamToolResultEvent,
+    StreamWatch,
     TokenEvent,
 )
 from chirp.ai.llm import LLM
@@ -59,10 +61,12 @@ __all__ = [
     "ProviderError",
     "ProviderNotInstalledError",
     "SessionConversationStore",
+    "StatusEvent",
     "StreamEvent",
     "StreamToolApprovalEvent",
     "StreamToolCallEvent",
     "StreamToolResultEvent",
+    "StreamWatch",
     "TokenEvent",
     "stream_events_to_fragments",
     "stream_to_fragments",

@@ -144,6 +144,31 @@ Generates both recipes with simulated tokens — no API keys.
 For a one-shot SSE hello (not token streaming), use `chirp new myapp --sse`
 instead.
 
+## Show what the stream is doing
+
+A cold model or a slow handler can sit between the click and the first
+useful byte. Chirp reports that wait on the streams you already return.
+There is no new transport and no htmx-tier branch in the status markup.
+
+For a model stream, `LLM.stream_events` yields `StatusEvent` before answer
+tokens: `queued` when the handler enters the stream, `loading` when an
+OpenAI-compatible provider (including Ollama) accepts the response headers,
+`thinking` when the payload contains reasoning text, and `streaming` once
+before the first answer token. reasoning deltas also arrive as `TokenEvent(kind="thinking")` for a live transcript, but never as answer text. `LLM.stream` still yields only answer
+strings. Render the phases with `stream_events_to_fragments(..., status_block="status")`
+and `{% from "chirp/status.html" import stream_status %}`. `done` clears the
+status line. A provider failure renders `phase="error"`.
+
+`StreamWatch(stall_seconds=...)` ends a silent provider iterator with that
+error phase. `tick_seconds` repeats the current phase with `elapsed_ms` set.
+The provider client still times out at its configured request timeout (120 seconds by
+default, 600 for Ollama) when you omit the watch. A `cancel_url` on `stream_status` is only a link. It does not cancel
+the provider; that stays a separate interrupt.
+
+For a slow non-LLM handler, return `Suspense` and branch on
+`{% if report is deferred %}`. `pending_region("Building the report")` is the
+visible skeleton. It needs no custom JavaScript.
+
 ## Testing checklist (good-first issues)
 
 - [ ] `app.check()` — zero ERRORs

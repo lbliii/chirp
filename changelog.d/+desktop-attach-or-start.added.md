@@ -1,0 +1,1 @@
+**Desktop prototype, not a `bengal-chirp` release** — `chirp_desktop.service.connect` shares one loopback app service across windows and CLI or agent clients. Each client gets its own credential, revoking one leaves the others working, a stale service descriptor is replaced, and requests with the wrong Host, Origin, or Sec-Fetch-Site are rejected.
