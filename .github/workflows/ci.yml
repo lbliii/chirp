@@ -44,6 +44,9 @@ jobs:
       - name: First-party dependency import boundary
         run: uv run poe check-dependency-imports
 
+      - name: Internal import ratchet
+        run: uv run python scripts/check_internal_imports.py
+
       - name: First-party private API ledger
         run: uv run python scripts/private_api_ratchet.py
 
@@ -72,6 +75,7 @@ jobs:
         run: uv run ty check src/chirp/
 
   test:
+    needs: ruff
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -102,6 +106,7 @@ jobs:
   # Chromium system deps that we install via `playwright install --with-deps`;
   # isolated here so the main free-threaded test job stays lean.
   browser-smoke:
+    needs: ruff
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -199,6 +204,7 @@ jobs:
   # covers core H1 behavior; this lane installs optional protocol clients and
   # a representative reverse proxy so H2/H3/proxy paths cannot silently skip.
   query-interop:
+    needs: ruff
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -263,6 +269,7 @@ jobs:
   # installs the auth extra and fails if argon2-cffi is absent or Argon2
   # behavioral tests would otherwise skip.
   auth-capability:
+    needs: ruff
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -307,6 +314,7 @@ jobs:
   # keep chirp[redis] optional; this specialized lane installs the redis extra,
   # starts Redis, and fails if package/service absence would otherwise skip.
   redis-capability:
+    needs: ruff
     runs-on: ubuntu-latest
     timeout-minutes: 10
     services:
@@ -365,6 +373,7 @@ jobs:
   # keep chirp[config] optional; this specialized lane installs the config extra
   # and fails if python-dotenv is absent or .env load tests would otherwise skip.
   config-capability:
+    needs: ruff
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -408,6 +417,7 @@ jobs:
   # Default installs keep botocore optional; this lane installs ai-bedrock and
   # proves SigV4 signing against a mock HTTP transport (no AWS credentials).
   ai-bedrock-capability:
+    needs: ruff
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -454,6 +464,7 @@ jobs:
   # no-GIL concurrency proof (issues #143, #258, #259, and #260).
   test-postgres:
     name: PostgreSQL ${{ matrix.pg_major }}
+    needs: ruff
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -547,6 +558,7 @@ jobs:
   # re-enables the GIL into a build failure; stress tests prove shared-state
   # snapshots, decode overlap, and exclusive pool ownership.
   data-pg-gil-gate:
+    needs: ruff
     runs-on: ubuntu-latest
     timeout-minutes: 10
     services:
@@ -600,6 +612,7 @@ jobs:
   # Cross-version compatibility between Chirp and chirp-ui (issue #157).
   # Catches same-author upstream breaks before they ship as a release regression.
   chirp-ui-compat:
+    needs: ruff
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:

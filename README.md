@@ -40,6 +40,7 @@ pip install 'bengal-chirp[ui]'
 chirp new myapp && cd myapp
 python app.py                      # http://127.0.0.1:8000
 chirp check myapp:app              # validate hypermedia wiring
+chirp inspect app:app --agent-context --json  # versions, dialect, components
 ```
 
 `[ui]` is optional, but recommended for new projects: `chirp new` emits

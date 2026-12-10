@@ -121,7 +121,7 @@ class AgentRun:
                 messages,
                 system=self._system,
             ):
-                if isinstance(event, TokenEvent):
+                if isinstance(event, TokenEvent) and event.kind != "thinking":
                     collected.append(event.text)
                 yield event
                 if isinstance(event, DoneEvent):
@@ -215,7 +215,7 @@ class AgentRun:
             messages,
             system=self._system,
         ):
-            if isinstance(event, TokenEvent):
+            if isinstance(event, TokenEvent) and event.kind != "thinking":
                 collected.append(event.text)
             yield event
             if isinstance(event, DoneEvent):

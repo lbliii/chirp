@@ -7,6 +7,12 @@ This is a Chirp app. Chirp renders server-side HTML and uses return types
 (`Page`, `Fragment`, `OOB`, `Suspense`, `EventStream`, `ValidationError`) to
 declare browser behavior.
 
+Before editing templates, run `chirp inspect app:app --agent-context --json`.
+Paste each component's `import` and `call` when those fields are present.
+They are null with `"snippets": "unavailable"` until Kida 0.13.1 or newer.
+Do not guess Jinja. `dialect_digest` stays null until Kida publishes
+`kida syntax --json`.
+
 ## Template ownership
 
 The default filesystem-routed scaffold uses these boundaries. A smaller

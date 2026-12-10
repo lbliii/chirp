@@ -6,3 +6,4 @@ entry = "main:main"
 name = "Chirp CSV Inspector"
 bundle-id = "dev.chirp.csv-inspector"
 resources = ["templates", "static", "sample.csv", "package:vendor/htmx-4.0.2"]
+icon = "icon.png"

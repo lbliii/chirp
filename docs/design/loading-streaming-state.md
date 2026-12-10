@@ -58,8 +58,8 @@ passes through that loop because it only special-cases `TokenEvent` and
 4. The slow non-LLM path is `Suspense` plus `{% if value is deferred %}`.
    Do not add a decorator or a new return type.
 5. Stall watches, elapsed ticks, and the provider HTTP timeout stay opt-in
-   or unchanged. The OpenAI-compatible client timeout remains 120 seconds
-   unless a caller passes a watch.
+   or unchanged. The provider client keeps its configured request timeout (120 seconds,
+   600 for Ollama, or `OLLAMA_TIMEOUT`) unless a caller passes a watch.
 6. Cancel stays [chirp#939](https://github.com/lbliii/chirp/issues/939).
    Closing the browser stream is not provider cancellation.
 7. Do not migrate `examples/standalone/ollama` in the implementation PR
@@ -112,9 +112,13 @@ arrived. It is the cold-model wait on Ollama. It is not a verified
 one.
 
 Reasoning fields, in order, read from the delta object:
-`reasoning_content`, then `reasoning`. The first non-empty string wins.
-Answer text stays `delta.content` only. A fake SSE test feeds
-`reasoning_content` and asserts it never becomes a `TokenEvent`. If a
+`reasoning_content`, then `reasoning`, then `thinking`. The first non-empty string wins.
+Answer text stays `delta.content` only. Each reasoning delta is emitted as
+both `StatusEvent(phase="thinking", detail=<text>)` and
+`TokenEvent(kind="thinking")` (the Ollama example renders the live transcript
+from the token). A fake SSE test feeds `reasoning_content` and asserts it
+never reaches the answer: not `LLM.stream`, not the `kind="content"` tokens,
+not the fragment answer text, and not the saved agent message. If a
 captured Ollama payload uses another field, add that field with a fixture.
 Do not infer thinking from elapsed time.
 
@@ -217,7 +221,7 @@ class StreamWatch:
 ```
 
 Default `None` preserves today's stream: no extra events, and the provider
-client still times out at 120 seconds.
+client still times out at its configured request timeout.
 
 When `tick_seconds` is set, repeat the current phase with `elapsed_ms`
 updated. When `stall_seconds` is set and no part arrives in that interval,
@@ -226,7 +230,7 @@ then shows the error phase and the retry button.
 
 Tests inject the clock. They must not sleep for a human-scale timeout.
 
-Do not change the default 120-second httpx timeout in `_providers.py` in
+Do not change the provider request timeouts in `_providers.py` in
 this work. A caller who wants a shorter total wait sets `stall_seconds`
 or, later, a separate provider-timeout change.
 
@@ -248,6 +252,7 @@ can later feed first-token latency. This primitive does not read it.
 
 - Fake OpenAI-compatible SSE: `queued`, then `loading` before any token,
   then `thinking` from `reasoning_content`, then `streaming`, then
+  `TokenEvent(kind="thinking")` carrying the reasoning, then answer
   `TokenEvent` text that does not contain the reasoning string, then
   `DoneEvent`. Run it through `stream_events` and through
   `stream_events_to_fragments` with `status_block` set.

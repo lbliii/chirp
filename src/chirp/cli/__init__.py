@@ -158,6 +158,16 @@ def _schemas() -> dict[str, dict[str, Any]]:
             },
             "app",
         ),
+        "inspect": _schema(
+            {
+                "app": _positional(
+                    "string", "Application import string, for example myapp:app.", "app"
+                ),
+                "agent_context": _flag("Select the chirp.agent-context/1 profile."),
+                "json": _flag("Emit the stable JSON agent-context document."),
+            },
+            "app",
+        ),
         "security-check": _schema(
             {
                 "app": _positional(
@@ -331,6 +341,13 @@ def _build_cli() -> CLI:
         surfaces=_INSPECTION_SURFACES,
         structured=True,
     )
+    register(
+        "inspect",
+        "Report versions, dialect, and the app component catalog",
+        annotations=inspection_annotations,
+        surfaces=_INSPECTION_SURFACES,
+        structured=True,
+    )
     register("security-check", "Audit app config against OWASP security checklist")
     register(
         "freeze",
@@ -367,9 +384,28 @@ def _build_cli() -> CLI:
     return cli
 
 
+def _version_json_request(argv: list[str]) -> bool:
+    """True when argv is only ``--version``/``-V`` plus ``--json``, in any order."""
+    if not argv:
+        return False
+    flags: set[str] = set()
+    for arg in argv:
+        if arg == "--" or not arg.startswith("-"):
+            return False
+        flags.add(arg)
+    if "--json" not in flags or not flags & {"--version", "-V"}:
+        return False
+    return flags <= {"--version", "-V", "--json"}
+
+
 def main(argv: list[str] | None = None) -> None:
     """Run the packaged ``chirp`` command through an invocation-local Milo CLI."""
     resolved_argv = list(sys.argv[1:] if argv is None else argv)
+    if _version_json_request(resolved_argv):
+        from chirp.cli._version import version_json_text
+
+        sys.stdout.write(version_json_text())
+        raise SystemExit(0)
     try:
         _build_cli().run(resolved_argv)
     except _PassthroughError as exc:
