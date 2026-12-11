@@ -1,0 +1,28 @@
+# Expiring allowlist for dependency migration warnings (issue #918).
+# Each [[allowance]] needs source, rationale, owner, and expiry.
+# profile "core" (or "dev") is the default pytest lane. Optional compatibility
+# warnings use profile "chirp-ui-compat" so they stay out of that default summary.
+# expiry is the first day the allowance fails. Do not silence warnings with a
+# global pytest filterwarnings ignore.
+
+schema_version = 1
+
+[[allowance]]
+source = "kida.exceptions.MigrationWarning via kida.environment.core (K-WARN-002 on chirp-ui templates)"
+category = "MigrationWarning"
+message = '\[K-WARN-002\].*\(chirpui/'
+module = 'kida/environment/core\.py'
+profile = "chirp-ui-compat"
+rationale = "Chirp UI templates still {% set %} inside {% if %}. Kida keeps that binding block-scoped and warns while compiling. The compatibility lane owns the template fix; the default test summary does not repeat it."
+owner = "lbliii"
+expiry = 2027-03-11
+
+[[allowance]]
+source = "kida.exceptions.MigrationWarning via kida.environment.core (K-WARN-002 on in-repo example templates)"
+category = "MigrationWarning"
+message = '\[K-WARN-002\].*\((?:page|pokedex)\.html:'
+module = 'kida/environment/core\.py'
+profile = "core"
+rationale = "Example templates page.html and pokedex.html still compile with Kida's block-scoped {% set %} warning. The default lane keeps the warning visible until those templates are restructured."
+owner = "lbliii"
+expiry = 2027-03-11
