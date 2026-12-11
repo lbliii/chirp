@@ -121,7 +121,8 @@ def test_preview_snippet_carries_order_metadata_and_shared_nonce() -> None:
     manifest = compile_htmx_manifest(enabled=True, version=HTMX4_PREVIEW_VERSION)
     snippet = htmx_manifest_snippet(manifest, nonce="PREVIEW-NONCE")
 
-    assert snippet.count("<script") == 3
+    # core, compat, sse, plus the inline navigation sync guard
+    assert snippet.count("<script") == 4
     assert snippet.count('<meta name="htmx-config"') == 1
     config_match = re.search(r'<meta name="htmx-config" content="([^"]+)"', snippet)
     assert config_match is not None
@@ -131,7 +132,7 @@ def test_preview_snippet_carries_order_metadata_and_shared_nonce() -> None:
         "compat": {"swapErrorResponseCodes": True},
     }
     assert snippet.index("htmx-config") < snippet.index("htmx.min.js")
-    assert snippet.count('nonce="PREVIEW-NONCE"') == 3
+    assert snippet.count('nonce="PREVIEW-NONCE"') == 4
     assert snippet.count('data-chirp-htmx-tier="4-preview"') == 4
     assert snippet.count(f'data-chirp-htmx-version="{HTMX4_PREVIEW_VERSION}"') == 4
     assert snippet.index("htmx.min.js") < snippet.index("htmx-2-compat.min.js")

@@ -138,7 +138,7 @@ jobs:
         run: uv sync --no-sources --group dev --group browser
 
       - name: Install Chromium
-        run: uv run playwright install chromium --with-deps
+        run: uv run playwright install chromium webkit --with-deps
 
       - name: Verify managed htmx and the explicit rollback
         env:
@@ -174,6 +174,7 @@ jobs:
           examples/standalone/nojs_floor/test_browser_smoke.py
           examples/standalone/hackernews/test_browser_smoke.py
           tests/test_rapid_navigation_browser.py
+          tests/test_navigation_form_sync_browser.py
           examples/standalone/query_search/test_browser_smoke.py
           examples/standalone/sse/test_browser_smoke.py
           tests/test_htmx4_managed_helpers_browser.py
