@@ -38,6 +38,7 @@ def run_check(args: argparse.Namespace) -> None:
             json_output=args.json,
             baseline=args.baseline,
             include_info=args.include_info,
+            profile=getattr(args, "profile", None),
         )
     )
 
@@ -51,14 +52,21 @@ def collect_check_result(
     json_output: bool = False,
     baseline: str | None = None,
     include_info: bool = False,
+    profile: str | None = None,
 ) -> InspectionResult:
     """Return a stable contract payload plus CLI-only presentation metadata."""
+    if profile not in (None, "desktop"):
+        return inspection_error(
+            code="CHIRP_CHECK_PROFILE",
+            message=f"Unknown check profile {profile!r}.",
+            suggestion="Omit --profile, or pass --profile desktop.",
+        )
     try:
         app = resolve_app(app_import)
     except (ModuleNotFoundError, AttributeError, TypeError) as exc:
         return resolution_error(app_import, exc)
 
-    result, targets = collect_check_diagnostics(app, deploy=deploy)
+    result, targets = collect_check_diagnostics(app, deploy=deploy, profile=profile)
     payload = result_to_dict(
         result,
         include_info=include_info,

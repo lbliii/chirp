@@ -36,7 +36,7 @@ from chirp_desktop.cli import Project
 PAGE_MARKER = "desktop-smoke-ready"
 SSE_MARKER = "desktop-smoke-event"
 FORM_MARKER = "desktop-smoke-noted: ping"
-_HTMX_SRC = re.compile(r'src="(/_desktop/assets/htmx-4\.0\.2/[^"]+)"[^>]*data-chirp="htmx"')
+_HTMX_SRC = re.compile(r'src="(/_chirp/assets/htmx\.org@4\.0\.2/[^"]+)"[^>]*data-chirp="htmx"')
 _SCHEMA_KEYS = (
     "schema",
     "app_bytes",

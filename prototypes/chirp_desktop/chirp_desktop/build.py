@@ -28,7 +28,7 @@ _SERVICE_HIDDEN_IMPORTS = (
     "chirp.realtime.events",
     "chirp.realtime.sse",
     "chirp.templating.integration",
-    "chirp_desktop.assets",
+    "chirp_desktop.offline",
     "chirp_desktop.headless",
     "chirp_desktop.host",
     "chirp_desktop.session",

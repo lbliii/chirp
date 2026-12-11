@@ -12,8 +12,8 @@
   {% block head %}{% end %}
   {% block scripts %}
   {% if (__chirp_htmx_tier__ | default("disabled")) != "4-preview" %}
-  <script src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.10/dist/htmx.min.js" data-chirp="htmx"></script>
-  <script src="https://unpkg.com/htmx-ext-sse@2.2.2/sse.js"></script>
+  <script src="{{ __chirp_htmx2_core_url__ | default('https://cdn.jsdelivr.net/npm/htmx.org@2.0.10/dist/htmx.min.js') }}" data-chirp="htmx"></script>
+  <script src="{{ __chirp_htmx2_sse_url__ | default('https://unpkg.com/htmx-ext-sse@2.2.2/sse.js') }}"></script>
   {% end %}
   {% end %}
 </head>

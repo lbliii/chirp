@@ -132,13 +132,13 @@ def route_table(app: App, *, discover: bool = False) -> tuple[Route, ...] | None
 
 
 def collect_check_diagnostics(
-    app: App, *, deploy: bool = False
+    app: App, *, deploy: bool = False, profile: str | None = None
 ) -> tuple[CheckResult, FragmentTargetRegistry | None]:
     """Collect one timed check and the fragment targets shown by terminal diagnostics."""
     from chirp.contracts.checker import check_with_fragment_targets
 
     started = time.perf_counter()
-    result, targets = check_with_fragment_targets(app, deploy=deploy)
+    result, targets = check_with_fragment_targets(app, deploy=deploy, profile=profile)
     result.elapsed_ms = (time.perf_counter() - started) * 1000
     return result, targets
 
@@ -194,8 +194,9 @@ class ContractCheckRunner:
         warnings_as_errors: bool = False,
         coverage: bool = False,
         deploy: bool = False,
+        profile: str | None = None,
     ) -> None:
-        result, targets = collect_check_diagnostics(app, deploy=deploy)
+        result, targets = collect_check_diagnostics(app, deploy=deploy, profile=profile)
         print(
             format_check_diagnostics(
                 app,

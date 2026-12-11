@@ -52,10 +52,12 @@ native window, which is how CSV Inspector presents the macOS save dialog.
 `entry` project; the entry owns `--smoke-test` itself.
 
 A resource is a project-relative file or directory. `package:` reads from this
-package instead, which is how the inspector bundles the pinned htmx files:
+package instead. Pinned htmx and Alpine files ship inside `bengal-chirp`, and
+`--collect-data chirp` picks them up. The inspector does not list a separate
+htmx resource:
 
 ```toml
-resources = ["templates", "static", "sample.csv", "package:vendor/htmx-4.0.2"]
+resources = ["templates", "static", "sample.csv"]
 ```
 
 ## Commands
@@ -78,12 +80,9 @@ Other hosts, a second use of the ticket, and cross-origin writes get 403.
 script. It does not write a bundle and it does not require macOS. `build`
 without `--dry-run` writes `dist/<name>.app` and only runs on Darwin.
 
-When the app sets `htmx=True` at the bundled pin (4.0.2), `run` verifies the
-vendored files and sets `htmx_asset_prefix` to `/_desktop/assets/htmx-4.0.2`.
-Chirp injects those same-origin scripts into full HTML responses. Leaving
-that prefix unset keeps the CDN default. Existing layouts can keep calling
-`desktop_htmx()`; the `data-chirp="htmx"` marker keeps Chirp from adding a
-second copy.
+`run` sets `managed_assets="bundle"` unless the app already set
+`htmx_asset_prefix`. Chirp then injects the pinned htmx and Alpine scripts
+from `/_chirp/assets/`. `python app.py` leaves the setting at `"cdn"`.
 
 ## Attach to a running local service
 
@@ -100,10 +99,10 @@ open_window(launch_url, title="My App")
 service startup, authentication, and shutdown. Closing the window returns
 control to the entry point. Use `on_ready` to drive a loaded window in a smoke
 test and `window_context` for application-specific setup and cleanup around
-the GUI session. If the service uses Chirp with managed htmx, call
-`chirp_desktop.assets.prepare_assets(app)` before the application freezes.
-The current desktop bundle requires `package:vendor/htmx-4.0.2` in its resources
-when enabling managed htmx in a packaged app.
+the GUI session. If the service uses Chirp and should stay offline, call
+`chirp_desktop.offline.enable_bundled_assets(app)` before the application
+freezes. That sets `managed_assets="bundle"`. The packaged build already
+collects the files with `--collect-data chirp`.
 
 ## One service for many clients
 
@@ -317,8 +316,8 @@ because that is the host that produces the `.app`.
   client leaves the others working, a stale descriptor is replaced, and a bad
   Host, Origin, or Sec-Fetch-Site is rejected. The descriptor file is mode
   `0600`.
-- Managed htmx stays on the CDN until `prepare_assets` sets
-  `htmx_asset_prefix`, and the served bytes match the manifest hashes.
+- A desktop launch sets `managed_assets="bundle"` unless `htmx_asset_prefix`
+  is already set, and the served bytes match the manifest hashes.
 - `macos_release.sh decide` prints `adhoc` when all five Apple secrets are
   absent, `signed` when all five are set, and refuses a partial set.
 - `chirp-desktop build --dry-run` for the Ollama example and the CSV inspector:

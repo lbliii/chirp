@@ -9,6 +9,7 @@ from typing import Literal
 from chirp.errors import ConfigurationError
 
 HTMX_ROLLBACK_VERSION = "2.0.10"
+HTMX_ROLLBACK_SHA256 = "71ea67185bfa8c98c39d31717c6fce5d852370fcdfd129db4543774d3145c0de"
 HTMX4_PREVIEW_VERSION = "4.0.0-beta5"
 HTMX4_GA_VERSION = "4.0.2"
 _CDN = "https://cdn.jsdelivr.net/npm"
@@ -162,9 +163,13 @@ def compile_htmx_manifest(
         raise ConfigurationError(msg)
 
     # Preserve the pre-existing contract for explicitly selected non-4 pins.
+    # The verified rollback pin carries its manifest digest. Other 2.x pins stay
+    # digest-free so an app can still point the CDN URL at a version Chirp does
+    # not ship.
+    core_sha256 = HTMX_ROLLBACK_SHA256 if version == HTMX_ROLLBACK_VERSION else None
     return HtmxProvisioningManifest(
         enabled=True,
         tier="2-managed",
         version=version,
-        assets=(_asset(version, "core", "dist/htmx.min.js", asset_prefix=asset_prefix),),
+        assets=(_asset(version, "core", "dist/htmx.min.js", core_sha256, asset_prefix),),
     )

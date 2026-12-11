@@ -92,13 +92,19 @@ class CSPNonceMiddleware:
         *,
         unsafe_eval: bool = False,
         style_unsafe_inline: bool = False,
+        script_origins: str | None = None,
     ) -> None:
         self._base_csp = base_csp or (
             "default-src 'self'; "
             "img-src 'self' data:; "
             "base-uri 'self'; frame-ancestors 'none'; object-src 'none'"
         )
-        self._script_origins = "https://unpkg.com https://cdn.jsdelivr.net"
+        # None keeps the historical CDN hosts. An empty string omits them.
+        self._script_origins = (
+            "https://unpkg.com https://cdn.jsdelivr.net"
+            if script_origins is None
+            else script_origins
+        )
         self._unsafe_eval = unsafe_eval
         # Alpine's x-show writes inline `style="display:none"` attributes that
         # cannot be nonced; the only way to permit them is style-src
@@ -118,9 +124,10 @@ class CSPNonceMiddleware:
                 style_token = (
                     "; style-src 'self' 'unsafe-inline'" if self._style_unsafe_inline else ""
                 )
+                origins = f" {self._script_origins}" if self._script_origins else ""
                 csp = (
                     f"{self._base_csp}; "
-                    f"script-src 'self'{eval_token} 'nonce-{nonce}' {self._script_origins}"
+                    f"script-src 'self'{eval_token} 'nonce-{nonce}'{origins}"
                     f"{style_token}"
                 )
                 response = response.with_header("Content-Security-Policy", csp)

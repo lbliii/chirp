@@ -65,6 +65,7 @@ class TestAppConfig:
         assert cfg.static_context is None
         assert cfg.display is None
         assert cfg.htmx_asset_prefix is None
+        assert cfg.managed_assets == "cdn"
 
     @pytest.mark.parametrize(
         "prefix",

@@ -53,6 +53,20 @@ Both v4 pins emit a policy before core. Under this policy, 4xx responses swap, b
 request queueing uses `hx-sync`. No `AppConfig` field or public policy type is
 added.
 
+### Offline managed assets
+
+<code>AppConfig(managed_assets="bundle")</code> serves the pinned htmx, htmx
+SSE extension, Alpine, <code>@alpinejs/csp</code>, and Alpine plugin files from
+the package at <code>/_chirp/assets/</code> and drops jsDelivr and unpkg from
+CSP. Startup fails when a bundled file is missing or its sha256 does not match.
+The default <code>managed_assets="cdn"</code> keeps today's script URLs.
+<code>htmx_asset_prefix</code> remains the way for an app to host its own copy.
+Setting both is a configuration error. <code>CHIRP_MANAGED_ASSETS</code> sets
+the field from the environment.
+
+<code>app.check(profile="desktop")</code> and <code>chirp check --profile desktop</code>
+report literal external script URLs in templates. The default check does not.
+
 `Response.with_hx_trigger_after_swap()` and
 `Response.with_hx_trigger_after_settle()` remain public htmx 2/generic wire
 builders with unchanged encoding and merge behavior. Managed htmx 4

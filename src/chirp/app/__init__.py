@@ -1254,6 +1254,7 @@ class App:
         warnings_as_errors: bool = False,
         coverage: bool = False,
         deploy: bool = False,
+        profile: str | None = None,
     ) -> None:
         """Validate hypermedia contracts against the frozen app and print a report.
 
@@ -1277,6 +1278,10 @@ class App:
                 to ERROR as they would in production. Does not mutate the app;
                 a genuinely deploy-ready app still passes. ``chirp check
                 --deploy`` wraps this (and implies ``warnings_as_errors``).
+            profile: ``desktop`` also reports literal external ``<script src>``
+                URLs. Omit it for the default check. ``chirp check --profile
+                desktop`` wraps this. Any other name raises
+                ``ConfigurationError``.
 
         Raises:
             SystemExit: With code 1 when any ERROR issue is found, or any
@@ -1291,6 +1296,7 @@ class App:
             warnings_as_errors=warnings_as_errors,
             coverage=coverage,
             deploy=deploy,
+            profile=profile,
         )
 
     def render(self, value: Fragment | Template | InlineTemplate) -> str:

@@ -10,7 +10,7 @@ from urllib.parse import urlsplit
 
 from chirp import App
 
-from .assets import prepare_assets
+from .offline import enable_bundled_assets
 from .session import serve_window
 
 
@@ -122,6 +122,6 @@ def run_app(
             "Linux CI covers the private server and the build plan; the window needs macOS."
         ) from exc
 
-    prepare_assets(app)
+    enable_bundled_assets(app)
     with serve_window(app, max_request_size=app.config.max_request_body_size) as url:
         return open_window(url, title=title, on_ready=on_ready)
