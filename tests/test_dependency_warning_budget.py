@@ -283,6 +283,31 @@ def test_checked_in_budget_splits_kida_template_warnings() -> None:
     assert any("unapproved" in error for error in rejected.errors)
 
 
+def test_query_interop_allowances_do_not_cover_the_default_lane() -> None:
+    allowances, errors = load_budget(DEFAULT_BUDGET)
+    pounce = _warning(
+        "Pass monotonic time to `now` for correct timer/RTT behavior. Default now=0.0 will be removed in v1.0.",
+        filename="/opt/site-packages/pounce/_h3_handler.py",
+    )
+    uvicorn = _warning(
+        "'asyncio.iscoroutinefunction' is deprecated and slated for removal in Python 3.16; use inspect.iscoroutinefunction() instead",
+        filename="/opt/site-packages/uvicorn/config.py",
+    )
+    core = evaluate(
+        allowances, [pounce, uvicorn], profile="core", today=_TODAY, structural_errors=errors
+    )
+    assert len(core.errors) == 2
+    lane = evaluate(
+        allowances,
+        [pounce, uvicorn],
+        profile="query-interop",
+        today=_TODAY,
+        structural_errors=errors,
+    )
+    assert lane.errors == ()
+    assert lane.hidden == ()
+
+
 def test_pytest_config_does_not_hide_warnings_globally() -> None:
     project = tomllib.loads((_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     filters = project["tool"]["pytest"]["ini_options"].get("filterwarnings", [])

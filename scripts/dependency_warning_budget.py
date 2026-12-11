@@ -46,6 +46,9 @@ MIGRATION_CATEGORIES = frozenset(
 # not fail or clutter unrelated output. Other profiles do not get that pass.
 COMPAT_PROFILES = frozenset({"chirp-ui-compat"})
 ACTIVE_LANE_ALIASES = {"chirp-ui-compat-shells": "chirp-ui-compat"}
+# CI overlays that are not supported install profiles (decision #908). An
+# allowance may name one so its warnings stay on that lane.
+ISOLATED_LANES = frozenset({"query-interop"})
 _ALLOWANCE_FIELDS = frozenset(
     {"source", "rationale", "owner", "expiry", "category", "message", "profile", "module"}
 )
@@ -282,9 +285,10 @@ def parse_budget(
                 f"({', '.join(sorted(MIGRATION_CATEGORIES))})"
             )
             continue
-        if profile != CORE_PROFILE and profile not in profiles:
+        if profile != CORE_PROFILE and profile not in profiles and profile not in ISOLATED_LANES:
             errors.append(
-                f"{label}: profile {profile!r} is not {CORE_PROFILE!r} or a supported dependency profile"
+                f"{label}: profile {profile!r} is not {CORE_PROFILE!r}, "
+                "a supported dependency profile, or an isolated lane"
             )
             continue
         try:

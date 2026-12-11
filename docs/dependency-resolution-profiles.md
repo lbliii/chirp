@@ -70,6 +70,8 @@ allowance fails until it is renewed or removed. Allowances for
 summary and from unrelated capability lanes, and they are enforced when
 `CHIRP_CAPABILITY_LANE` is `chirp-ui-compat` or `chirp-ui-compat-shells`.
 Warnings raised from Chirp itself stay on pytest's normal reporting path.
+The query-interop overlay is not a supported install profile; its allowances
+stay on that lane.
 
 ```bash
 uv run python scripts/dependency_warning_budget.py
