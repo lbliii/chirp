@@ -1,8 +1,8 @@
 """Windowless smoke for a frozen macOS desktop app.
 
-``chirp-desktop smoke`` builds the fixture, launches it with ``--service``,
-and writes ``desktop-smoke.json``. Size and startup are recorded. They are
-not compared to a budget.
+The supported command's ``smoke`` subcommand builds the fixture, launches it
+with ``--service``, and writes ``desktop-smoke.json``. Size and startup are
+recorded. They are not compared to a budget.
 """
 
 from __future__ import annotations
@@ -31,6 +31,7 @@ from pathlib import Path
 from typing import IO, BinaryIO
 from urllib.parse import SplitResult, urlsplit
 
+from chirp.packaging import IDENTITY
 from chirp_desktop.cli import Project
 
 PAGE_MARKER = "desktop-smoke-ready"
@@ -172,7 +173,7 @@ def run_frozen_smoke(project: Project, output: Path) -> SmokeReport:
     """Build ``project`` on macOS arm64 and write the smoke report."""
     if project.kind != "app":
         raise ValueError(
-            "chirp-desktop smoke serves an app project without a window. "
+            f"{IDENTITY.command} smoke serves an app project without a window. "
             "An entry project owns its process, so it is not launched with --service."
         )
     if sys.platform != "darwin":

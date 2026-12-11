@@ -1,9 +1,8 @@
-"""Provisional bundle facts for the desktop distribution.
+"""Names and bundle inputs for the Perch distribution.
 
 Not re-exported from ``chirp``. Importing ``chirp`` does not load this module.
 
-``IDENTITY`` is the only name record for the desktop distribution. Issue #1127
-changes that object when the tool is renamed.
+``IDENTITY`` is the only name record for that distribution.
 """
 
 from __future__ import annotations
@@ -18,25 +17,33 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True, slots=True)
 class DesktopIdentity:
-    """Names a later rename can change in one place."""
+    """Names for Perch. Change this object instead of copying the strings."""
 
-    distribution: str = "bengal-chirp-desktop"
-    command: str = "chirp-desktop"
+    distribution: str = "chirp-perch"
+    command: str = "perch"
+    deprecated_command: str = "chirp-desktop"
     import_name: str = "chirp_desktop"
-    product: str = "Chirp Desktop"
+    product: str = "Perch"
     cli_group: str = "desktop"
+    config_key: str = "perch"
+    # Interim nested table from the unreleased supported-mode landing.
     config_parent: str = "chirp"
     config_child: str = "desktop"
     legacy_config_key: str = "chirp-desktop"
 
     @property
     def config_table(self) -> str:
-        """Documented project table, ``[tool.chirp.desktop]``."""
+        """Documented project table, ``[tool.perch]``."""
+        return f"[tool.{self.config_key}]"
+
+    @property
+    def interim_config_table(self) -> str:
+        """Unreleased ``[tool.chirp.desktop]`` table. Accepted with a warning."""
         return f"[tool.{self.config_parent}.{self.config_child}]"
 
     @property
     def legacy_config_table(self) -> str:
-        """Earlier flat table. Still accepted. No warning until the rename."""
+        """Prototype flat table. Accepted with a deprecation warning."""
         return f"[tool.{self.legacy_config_key}]"
 
 

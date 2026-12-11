@@ -6,7 +6,7 @@ stay in memory until export. The app checks field counts and blank cells. It
 accepts files up to 2 MiB and 5,000 data rows.
 
 The window, the private loopback server, and the `.app` build come from
-[Chirp Desktop](../../desktop/README.md). This directory owns the document
+[Perch](../../desktop/README.md). This directory owns the document
 routes and the native save dialog, which is why `pyproject.toml` sets
 `entry = "main:main"` instead of a plain `app` object.
 
@@ -31,15 +31,15 @@ On a Mac, from this directory:
 ```
 
 The script creates a CPython 3.14t virtualenv, installs the checkout with the
-forms and sessions extras plus `bengal-chirp-desktop[build]`, and runs
-`chirp-desktop build`. The forms extra parses uploads. The sessions extra is
+forms and sessions extras plus `chirp-perch[build]`, and runs
+`perch build`. The forms extra parses uploads. The sessions extra is
 imported while Chirp checks middleware order at freeze, even though this app
 does not enable sessions.
 
 From any machine, the plan (no `.app`) is:
 
 ```sh
-chirp-desktop build --project prototypes/csv_inspector --dry-run
+perch build --project prototypes/csv_inspector --dry-run
 ```
 
 Smoke-test a built app from this directory:
@@ -50,10 +50,10 @@ open -n -W --stdout /tmp/chirp-csv-smoke.json --stderr /tmp/chirp-csv-smoke.log 
 cat /tmp/chirp-csv-smoke.json
 ```
 
-The icon is `icon.png`. Signing, notarization, and the `desktop-v*` tag are
-in the [Chirp Desktop release notes](../../desktop/RELEASING.md). The macOS
+The icon is `icon.png`. Signing, notarization, and the `perch-v*` tag are
+in the [Perch release notes](../../desktop/RELEASING.md). The macOS
 workflow rebuilds this app on Apple Silicon. The exact local commands are in
-the Chirp Desktop README.
+the Perch README.
 
 ## Where the pieces live
 
@@ -62,7 +62,7 @@ the Chirp Desktop README.
 | Import, validate, edit, export | `inspector.py`, `templates/index.html`, Chirp's offline htmx bundle |
 | Save dialog and atomic replace | `desktop.py` |
 | Window lifetime and launch cookie | `chirp_desktop.session.serve_window`, called from `main.py` |
-| Bundle plan | `[tool.chirp.desktop]` in `pyproject.toml` |
+| Bundle plan | `[tool.perch]` in `pyproject.toml` |
 
 Windows WebView2 and PyShip are not part of this command. `main.py` still
 selects the Edge Chromium GUI on `win32` for a source run. Packaging that

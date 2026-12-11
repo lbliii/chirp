@@ -1,7 +1,7 @@
 """Small Chirp app for the frozen desktop smoke.
 
 The page renders a Kida template, posts one form, and exposes one SSE
-event. It does not call Ollama. ``chirp-desktop smoke`` launches the
+event. It does not call Ollama. ``perch smoke`` launches the
 frozen build with ``--service``; this module does not open a window.
 """
 

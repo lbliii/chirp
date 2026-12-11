@@ -1,4 +1,4 @@
-"""``chirp-desktop run`` and ``chirp-desktop build`` for one local project."""
+"""``perch run``, ``perch build``, and ``perch smoke`` for one local project."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ import re
 import struct
 import sys
 import tomllib
+import warnings
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Literal
@@ -30,7 +31,7 @@ class Resource:
 
 @dataclass(frozen=True, slots=True)
 class Project:
-    """The documented ``[tool.chirp.desktop]`` table for one app."""
+    """The documented ``[tool.perch]`` table for one app."""
 
     root: Path
     kind: Literal["app", "entry"]
@@ -87,29 +88,54 @@ def read_project(directory: Path) -> Project:
     return Project(root, kind, module, attribute, name, bundle_id, resources, icon)
 
 
+def _warn_deprecated(message: str) -> None:
+    """Warn once on stderr. ``DeprecationWarning`` is hidden for this module."""
+    warnings.warn(message, DeprecationWarning, stacklevel=2)
+    sys.stderr.write(f"warning: {message}\n")
+
+
+def _config_candidates(tool: dict[str, Any]) -> list[tuple[str, Any]]:
+    found: list[tuple[str, Any]] = []
+    current = tool.get(IDENTITY.config_key)
+    if current is not None:
+        found.append((IDENTITY.config_table, current))
+    parent = tool.get(IDENTITY.config_parent)
+    interim = parent.get(IDENTITY.config_child) if isinstance(parent, dict) else None
+    if interim is not None:
+        found.append((IDENTITY.interim_config_table, interim))
+    legacy = tool.get(IDENTITY.legacy_config_key)
+    if legacy is not None:
+        found.append((IDENTITY.legacy_config_table, legacy))
+    return found
+
+
 def _desktop_table(document: dict[str, Any], manifest: Path) -> dict[str, Any]:
-    """Read ``[tool.chirp.desktop]``, or the legacy ``[tool.chirp-desktop]`` table."""
+    """Read ``[tool.perch]``, or a deprecated table with a warning."""
     tool = document.get("tool", {})
     if not isinstance(tool, dict):
         raise TypeError(f"[tool] must be a TOML table in {manifest}.")
-    parent = tool.get(IDENTITY.config_parent)
-    modern = parent.get(IDENTITY.config_child) if isinstance(parent, dict) else None
-    legacy = tool.get(IDENTITY.legacy_config_key)
-    if modern is not None and legacy is not None:
-        raise ValueError(
-            f"Set only one of {IDENTITY.config_table} or {IDENTITY.legacy_config_table} in {manifest}."
-        )
-    config = modern if modern is not None else legacy
-    if config is None:
+    found = _config_candidates(tool)
+    if len(found) > 1:
+        names = " or ".join(table for table, _value in found)
+        raise ValueError(f"Set only one of {names} in {manifest}.")
+    if not found:
         raise ValueError(f"Add {IDENTITY.config_table} to {manifest}.")
+    table, config = found[0]
     if not isinstance(config, dict):
-        table = IDENTITY.config_table if modern is not None else IDENTITY.legacy_config_table
         raise TypeError(f"{table} must be a TOML table in {manifest}.")
+    if table != IDENTITY.config_table:
+        _warn_deprecated(
+            f"{table} is deprecated and will be removed in the next minor release. "
+            f"Use {IDENTITY.config_table}."
+        )
     return config
 
 
 def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(prog=IDENTITY.command)
+    parser = argparse.ArgumentParser(
+        prog=IDENTITY.command,
+        description=f"Open and package a Chirp app as a macOS window ({IDENTITY.product}).",
+    )
     subcommands = parser.add_subparsers(dest="action", required=True)
     run = subcommands.add_parser("run", help="Open the configured Chirp app in a local window.")
     build = subcommands.add_parser("build", help="Bundle the configured Chirp app as a macOS .app.")
@@ -175,6 +201,15 @@ def main(argv: list[str] | None = None) -> None:
         _run(project)
     except (OSError, ValueError, TypeError, ImportError, AttributeError) as exc:
         parser.exit(1, f"{IDENTITY.command}: {exc}\n")
+
+
+def deprecated_main(argv: list[str] | None = None) -> None:
+    """Deprecated console script. Warns, then runs the supported command."""
+    _warn_deprecated(
+        f"{IDENTITY.deprecated_command} is deprecated and will be removed in the "
+        f"next minor release. Use {IDENTITY.command}."
+    )
+    main(argv)
 
 
 def _run(project: Project) -> None:

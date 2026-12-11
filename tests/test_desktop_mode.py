@@ -6,6 +6,7 @@ import os
 import subprocess
 import sys
 import tomllib
+import warnings
 from pathlib import Path
 
 import pytest
@@ -23,9 +24,12 @@ def test_desktop_package_matches_chirp_version_and_identity() -> None:
     root = tomllib.loads((_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     desktop = tomllib.loads((_ROOT / "desktop" / "pyproject.toml").read_text(encoding="utf-8"))
     assert desktop["project"]["version"] == root["project"]["version"]
+    scripts = desktop["project"]["scripts"]
     assert desktop["project"]["name"] == IDENTITY.distribution
-    assert desktop["project"]["scripts"][IDENTITY.command] == f"{IDENTITY.import_name}.cli:main"
+    assert scripts[IDENTITY.command] == f"{IDENTITY.import_name}.cli:main"
+    assert scripts[IDENTITY.deprecated_command] == f"{IDENTITY.import_name}.cli:deprecated_main"
     assert IDENTITY.distribution in install_message()
+    assert IDENTITY.command in install_message()
 
 
 @pytest.mark.issue(1104)
@@ -115,3 +119,49 @@ def test_chirp_desktop_cli_dry_run_matches_the_package_command() -> None:
     assert "Chirp CSV Inspector.app" in result.stdout
     assert not result.stdout.rstrip().endswith("None")
     assert result.stderr == ""
+
+
+@pytest.mark.issue(1127)
+def test_perch_dry_run_is_silent_and_chirp_desktop_alias_warns(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    from chirp_desktop.cli import deprecated_main, main
+
+    argv = [
+        "build",
+        "--project",
+        str(_ROOT / "examples" / "standalone" / "ollama"),
+        "--dry-run",
+    ]
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", DeprecationWarning)
+        main(argv)
+    silent = capsys.readouterr()
+    assert "GET /" in silent.out
+    assert silent.err == ""
+
+    with pytest.warns(DeprecationWarning, match="is deprecated") as recorded:
+        deprecated_main(argv)
+    warned = capsys.readouterr()
+    assert "GET /" in warned.out
+    message = str(recorded[0].message)
+    assert IDENTITY.deprecated_command in message
+    assert IDENTITY.command in message
+    assert IDENTITY.deprecated_command in warned.err
+    assert "is deprecated" in warned.err
+
+
+@pytest.mark.issue(1127)
+def test_release_tags_use_perch() -> None:
+    for relative in (
+        ".github/workflows/desktop-macos.yml",
+        ".github/workflows/desktop-frozen-smoke.yml",
+    ):
+        text = (_ROOT / relative).read_text(encoding="utf-8")
+        assert "perch-v*" in text
+        assert "desktop-v" not in text
+        assert ".venv-desktop/bin/perch " in text
+    notes = (_ROOT / "desktop" / "RELEASING.md").read_text(encoding="utf-8")
+    assert "git tag perch-v" in notes
+    assert "perch-v*" in notes
+    assert "ChirpDesktopHost" in notes

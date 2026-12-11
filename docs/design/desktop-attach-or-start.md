@@ -121,7 +121,7 @@ frozen smoke test lives; this design only says the smoke must open two
 clients against one process.
 
 Sunwell deletes `sunwell/service.py`'s lock, descriptor, and gatekeeper
-only after this API is in a released `bengal-chirp-desktop`. That deletion
+only after this API is in a released `chirp-perch`. That deletion
 is a Sunwell follow-up, not part of the Chirp PR.
 
 ## Tests

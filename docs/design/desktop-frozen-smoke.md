@@ -76,7 +76,7 @@ that regressed (`app_bytes`, `cold_launch_s`, …), not "smoke failed".
 
 ## Local run
 
-Document one command, `chirp desktop smoke` or the workflow's script
+Document one command, `perch smoke` or the workflow's script
 path, that builds the fixture and runs the `service` tier on the
 developer's machine. Budgets are the committed file. The GUI tier is
 described as manual when no window server is available.

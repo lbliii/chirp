@@ -1,9 +1,9 @@
-name: Chirp Desktop macOS
+name: Perch macOS
 
 # Builds Chirp Ollama Chat and Chirp CSV Inspector on Apple Silicon.
-# desktop-v* tags sign, notarize, and attach zips to the GitHub Release.
+# perch-v* tags sign, notarize, and attach zips to the GitHub Release.
 # workflow_dispatch does the same and uploads artifacts; it publishes a
-# Release only for a desktop-v* tag. Pull requests run the same job.
+# Release only for a perch-v* tag. Pull requests run the same job.
 # Signing secrets and the identity are documented in
 # desktop/RELEASING.md. If every signing secret is unset,
 # the job ad-hoc signs, skips notarization, and still uploads artifacts.
@@ -11,7 +11,7 @@ name: Chirp Desktop macOS
 on:
   push:
     tags:
-      - "desktop-v*"
+      - "perch-v*"
   workflow_dispatch:
   pull_request:
     branches: [main]
@@ -58,10 +58,10 @@ jobs:
           PYTHON_GIL: "0"
         run: |
           set -euo pipefail
-          .venv-desktop/bin/chirp-desktop build \
+          .venv-desktop/bin/perch build \
             --project examples/standalone/ollama \
             --smoke desktop/checks/ollama_window.py
-          .venv-desktop/bin/chirp-desktop build \
+          .venv-desktop/bin/perch build \
             --project prototypes/csv_inspector
           .venv-desktop/bin/python - <<'PY'
           import pathlib
@@ -230,18 +230,18 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: chirp-desktop-macos
+          name: chirp-perch-macos
           path: dist-zips/
           if-no-files-found: error
 
       - name: Publish the GitHub Release
-        if: steps.signing.outputs.mode == 'signed' && startsWith(github.ref, 'refs/tags/desktop-v')
+        if: steps.signing.outputs.mode == 'signed' && startsWith(github.ref, 'refs/tags/perch-v')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           tag="${GITHUB_REF#refs/tags/}"
-          notes="Signed and notarized Chirp Desktop prototypes for Apple Silicon.
+          notes="Signed and notarized Perch apps for Apple Silicon.
 
           - Chirp Ollama Chat
           - Chirp CSV Inspector

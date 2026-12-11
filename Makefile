@@ -96,7 +96,7 @@ build:
 	uv build desktop --out-dir dist-desktop/
 	@echo "✓ Built bengal-chirp:"
 	@ls -la dist/
-	@echo "✓ Built bengal-chirp-desktop (same version, separate artifact):"
+	@echo "✓ Built chirp-perch (same version, separate artifact):"
 	@ls -la dist-desktop/
 
 publish:

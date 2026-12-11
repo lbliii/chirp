@@ -1,7 +1,7 @@
-# Releasing Chirp Desktop
+# Releasing Perch
 
-This is the macOS release path for the desktop prototype. It is not a
-`bengal-chirp` release. The workflow builds **Chirp Ollama Chat** and
+This is the macOS release path for Perch. It is not a `bengal-chirp`
+release. The workflow builds **Chirp Ollama Chat** and
 **Chirp CSV Inspector** on a GitHub-hosted `macos-15` Apple Silicon runner
 with free-threaded CPython 3.14t, then signs and notarizes them when the
 secrets below are present.
@@ -33,7 +33,7 @@ IDENTITY="Developer ID Application: Lawrence Lane (P7MTH6R43K)"
 ENTITLEMENTS=desktop/entitlements.plist
 
 # Sign nested Mach-O files deepest-first with the same identity, hardened
-# runtime, and a timestamp, then sign the bundle. `chirp-desktop build`
+# runtime, and a timestamp, then sign the bundle. `perch build`
 # writes dist/<name>.app. The workflow's macos_release.sh does this order.
 codesign --sign "$IDENTITY" --options runtime --timestamp \
   --entitlements "$ENTITLEMENTS" \
@@ -110,23 +110,24 @@ need network entitlements.
 From a commit that already contains this workflow, on `main`:
 
 ```sh
-git tag desktop-v0.1.0
-git push origin desktop-v0.1.0
+git tag perch-v0.13.0
+git push origin perch-v0.13.0
 ```
 
-Any tag matching `desktop-v*` starts the workflow. It builds both apps,
+Any tag matching `perch-v*` starts the workflow. It builds both apps,
 signs them with the identity above, notarizes with
 `xcrun notarytool submit --wait`, staples the ticket, checks
 `spctl -a -vv`, zips each `.app` with `ditto -c -k --keepParent`, and
 attaches the zips to the GitHub Release for that tag. The release is
-created when it does not already exist.
+created when it does not already exist. Tags matching `desktop-v*` do not
+start this workflow.
 
 `workflow_dispatch` runs the same build on the branch you select. It signs
 and notarizes when the five secrets are present, and uploads workflow
-artifacts. It publishes a GitHub Release only when the ref is a `desktop-v*`
+artifacts. It publishes a GitHub Release only when the ref is a `perch-v*`
 tag.
 
-Pull requests that change the desktop prototype, the CSV inspector, the
+Pull requests that change Perch, the CSV inspector, the
 Ollama example, or this workflow run the same job. A pull request from this
 repository can see the secrets, so that run is signed too. The Release is
 still tag-only.
@@ -135,6 +136,20 @@ Each app is launched with `--smoke-test` after signing. Ollama uses
 `CHIRP_DESKTOP_CHECK=unavailable` because CI has no Ollama server. A smoke
 failure is recorded and still fails the job; notarization is attempted first
 so the log shows whether Gatekeeper accepted the build.
+
+## Swift host checkout
+
+Sunwell and other macOS apps check out this repository at a `perch-v*` tag
+and use `desktop/` as a local Swift package. The library is
+`ChirpDesktopHost`. There is no repository-root `Package.swift`, so a remote
+SwiftPM dependency is not available yet. The pinned checkout is the build
+input:
+
+```swift
+.package(path: "../chirp/desktop")
+```
+
+`desktop-v*` tags do not publish that host.
 
 ## Rotate the certificate
 
