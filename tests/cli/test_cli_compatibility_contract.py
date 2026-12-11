@@ -85,6 +85,7 @@ _FLAGS = {
         "--json",
         "--baseline",
         "--include-info",
+        "--profile",
     ),
     "diff": ("--base", "--json", "--warnings-as-errors", "--deploy", "--include-info"),
     "routes": (),

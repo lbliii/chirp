@@ -157,6 +157,7 @@ def check_command(
     json: bool = False,
     baseline: Annotated[str | None, Option(metavar="PATH")] = None,
     include_info: bool = False,
+    profile: Annotated[str | None, Option(metavar="NAME")] = None,
 ) -> dict[str, Any]:
     """Validate an application's hypermedia contracts.
 
@@ -168,6 +169,7 @@ def check_command(
         json: Emit the stable JSON contract report.
         baseline: Compare with a prior JSON baseline at this path.
         include_info: Include informational findings in structured output.
+        profile: Optional check profile. ``desktop`` flags external script URLs.
     """
     from chirp.cli._check import collect_check_result
 
@@ -179,6 +181,7 @@ def check_command(
         json_output=json,
         baseline=baseline,
         include_info=include_info,
+        profile=profile,
     )
 
 

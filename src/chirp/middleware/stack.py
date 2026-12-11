@@ -44,7 +44,11 @@ from typing import TYPE_CHECKING, Any
 from chirp.middleware.audit import AuditConfig, AuditMiddleware
 from chirp.middleware.auth import AuthConfig, AuthMiddleware
 from chirp.middleware.csrf import CSRFConfig, CSRFMiddleware
-from chirp.middleware.security_headers import SecurityHeadersConfig, SecurityHeadersMiddleware
+from chirp.middleware.security_headers import (
+    SecurityHeadersConfig,
+    SecurityHeadersMiddleware,
+    content_security_policy,
+)
 from chirp.middleware.sessions import (
     RedisSessionStore,
     SessionConfig,
@@ -108,7 +112,9 @@ def secure_stack(
             default entirely (including ``redis_url``).
         csrf: Optional explicit ``CSRFConfig``. Defaults to ``CSRFConfig()``.
         headers: Optional explicit ``SecurityHeadersConfig``. Defaults to
-            ``SecurityHeadersConfig()``.
+            ``SecurityHeadersConfig()``. When ``managed_assets`` is ``bundle``
+            and this argument is omitted, ``script-src`` does not name jsDelivr
+            or unpkg.
         audit: Optional ``AuditConfig``. When provided, ``AuditMiddleware(audit)``
             is appended as the **outermost** leg (after
             ``SecurityHeadersMiddleware``) so it wraps the whole chain and
@@ -152,6 +158,10 @@ def secure_stack(
         # and the whole stack — including the auth leg — is one loop.
         stack.append(AuthMiddleware(auth))
     stack.append(CSRFMiddleware(csrf or CSRFConfig()))
+    if headers is None and config.managed_assets == "bundle":
+        headers = SecurityHeadersConfig(
+            content_security_policy=content_security_policy(include_script_cdns=False)
+        )
     stack.append(SecurityHeadersMiddleware(headers or SecurityHeadersConfig()))
     if audit is not None:
         # AuditMiddleware is the outermost leg so it wraps the whole chain and

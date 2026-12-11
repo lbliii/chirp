@@ -64,10 +64,8 @@ failed or timed-out request is an error in the transcript.
 
 The same `app` object can open in a macOS window. `[tool.chirp-desktop]` in
 this directory's `pyproject.toml` points `chirp-desktop` at `app:app`. A desktop
-launch calls `prepare_assets`, which sets `htmx_asset_prefix` so Chirp serves
-the pinned bundle from the app. `python app.py` leaves that prefix unset and
-still uses the CDN. The template also emits `desktop_htmx()` when the desktop
-host registers it; `data-chirp="htmx"` keeps that from adding a second copy.
+launch sets `managed_assets="bundle"`, so Chirp serves the pinned htmx files
+from the package. `python app.py` leaves the setting at `"cdn"`.
 Build commands, the dry-run plan, and what a Linux checkout cannot verify are in
 [prototypes/chirp_desktop/README.md](../../../prototypes/chirp_desktop/README.md).
 

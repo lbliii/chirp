@@ -133,6 +133,12 @@ def _schemas() -> dict[str, dict[str, Any]]:
                     default=None,
                 ),
                 "include_info": _flag("Include informational findings in structured output."),
+                "profile": _option(
+                    "string",
+                    "Optional check profile. ``desktop`` flags external script URLs.",
+                    "NAME",
+                    default=None,
+                ),
             },
             "app",
         ),

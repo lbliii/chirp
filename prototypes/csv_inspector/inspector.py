@@ -11,7 +11,6 @@ from uuid import uuid4
 
 from chirp import App, AppConfig, Page, Request, Response
 from chirp.middleware.security_headers import SecurityHeadersConfig, SecurityHeadersMiddleware
-from chirp.middleware.static import StaticFiles
 
 ROOT = Path(__file__).resolve().parent
 MAX_BYTES = 2 * 1024 * 1024
@@ -96,31 +95,6 @@ def _integer(value: str, default: int) -> int:
     return int(value) if value.isascii() and value.isdecimal() and len(value) < 8 else default
 
 
-def _htmx_directory() -> Path:
-    """Find the pinned htmx 4.0.2 files for this window.
-
-    A packaged app carries them next to this file (``package:vendor/htmx-4.0.2``).
-    A checkout uses the desktop package, then the example pin, in that order.
-    """
-    candidates = [ROOT / "vendor" / "htmx-4.0.2"]
-    try:
-        from chirp_desktop.assets import vendor_directory
-    except ImportError:
-        pass
-    else:
-        candidates.append(vendor_directory())
-    candidates.append(
-        ROOT.parents[1] / "examples" / "standalone" / "devtools_htmx4" / "browser_assets" / "4.0.2"
-    )
-    for directory in candidates:
-        if (directory / "dist" / "htmx.min.js").is_file():
-            return directory
-    raise FileNotFoundError(
-        "CSV Inspector could not find the pinned htmx 4.0.2 scripts. "
-        "Build with chirp-desktop so package:vendor/htmx-4.0.2 is bundled."
-    )
-
-
 def create_app(save_csv: Callable[[bytes], bool] | None = None) -> App:
     """Create one window's inspector. The host controls access to its local server."""
     app = App(
@@ -130,9 +104,9 @@ def create_app(save_csv: Callable[[bytes], bool] | None = None) -> App:
             safe_target=False,
             sse_lifecycle=False,
             max_request_body_size=MAX_BYTES + 64 * 1024,
+            managed_assets="bundle",
         )
     )
-    vendor = _htmx_directory()
     app.add_middleware(
         SecurityHeadersMiddleware(
             SecurityHeadersConfig(
@@ -144,7 +118,6 @@ def create_app(save_csv: Callable[[bytes], bool] | None = None) -> App:
             )
         )
     )
-    app.add_middleware(StaticFiles(directory=vendor, prefix="/vendor/htmx-4.0.2"))
     sheet: Sheet | None = None
     lock = Lock()
 

@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 from kida import Environment
 
 from chirp.app.hypermedia_program import TargetBlockIndex
-from chirp.errors import ConsumedAppError
+from chirp.errors import ConfigurationError, ConsumedAppError
 from chirp.routing.router import _route_path_has_flask_syntax
 
 from .declarations import FormContract, FragmentContract, SSEContract
@@ -41,6 +41,7 @@ from .rules_data_shapes import check_data_shapes
 from .rules_debug_wiring import check_debug_wiring
 from .rules_defer_coupling import check_defer_coupling
 from .rules_defer_falsy import check_defer_falsy_conditionals
+from .rules_external_assets import check_external_asset_urls
 from .rules_form_routes import check_form_action_contracts
 from .rules_forms import validate_form_contracts
 from .rules_fragment_scope import check_fragment_block_scope
@@ -419,7 +420,12 @@ def plugin_failure_issue(name: str, exc: Exception) -> ContractIssue:
     )
 
 
-def check_hypermedia_surface(app: App, *, deploy: bool = False) -> CheckResult:
+_CHECK_PROFILES = frozenset({"desktop"})
+
+
+def check_hypermedia_surface(
+    app: App, *, deploy: bool = False, profile: str | None = None
+) -> CheckResult:
     """Validate app route/template contract consistency.
 
     Args:
@@ -434,15 +440,23 @@ def check_hypermedia_surface(app: App, *, deploy: bool = False) -> CheckResult:
             the very empty-secret_key case we want to *report*). The user's
             real ``app.config`` is never mutated. Tighten-only: a genuinely
             deploy-ready app still passes.
+        profile: ``desktop`` also reports literal external script URLs in
+            templates. The default ``None`` leaves that rule off, so a CDN app
+            and debug startup keep today's results. Any other name raises
+            ``ConfigurationError``.
     """
-    result, _ = check_with_fragment_targets(app, deploy=deploy)
+    result, _ = check_with_fragment_targets(app, deploy=deploy, profile=profile)
     return result
 
 
 def check_with_fragment_targets(
-    app: App, *, deploy: bool = False
+    app: App, *, deploy: bool = False, profile: str | None = None
 ) -> tuple[CheckResult, FragmentTargetRegistry | None]:
     """Run one validation and return its snapshot's registry for terminal reporting."""
+    if profile is not None and profile not in _CHECK_PROFILES:
+        raise ConfigurationError(
+            f"Unknown check profile {profile!r}. The only profile is 'desktop'."
+        )
     result = CheckResult()
     try:
         snapshot = app._contract_check_snapshot()
@@ -819,6 +833,8 @@ def check_with_fragment_targets(
         result.issues.extend(check_form_action_contracts(template_sources, router))
         result.issues.extend(check_boundary_coverage(template_sources))
         result.issues.extend(check_alpine_cdn_urls(template_sources))
+        if profile == "desktop":
+            result.issues.extend(check_external_asset_urls(template_sources))
         # #148 child 1: core macro classes (chirp-dropdown/field--error/...) have
         # no backing CSS without chirp-ui. extras['chirpui_components'] is a non-None
         # mapping/frozenset when use_chirp_ui(app) ran; falsy/None means inactive.

@@ -49,7 +49,7 @@ def test_ollama_plan_packages_the_example_and_local_assets() -> None:
     assert f"{template.source}:templates" in plan.args
 
 
-def test_csv_inspector_plan_uses_its_own_entry_and_vendored_htmx() -> None:
+def test_csv_inspector_plan_uses_its_own_entry_and_chirp_assets() -> None:
     project = read_project(INSPECTOR)
     assert project.kind == "entry"
     assert (project.module, project.attribute) == ("main", "main")
@@ -59,10 +59,9 @@ def test_csv_inspector_plan_uses_its_own_entry_and_vendored_htmx() -> None:
     assert "run_app" not in plan.entry_source
     assert "serve_headless" not in plan.entry_source
     destinations = {resource.dest for resource in project.resources}
-    assert {"templates", "static", ".", "vendor/htmx-4.0.2"} <= destinations
-    vendor = next(item for item in project.resources if item.dest == "vendor/htmx-4.0.2")
-    assert (vendor.source / "dist" / "htmx.min.js").is_file()
-    assert f"{vendor.source}:vendor/htmx-4.0.2" in plan.args
+    assert {"templates", "static", "."} <= destinations
+    assert "vendor/htmx-4.0.2" not in destinations
+    assert ("--collect-data", "chirp") in list(zip(plan.args, plan.args[1:], strict=False))
     with pytest.raises(ValueError, match="owns --smoke-test"):
         plan_bundle(project, SMOKE)
 

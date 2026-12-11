@@ -62,10 +62,14 @@ def _html_escape_attr(value: str) -> str:
     )
 
 
-def plugin_snippet(version: str) -> str:
-    """Build Alpine plugin script tags pinned to the core version."""
+def plugin_snippet(version: str, *, asset_base: str | None = None) -> str:
+    """Build Alpine plugin script tags pinned to the core version.
+
+    ``asset_base`` replaces the jsDelivr root. ``None`` keeps the CDN URLs.
+    """
+    root = asset_base or _CDN
     return "".join(
-        f'<script defer src="{_CDN}/@alpinejs/{plugin}@{version}/dist/cdn.min.js" '
+        f'<script defer src="{root}/@alpinejs/{plugin}@{version}/dist/cdn.min.js" '
         f'data-chirp="alpine-{plugin}"></script>'
         for plugin in PLUGIN_NAMES
     )
@@ -96,7 +100,9 @@ def alpine_json_config(dom_id: str, data: Any, *, nonce: str = "") -> Markup:
     )
 
 
-def alpine_snippet(version: str, csp: bool = False, *, nonce: str = "") -> str:
+def alpine_snippet(
+    version: str, csp: bool = False, *, nonce: str = "", asset_base: str | None = None
+) -> str:
     """Build the full Alpine.js injection block.
 
     Includes plugins (Mask, Intersect, Focus) pinned to the same version as the
@@ -110,8 +116,9 @@ def alpine_snippet(version: str, csp: bool = False, *, nonce: str = "") -> str:
 
     Args:
         version: Alpine version (e.g. "3.15.8").
-        csp: If True, use the ``@alpinejs/csp`` browser CDN build (also explicit
+        csp: If True, use the ``@alpinejs/csp`` browser build (also explicit
             ``dist/cdn.min.js``; that package's main is CJS too).
+        asset_base: Replaces the jsDelivr root. ``None`` keeps the CDN URLs.
 
     Returns:
         HTML: safeData helper + plugins + Alpine.js script tag.
@@ -120,5 +127,6 @@ def alpine_snippet(version: str, csp: bool = False, *, nonce: str = "") -> str:
         path = f"@alpinejs/csp@{version}/dist/cdn.min.js"
     else:
         path = f"alpinejs@{version}/dist/cdn.min.js"
-    script = f'<script defer src="{_CDN}/{path}" data-chirp="alpine"></script>'
-    return safe_data_helper(nonce) + plugin_snippet(version) + script
+    root = asset_base or _CDN
+    script = f'<script defer src="{root}/{path}" data-chirp="alpine"></script>'
+    return safe_data_helper(nonce) + plugin_snippet(version, asset_base=asset_base) + script

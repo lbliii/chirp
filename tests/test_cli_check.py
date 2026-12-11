@@ -188,7 +188,7 @@ class TestChirpCheck:
         """check exits cleanly when the structured result succeeds."""
         collector, _, app = fake_check
         main(["check", "_check_test_app:app"])
-        collector.assert_called_once_with(app, deploy=False)
+        collector.assert_called_once_with(app, deploy=False, profile=None)
 
     def test_failed_check_exits_one(self, fake_check: tuple[MagicMock, CheckResult, App]) -> None:
         """check exits 1 when the structured result contains an error."""
@@ -242,7 +242,7 @@ class TestChirpCheck:
         """check --deploy requests production posture."""
         collector, _, app = fake_check
         main(["check", "_check_test_app:app", "--deploy"])
-        collector.assert_called_once_with(app, deploy=True)
+        collector.assert_called_once_with(app, deploy=True, profile=None)
 
     def test_invalid_import_string(self, capsys: pytest.CaptureFixture[str]) -> None:
         """check exits 1 with error message for bad import string."""

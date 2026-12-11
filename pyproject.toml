@@ -140,6 +140,9 @@ chirp = [
     "skill/templates/**/*.html",
     "server/devtools/js/*.js",
     "static/*.js",
+    "managed_assets/**/*.js",
+    "managed_assets/**/LICENSE",
+    "managed_assets/PROVENANCE.md",
     "data/migrations/**/*.sql",
 ]
 

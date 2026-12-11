@@ -14,6 +14,26 @@ from chirp.http.response import FileResponse, Response, SSEResponse, StreamingRe
 from chirp.middleware.protocol import AnyResponse, Next
 
 
+def content_security_policy(*, include_script_cdns: bool = True, unsafe_eval: bool = False) -> str:
+    """Build the framework Content-Security-Policy value.
+
+    ``include_script_cdns`` adds the jsDelivr and unpkg script origins used when
+    ``managed_assets`` is ``cdn``. Bundle mode passes False. ``unsafe_eval``
+    adds ``'unsafe-eval'`` for the standard Alpine build.
+    """
+    script = "script-src 'self'"
+    if unsafe_eval:
+        script += " 'unsafe-eval'"
+    if include_script_cdns:
+        script += " https://unpkg.com https://cdn.jsdelivr.net"
+    return (
+        "default-src 'self'; "
+        "img-src 'self' data:; "
+        f"{script}; "
+        "base-uri 'self'; frame-ancestors 'none'; object-src 'none'"
+    )
+
+
 @dataclass(frozen=True, slots=True)
 class SecurityHeadersConfig:
     """Configuration for security headers.
@@ -24,12 +44,7 @@ class SecurityHeadersConfig:
     x_frame_options: str = "DENY"
     x_content_type_options: str = "nosniff"
     referrer_policy: str = "strict-origin-when-cross-origin"
-    content_security_policy: str | None = (
-        "default-src 'self'; "
-        "img-src 'self' data:; "
-        "script-src 'self' https://unpkg.com https://cdn.jsdelivr.net; "
-        "base-uri 'self'; frame-ancestors 'none'; object-src 'none'"
-    )
+    content_security_policy: str | None = content_security_policy()
     strict_transport_security: str | None = None
 
 

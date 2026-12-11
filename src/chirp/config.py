@@ -236,6 +236,11 @@ class AppConfig:
     # Optional same-origin directory for the package-relative managed assets.
     # Example: /vendor/htmx resolves the core to /vendor/htmx/dist/htmx.min.js.
     htmx_asset_prefix: str | None = None
+    # Where managed htmx and Alpine scripts come from.
+    #   "cdn"    — jsDelivr and unpkg URLs (default; python app.py stays here)
+    #   "bundle" — Chirp serves the pinned files at /_chirp/assets/
+    # "bundle" together with htmx_asset_prefix is an error: one owner of the URL.
+    managed_assets: str = "cdn"
 
     # Islands runtime — framework-agnostic high-state mount lifecycle
     islands: bool = False
@@ -408,6 +413,19 @@ class AppConfig:
                     "htmx_asset_prefix must be a root-relative same-origin directory "
                     "such as '/vendor/htmx' (without query, fragment, or trailing slash)."
                 )
+        if self.managed_assets not in ("cdn", "bundle"):
+            from chirp.errors import ConfigurationError
+
+            raise ConfigurationError(
+                "managed_assets must be 'cdn' or 'bundle'. Any other value is rejected."
+            )
+        if self.managed_assets == "bundle" and self.htmx_asset_prefix is not None:
+            from chirp.errors import ConfigurationError
+
+            raise ConfigurationError(
+                "managed_assets='bundle' and htmx_asset_prefix cannot both be set. "
+                "Pick one owner of the managed script URLs."
+            )
         # Resolve dev_browser_reload sentinel: None → follow debug flag.
         if self.dev_browser_reload is None:
             object.__setattr__(self, "dev_browser_reload", self.debug)
@@ -553,6 +571,7 @@ class AppConfig:
                     "HEALTH_PATH",
                     "READY_PATH",
                     "HTMX_ASSET_PREFIX",
+                    "MANAGED_ASSETS",
                 }
             ),
         )
@@ -595,6 +614,7 @@ class AppConfig:
             health_path=os.environ.get(f"{p}HEALTH_PATH", "/health"),
             ready_path=os.environ.get(f"{p}READY_PATH", "/ready"),
             htmx_asset_prefix=os.environ.get(f"{p}HTMX_ASSET_PREFIX") or None,
+            managed_assets=(os.environ.get(f"{p}MANAGED_ASSETS") or "cdn").strip(),
         )
         if overrides:
             config = replace(config, **overrides)

@@ -25,6 +25,7 @@ harder to hit.
 | A production form works locally but loses fields or bypasses validation at scale | Manual form parsing drifts across repeated fields, submit intents, and htmx/plain fallbacks | `form_from`, `FormContract`, `ValidationError`, and `form_contract` checks | Bind to dataclasses, declare mounted page contracts, and use explicit `intent` fields for multi-intent forms | `examples/chirpui/forum_shell`, `examples/chirpui/contacts_shell` |
 | Page templates look like they override layout siblings but do not | A page template extends a registered layout instead of composing into it | `composition_extends` contract warning | Let `Page(..., page_block_name=...)` compose into the layout content slot | `chirp new`, `examples/standalone/oob_layout_chain` |
 | Alpine fails with a masked browser error | Bare package CDN URL resolves to the wrong bundle | `alpine_cdn_url` contract error and CDN URL tests | Use explicit `/dist/cdn.min.js` URLs or Chirp's Alpine injection | `examples/standalone/freeze_site` |
+| A desktop window asks the network for a script | A template hardcodes an external script URL | `external_asset_url` under `chirp check --profile desktop` | Use a same-origin path, or `managed_assets="bundle"` | `tests/test_managed_assets.py` |
 
 ## Design Digest
 

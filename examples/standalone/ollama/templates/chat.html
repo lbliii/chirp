@@ -390,7 +390,5 @@
 
   {% block empty_response %}
   {% end %}
-  {# Present only after chirp-desktop registers it. A normal python app.py launch keeps the CDN bundle. #}
-  {% if desktop_htmx is defined %}{{ desktop_htmx() | safe }}{% end %}
 </body>
 </html>

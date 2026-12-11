@@ -18,7 +18,7 @@ from typing import Any
 
 from chirp import App
 
-from .assets import prepare_assets
+from .offline import enable_bundled_assets
 from .session import serve_window
 
 
@@ -31,7 +31,7 @@ def serve_headless(app: App, *, started: float | None = None) -> None:
     """
     origin = time.perf_counter() if started is None else started
     import_s = time.perf_counter() - origin
-    prepare_assets(app)
+    enable_bundled_assets(app)
     stop = threading.Event()
 
     def request_stop(_signum: int, _frame: object) -> None:

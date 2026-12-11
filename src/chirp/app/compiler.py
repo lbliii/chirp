@@ -70,8 +70,14 @@ def _collect_builtin_middleware(
         # the inline relaxation is confined to style-src. The @alpinejs/csp build
         # (alpine_csp) needs neither.
         needs_eval = config.alpine and not config.alpine_csp
+        from chirp.app.managed_assets import script_origins
+
         middleware_list.append(
-            CSPNonceMiddleware(unsafe_eval=needs_eval, style_unsafe_inline=needs_eval)
+            CSPNonceMiddleware(
+                unsafe_eval=needs_eval,
+                style_unsafe_inline=needs_eval,
+                script_origins=script_origins(config.managed_assets),
+            )
         )
 
     # HSTS auto-enable in production with TLS
@@ -81,16 +87,13 @@ def _collect_builtin_middleware(
         from chirp.middleware.security_headers import (
             SecurityHeadersConfig,
             SecurityHeadersMiddleware,
+            content_security_policy,
         )
 
         needs_eval = config.alpine and not config.alpine_csp
-        eval_directive = " 'unsafe-eval'" if needs_eval else ""
-        csp = (
-            "default-src 'self'; "
-            "img-src 'self' data:; "
-            f"script-src 'self'{eval_directive}"
-            " https://unpkg.com https://cdn.jsdelivr.net; "
-            "base-uri 'self'; frame-ancestors 'none'; object-src 'none'"
+        csp = content_security_policy(
+            include_script_cdns=config.managed_assets != "bundle",
+            unsafe_eval=needs_eval,
         )
         sec_config = SecurityHeadersConfig(
             strict_transport_security="max-age=63072000; includeSubDomains",
@@ -127,6 +130,9 @@ def _collect_builtin_middleware(
             cache_control="public, max-age=3600",
         )
     )
+    from chirp.app.managed_assets import install_managed_assets
+
+    install_managed_assets(middleware_list, config)
     # Every framework inline-script injection below is registered with a
     # per-request snippet *factory* (``nonce -> snippet``) rather than a fixed
     # string, so each ``<script>`` carries the live CSP nonce when a nonce
@@ -166,9 +172,14 @@ def _collect_builtin_middleware(
         # run under a strict nonce-only CSP without adopting ``alpine_csp=True``.
         alpine_version = config.alpine_version
         alpine_csp = config.alpine_csp
+        from chirp.app.managed_assets import alpine_asset_base
+
+        alpine_base = alpine_asset_base(config.managed_assets)
         middleware_list.append(
             AlpineInject(
-                lambda nonce: alpine_snippet(alpine_version, alpine_csp, nonce=nonce),
+                lambda nonce: alpine_snippet(
+                    alpine_version, alpine_csp, nonce=nonce, asset_base=alpine_base
+                ),
                 full_page_only=True,
             )
         )
@@ -577,10 +588,20 @@ class AppCompiler:
                 HealthCheck("database", check=probe, message="database: probe failed")
             )
 
+        from chirp.app.managed_assets import (
+            require_alpine_bundle,
+            resolved_htmx_asset_prefix,
+            verify_managed_bundle,
+        )
+
+        if self._config.managed_assets == "bundle":
+            verify_managed_bundle()
+            if self._config.alpine:
+                require_alpine_bundle(self._config.alpine_version, csp=self._config.alpine_csp)
         self._runtime.htmx_manifest = compile_htmx_manifest(
             enabled=self._config.htmx,
             version=self._config.htmx_version,
-            asset_prefix=self._config.htmx_asset_prefix,
+            asset_prefix=resolved_htmx_asset_prefix(self._config),
         )
 
         from chirp.server.debug_runtime import build_runtime_debug_wiring
@@ -775,8 +796,12 @@ class AppCompiler:
             )
 
         if self._runtime.kida_env is not None:
+            from chirp.app.managed_assets import layout_htmx2_urls
             from chirp.realtime.sse import _validate_htmx4_sse_target
 
+            core_url, sse_url = layout_htmx2_urls(self._config.managed_assets)
+            self._runtime.kida_env.add_global("__chirp_htmx2_core_url__", core_url)
+            self._runtime.kida_env.add_global("__chirp_htmx2_sse_url__", sse_url)
             self._runtime.kida_env.add_global(
                 "__chirp_htmx_tier__",
                 self._runtime.htmx_manifest.tier,

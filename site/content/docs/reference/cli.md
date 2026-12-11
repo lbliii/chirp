@@ -215,6 +215,8 @@ chirp check myapp:app
   - Compare against a JSON report from an earlier `--json` run.
 * - `--include-info`
   - Include INFO findings in structured JSON/baseline modes.
+* - `--profile NAME`
+  - Optional check profile. `desktop` also reports literal external script URLs. Omit it to keep the default check.
 :::
 
 `--deploy` is the deploy preflight. Some rules — a missing secure-by-default

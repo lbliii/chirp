@@ -59,7 +59,7 @@ the Chirp Desktop README.
 
 | Piece | Where |
 | --- | --- |
-| Import, validate, edit, export | `inspector.py`, `templates/index.html`, local htmx |
+| Import, validate, edit, export | `inspector.py`, `templates/index.html`, Chirp's offline htmx bundle |
 | Save dialog and atomic replace | `desktop.py` |
 | Window lifetime and launch cookie | `chirp_desktop.session.serve_window`, called from `main.py` |
 | Bundle plan | `[tool.chirp-desktop]` in `pyproject.toml` |

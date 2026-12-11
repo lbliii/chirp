@@ -85,6 +85,8 @@ The commonly-set ones:
   - `trusted_proxies` (comma/space-separated)
 * - `CHIRP_HTMX_ASSET_PREFIX`
   - `htmx_asset_prefix` (root-relative directory for managed htmx files)
+* - `CHIRP_MANAGED_ASSETS`
+  - `managed_assets` (`cdn` or `bundle`)
 * - `CHIRP_FEATURE_<NAME>`
   - a `feature_flags` entry (`CHIRP_FEATURE_BETA=true`)
 :::
@@ -275,11 +277,12 @@ wire the secure-by-default stack, see
 | `speculation_rules` | `bool \| str` | `False` | Speculation Rules tier: `False`/`"off"`, `True`/`"conservative"`, `"moderate"`, or `"eager"` |
 | `delegation` | `bool` | `False` | Inject delegated handlers for swapped copy/compare controls |
 | `alpine` | `bool` | `False` | Enable Alpine.js script injection |
-| `alpine_version` | `str` | `"3.15.8"` | Pinned Alpine.js CDN version |
+| `alpine_version` | `str` | `"3.15.8"` | Pinned Alpine.js version |
 | `alpine_csp` | `bool` | `False` | Use the CSP-safe Alpine build |
 | `htmx` | `bool` | `False` | Enable opt-in managed htmx bundle injection |
 | `htmx_version` | `str` | `"4.0.2"` | Exact managed htmx pin. Set `"2.0.10"` for the legacy bundle. |
 | `htmx_asset_prefix` | `str \| None` | `None` | Serve managed package-relative assets from a same-origin directory instead of the CDN. |
+| `managed_assets` | `str` | `"cdn"` | `cdn` keeps today's script URLs. `bundle` serves the pinned htmx and Alpine files from Chirp at `/_chirp/assets/`. |
 ::::{/dropdown}
 
 Enable managed htmx to load the stable v4 bundle.
@@ -300,6 +303,14 @@ directory such as `"/vendor/htmx"`. The manifest then requests
 Serve the pinned package files independently at those paths; their bytes must
 match the hashes associated with the selected managed pin. The default `None`
 continues to load the bundle from the CDN.
+
+`managed_assets="bundle"` is the other local choice. Chirp serves the pinned
+htmx, SSE extension, Alpine, CSP build, and plugin files from the installed
+package at `/_chirp/assets/`, checks each file's sha256 at startup, and omits
+jsDelivr and unpkg from CSP. The default `"cdn"` is unchanged. Setting both
+`bundle` and `htmx_asset_prefix` is a configuration error. `python app.py`
+stays on `"cdn"` unless the app sets the field. A desktop window turns
+`"bundle"` on unless `htmx_asset_prefix` is already set.
 
 ::::{dropdown} Cache & environment
 :icon: database
