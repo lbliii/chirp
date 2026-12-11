@@ -1,6 +1,6 @@
 """Drive the Ollama example inside a bundled macOS window.
 
-Build with ``chirp-desktop build --smoke desktop/checks/ollama_window.py``
+Build with ``perch build --smoke desktop/checks/ollama_window.py``
 and launch the ``.app`` with ``--smoke-test``. This file is not collected by pytest.
 ``CHIRP_DESKTOP_CHECK`` selects the case:
 

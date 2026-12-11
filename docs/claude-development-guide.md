@@ -392,11 +392,12 @@ the [auth metadata rules](../src/chirp/contracts/rules_auth_meta.py) and the
 
 ## Desktop mode
 
-`chirp desktop run` and `chirp desktop build` are the supported way to open a
-Chirp app in a macOS window and to plan a PyInstaller `.app`. The
-implementation lives in `desktop/` (`bengal-chirp-desktop`), versioned with
-Chirp. Configure `[tool.chirp.desktop]` with exactly one of `app` or `entry`.
+`perch run` and `perch build` are the supported way to open a Chirp app in a
+macOS window and to plan a PyInstaller `.app`. `chirp desktop` runs the same
+subcommands. The implementation lives in `desktop/` (`chirp-perch`), versioned
+with Chirp. Configure `[tool.perch]` with exactly one of `app` or `entry`.
 `entry` is for an app that must see the native window, such as a save dialog.
+`[tool.chirp-desktop]` and `[tool.chirp.desktop]` still load and warn.
 `build --dry-run` prints a plan derived from the app's routes, templates, and
 static files. Chirp and Pounce contribute PyInstaller hooks. Kida does not ship
 one yet, so the plan marks a package-level fallback.
@@ -404,7 +405,8 @@ one yet, so the plan marks a package-level fallback.
 Requirements: Python 3.14t and macOS to build or open a `.app`. `build --dry-run`
 runs on other hosts. Unsupported: Windows bundles, Linux bundles, and
 auto-update. Signing and notarization stay in `desktop/RELEASING.md` and are
-not part of `chirp desktop build`. `python app.py` keeps `managed_assets="cdn"`.
+not part of `perch build`. `python app.py` keeps `managed_assets="cdn"`.
+Release tags use `perch-v*`.
 
 Product names are `chirp.packaging.IDENTITY`. Change that object to rename the
 distribution; do not scatter a second copy of the name through Python.

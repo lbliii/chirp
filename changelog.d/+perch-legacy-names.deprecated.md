@@ -1,0 +1,1 @@
+**`chirp-desktop`, `[tool.chirp-desktop]`, and `[tool.chirp.desktop]`** — these names still run or load and print a deprecation warning. They will be removed in the next minor release. Use `perch` and `[tool.perch]`.

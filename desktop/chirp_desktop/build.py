@@ -134,7 +134,7 @@ def plan_bundle(project: Project, smoke: Path | None = None) -> BundlePlan:
 
     derived, extra = _derive(project)
     layers = layer_hooks()
-    work = project.root / "build" / "chirp-desktop" / str(sysconfig.get_config_var("SOABI"))
+    work = project.root / "build" / IDENTITY.command / str(sysconfig.get_config_var("SOABI"))
     output = project.root / "dist" / f"{project.name}.app"
     args = [
         "--name",

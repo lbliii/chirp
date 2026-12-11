@@ -6,7 +6,7 @@ Proposed design. An experimental Swift library is available for applications tha
 
 ## Decision
 
-Keep Chirp Desktop in the Chirp repository as a companion to the web framework. Add a first-party Swift Package for the macOS window host and keep the Python distribution name `bengal-chirp-desktop` for the CLI, verified web assets, and build adapters. Keep core `bengal-chirp` independently installable for web deployment. Apps link the Swift host into their own executable and distribute their own signed bundles.
+Keep Perch in the Chirp repository as a companion to the web framework. Add a first-party Swift Package for the macOS window host and keep the Python distribution name `chirp-perch` for the CLI, verified web assets, and build adapters. Keep core `bengal-chirp` independently installable for web deployment. Apps link the Swift host into their own executable and distribute their own signed bundles.
 
 Use one downstream app with a long-lived service to prove the integration. Use an in-repository sample with a window-owned service to prove that a new app can start from the shared tooling. These are two lifecycles for an existing Chirp HTTP application. The initial release targets macOS on Apple silicon. Select and document the deployment target from the SDK APIs actually used and the downstream support floor before the first preview. Follow-up targets need their own compatibility decisions and testing.
 
@@ -16,7 +16,7 @@ Use one downstream app with a long-lived service to prove the integration. Use a
 | --- | --- |
 | Core Chirp | ASGI routes, templates, forms, streaming, and server-side behavior shared by desktop and browser runs |
 | Chirp Desktop Swift Package | AppKit lifecycle, window settings, WebKit configuration, navigation and message dispatch, close coordination, and a testable host API |
-| Chirp Desktop Python package | `chirp-desktop` CLI, verified htmx assets, existing launch-session helpers, and a build plan for gathering the Python payload and assembling app bundles |
+| Perch Python package | `perch` CLI, verified htmx assets, existing launch-session helpers, and a build plan for gathering the Python payload and assembling app bundles |
 | Application | Product executable, lifecycle selection, trusted service endpoint, privileges it exposes to the page, product UI, bundle identity, signing and release |
 
 Start with a Swift Package inside `desktop` alongside the Python project. A downstream macOS build can depend on a pinned package revision from a Chirp checkout while the interface settles. Keep Python and Swift tooling in one repository so integration fixtures can exercise both sides of a change. The stable in-repo location can be decided before publishing the first supported release.

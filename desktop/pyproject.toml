@@ -3,9 +3,9 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "bengal-chirp-desktop"
+name = "chirp-perch"
 version = "0.12.0"
-description = "Open and package a Chirp app as a macOS window"
+description = "Perch opens and packages a Chirp app as a macOS window"
 readme = "README.md"
 requires-python = ">=3.14"
 license = "MIT"
@@ -19,7 +19,8 @@ dependencies = [
 build = ["pyinstaller==6.22.3"]
 
 [project.scripts]
-chirp-desktop = "chirp_desktop.cli:main"
+perch = "chirp_desktop.cli:main"
+chirp-desktop = "chirp_desktop.cli:deprecated_main"
 
 [tool.setuptools]
 packages = ["chirp_desktop"]

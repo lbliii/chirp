@@ -8,8 +8,8 @@ bearer token. The descriptor token is only for a process that called
 ``connect``.
 
 Not in this module: native focus of an existing window, a frozen ``--service``
-re-exec, idle shutdown, and Unix-socket peer credentials. ``chirp-desktop run``
-still uses the one-window server that stops when that window closes.
+re-exec, idle shutdown, and Unix-socket peer credentials. The one-window
+command still uses the server that stops when that window closes.
 """
 
 from __future__ import annotations
@@ -1119,6 +1119,7 @@ def _proof(token: str, challenge: str) -> bytes:
     return (
         hmac.digest(
             token.encode("ascii"),
+            # Stable MAC domain. Independent of the product command name.
             f"chirp-desktop/{VERSION}/{challenge}".encode("ascii"),
             "sha256",
         )

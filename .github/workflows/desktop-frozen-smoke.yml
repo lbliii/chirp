@@ -1,4 +1,4 @@
-name: Desktop frozen smoke
+name: Perch frozen smoke
 
 # Windowless smoke for a frozen macOS arm64 fixture. Separate from
 # .github/workflows/desktop-macos.yml (signed release pipeline, PR #1109).
@@ -11,7 +11,7 @@ on:
     - cron: "17 7 * * *"
   push:
     tags:
-      - "desktop-v*"
+      - "perch-v*"
   pull_request:
     branches: [main]
     paths:
@@ -75,7 +75,7 @@ jobs:
           PYTHON_GIL: "0"
         run: |
           set -euo pipefail
-          PYTHON_GIL=0 .venv-desktop/bin/chirp-desktop smoke \
+          PYTHON_GIL=0 .venv-desktop/bin/perch smoke \
             --project prototypes/desktop_fixture \
             --output desktop-smoke.json
 

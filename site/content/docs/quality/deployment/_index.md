@@ -19,7 +19,7 @@ cascade:
 Ship a Chirp app and keep it healthy: pick the right server flags, decide what to freeze versus serve live, and harden auth before you go live. Chirp apps run on Pounce, a production ASGI server (see [[docs/quality/deployment/production|Production Deployment]] below).
 
 To run a Chirp HTTP app in a local macOS window, see the
-[[docs/quality/deployment/desktop|Chirp Desktop prototype]].
+[[docs/quality/deployment/desktop|Perch]].
 
 :::{child-cards}
 :::

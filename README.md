@@ -155,7 +155,8 @@ capacity or universal performance. The machine-checked
 [claims ledger](docs/design/public-claims.json) governs public positioning.
 
 To open the same HTTP app in a macOS window, install the
-`bengal-chirp-desktop` distribution from `desktop/` and run `chirp desktop`.
+`chirp-perch` distribution from `desktop/` and run `perch`. `chirp desktop`
+runs the same commands.
 The supported build is free-threaded Python 3.14 on macOS. Windows bundles,
 Linux bundles, and auto-update are not supported. See the
 [desktop guide](https://lbliii.github.io/chirp/docs/quality/deployment/desktop/).

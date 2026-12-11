@@ -12,7 +12,8 @@ def install_message() -> str:
     return (
         f"{IDENTITY.product} is not installed. "
         f"Install {IDENTITY.distribution} from the desktop/ distribution "
-        f"in the Chirp repository, then run `{IDENTITY.cli_group}` again."
+        f"in the Chirp repository, then run `{IDENTITY.command}` "
+        f"or `chirp {IDENTITY.cli_group}` again."
     )
 
 

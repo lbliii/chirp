@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from chirp import App
+from chirp.packaging import IDENTITY
 
 from .offline import enable_bundled_assets
 from .session import serve_window
@@ -55,7 +56,7 @@ def serve_headless(app: App, *, started: float | None = None) -> None:
             }
         )
         _write_stderr(
-            f"chirp-desktop service ready pid={os.getpid()} frozen={frozen} gil_enabled={gil}\n"
+            f"{IDENTITY.command} service ready pid={os.getpid()} frozen={frozen} gil_enabled={gil}\n"
         )
         stop.wait()
 

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Sign, notarize, or ad-hoc sign a Chirp Desktop .app.
+# Sign, notarize, or ad-hoc sign a Perch .app.
 # Secrets and the identity are documented in ../RELEASING.md.
 # Usage:
 #   macos_release.sh decide

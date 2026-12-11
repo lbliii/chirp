@@ -1,19 +1,21 @@
 ---
-title: Chirp Desktop
+title: Perch
 description: Run a Chirp app in a macOS window and build an app bundle.
 draft: false
 weight: 50
 lang: en
 type: doc
 tags: [deployment, desktop, macos, packaging]
-keywords: [chirp-desktop, bengal-chirp-desktop, pywebview, pyinstaller, wkwebview]
+keywords: [perch, chirp-perch, chirp-desktop, pywebview, pyinstaller, wkwebview]
 category: guide
 ---
 
-Chirp Desktop is a supported way to open a Chirp app in a macOS window and to
-package that window as a `.app`. The distribution is `bengal-chirp-desktop`,
-the Python import is `chirp_desktop`, and the commands are `chirp desktop` and
-`chirp-desktop`. The package lives in `desktop/` in the Chirp repository and
+Perch is a supported way to open a Chirp app in a macOS window and to
+package that window as a `.app`. The distribution is `chirp-perch`,
+the Python import is `chirp_desktop`, and the command is `perch`.
+`chirp desktop` runs the same subcommands. `chirp-desktop` still runs them
+and prints a deprecation warning; it will be removed in the next minor
+release. The package lives in `desktop/` in the Chirp repository and
 uses the same version number as `bengal-chirp`. It is not inside the
 `bengal-chirp` wheel. `python app.py` is unchanged and still loads htmx from
 the CDN unless the app sets `managed_assets` itself.
@@ -25,7 +27,7 @@ the CDN unless the app sets `managed_assets` itself.
 - `pywebview` 6.2.1, installed with the desktop distribution
 - PyInstaller 6.22.3, the `build` extra, only when you produce a bundle
 
-`chirp desktop build --dry-run` prints the plan on any host, including Linux.
+`perch build --dry-run` prints the plan on any host, including Linux.
 It does not write a bundle.
 
 ## Unsupported
@@ -36,7 +38,7 @@ It does not write a bundle.
 - Mac App Store submission
 
 Signing and notarization are a separate macOS release script in
-`desktop/RELEASING.md`. `chirp desktop build` does not sign the bundle.
+`desktop/RELEASING.md`. `perch build` does not sign the bundle.
 
 ## Install
 
@@ -54,7 +56,7 @@ uv pip install --python .venv-desktop/bin/python \
 Exactly one of `app` or `entry`:
 
 ```toml
-[tool.chirp.desktop]
+[tool.perch]
 app = "app:app"
 name = "My App"
 bundle-id = "com.example.myapp"
@@ -66,25 +68,28 @@ escape hatch for an application that must see the native window, such as the
 CSV inspector's save dialog:
 
 ```toml
-[tool.chirp.desktop]
+[tool.perch]
 entry = "main:main"
 name = "My App"
 bundle-id = "com.example.myapp"
 ```
 
-`[tool.chirp-desktop]` is still accepted. Set only one of the two tables.
+`[tool.chirp-desktop]` and `[tool.chirp.desktop]` are still accepted and print
+a deprecation warning. Set only one table. They will be removed in the next
+minor release.
 A desktop launch sets `managed_assets="bundle"` unless the app already set
 `htmx_asset_prefix`.
 
 ## Commands
 
 ```bash
-chirp desktop run --project examples/standalone/ollama
-chirp desktop build --project examples/standalone/ollama --dry-run
-chirp desktop build --project prototypes/csv_inspector --dry-run
+perch run --project examples/standalone/ollama
+perch build --project examples/standalone/ollama --dry-run
+perch build --project prototypes/csv_inspector --dry-run
 ```
 
-`chirp-desktop` is the same command surface. `run` listens on `127.0.0.1` and
+`chirp desktop` is the same command surface. `chirp-desktop` still runs and
+prints a deprecation warning. `run` listens on `127.0.0.1` and
 an OS-assigned port, then opens one window. `build --dry-run` prints the
 PyInstaller arguments. The plan reads the app's routes, template directories,
 and static directory. Chirp's hook collects the framework. Pounce's hook
@@ -98,8 +103,10 @@ project tables live next to each app.
 ## Experimental Swift host
 
 The `ChirpDesktopHost` Swift package in `desktop/` can open a loopback URL in
-WKWebView. Your app owns the service, authentication, and the signed bundle.
-The Python commands above still use PyWebView and PyInstaller. On macOS:
+WKWebView. Downstream apps, including Sunwell, pin a `perch-v*` tag and add
+`desktop/` as a local package. Your app owns the service, authentication, and
+the signed bundle. The Python commands above still use PyWebView and
+PyInstaller. On macOS:
 
 ```sh
 swift test --package-path desktop

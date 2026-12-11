@@ -1,8 +1,8 @@
 # Frozen-smoke fixture. It is not a separate installable project.
 # From a Mac with the free-threaded build:
-#   chirp-desktop smoke --project prototypes/desktop_fixture
+#   perch smoke --project prototypes/desktop_fixture
 
-[tool.chirp.desktop]
+[tool.perch]
 app = "app:app"
 name = "Chirp Desktop Smoke"
 bundle-id = "dev.chirp.desktop-smoke"

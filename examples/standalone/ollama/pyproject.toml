@@ -1,9 +1,9 @@
 # Desktop packaging for this example. It is not a separate installable project.
-# From a Chirp checkout with the desktop prototype on PYTHONPATH:
-#   chirp-desktop run --project examples/standalone/ollama
-#   chirp-desktop build --project examples/standalone/ollama --dry-run
+# From a Chirp checkout with Perch on PYTHONPATH:
+#   perch run --project examples/standalone/ollama
+#   perch build --project examples/standalone/ollama --dry-run
 
-[tool.chirp.desktop]
+[tool.perch]
 app = "app:app"
 name = "Chirp Ollama Chat"
 bundle-id = "dev.chirp.ollama-chat"

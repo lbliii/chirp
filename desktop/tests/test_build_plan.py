@@ -5,6 +5,7 @@ from __future__ import annotations
 import ast
 import struct
 import sys
+import warnings
 import zlib
 from itertools import pairwise
 from pathlib import Path
@@ -155,7 +156,7 @@ def test_icon_must_be_a_1024_png_inside_the_project(tmp_path: Path) -> None:
     tiny.write_bytes(_png(16, 16))
     (tmp_path / "pyproject.toml").write_text(
         """
-[tool.chirp.desktop]
+[tool.perch]
 app = "app:app"
 name = "Notes"
 bundle-id = "com.example.notes"
@@ -167,7 +168,7 @@ icon = "icon.png"
         read_project(tmp_path)
     (tmp_path / "pyproject.toml").write_text(
         """
-[tool.chirp.desktop]
+[tool.perch]
 app = "app:app"
 name = "Notes"
 bundle-id = "com.example.notes"
@@ -210,7 +211,7 @@ def test_dry_run_prints_the_plan_without_pyinstaller(capsys: pytest.CaptureFixtu
 def test_rejects_a_project_that_escapes_its_directory(tmp_path: Path) -> None:
     (tmp_path / "pyproject.toml").write_text(
         """
-[tool.chirp.desktop]
+[tool.perch]
 app = "app:app"
 name = "Notes"
 bundle-id = "com.example.notes"
@@ -225,7 +226,7 @@ resources = ["../secrets"]
 def test_rejects_both_targets_and_a_bad_bundle_id(tmp_path: Path) -> None:
     (tmp_path / "pyproject.toml").write_text(
         """
-[tool.chirp.desktop]
+[tool.perch]
 app = "app:app"
 entry = "main:main"
 name = "Notes"
@@ -237,7 +238,7 @@ bundle-id = "not a bundle"
         read_project(tmp_path)
     (tmp_path / "pyproject.toml").write_text(
         """
-[tool.chirp.desktop]
+[tool.perch]
 app = "app:app"
 name = "Notes"
 bundle-id = "notes"
@@ -293,7 +294,7 @@ def test_entry_escape_hatch_is_not_called(tmp_path: Path) -> None:
     )
     (tmp_path / "pyproject.toml").write_text(
         """
-[tool.chirp.desktop]
+[tool.perch]
 entry = "main:main"
 name = "Notes"
 bundle-id = "com.example.notes"
@@ -309,21 +310,55 @@ bundle-id = "com.example.notes"
     assert "RuntimeError" not in plan.format()
 
 
-def test_legacy_config_table_still_loads(tmp_path: Path) -> None:
-    (tmp_path / "pyproject.toml").write_text(
-        """
-[tool.chirp-desktop]
+def _notes_table(table: str) -> str:
+    return f"""
+{table}
 entry = "main:main"
 name = "Notes"
 bundle-id = "com.example.notes"
-""".strip(),
+""".strip()
+
+
+@pytest.mark.issue(1127)
+def test_perch_config_table_does_not_warn(tmp_path: Path) -> None:
+    (tmp_path / "pyproject.toml").write_text(_notes_table("[tool.perch]"), encoding="utf-8")
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", DeprecationWarning)
+        project = read_project(tmp_path)
+    assert project.kind == "entry"
+    assert project.name == "Notes"
+
+
+@pytest.mark.issue(1127)
+@pytest.mark.parametrize(
+    "table",
+    ["[tool.chirp-desktop]", "[tool.chirp.desktop]"],
+)
+def test_deprecated_config_tables_warn(
+    tmp_path: Path, table: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (tmp_path / "pyproject.toml").write_text(_notes_table(table), encoding="utf-8")
+    with pytest.warns(DeprecationWarning, match="is deprecated") as recorded:
+        project = read_project(tmp_path)
+    message = str(recorded[0].message)
+    assert table in message
+    assert "[tool.perch]" in message
+    assert table in capsys.readouterr().err
+    assert project.kind == "entry"
+    assert project.name == "Notes"
+
+
+def test_legacy_config_table_still_loads(tmp_path: Path) -> None:
+    (tmp_path / "pyproject.toml").write_text(
+        _notes_table("[tool.chirp-desktop]"),
         encoding="utf-8",
     )
-    project = read_project(tmp_path)
+    with pytest.warns(DeprecationWarning, match=r"\[tool\.chirp-desktop\]"):
+        project = read_project(tmp_path)
     assert project.kind == "entry"
     assert project.name == "Notes"
     both = """
-[tool.chirp.desktop]
+[tool.perch]
 entry = "main:main"
 name = "Notes"
 bundle-id = "com.example.notes"
@@ -334,8 +369,10 @@ name = "Other"
 bundle-id = "com.example.other"
 """
     (tmp_path / "pyproject.toml").write_text(both.strip(), encoding="utf-8")
-    with pytest.raises(ValueError, match="only one"):
-        read_project(tmp_path)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", DeprecationWarning)
+        with pytest.raises(ValueError, match="only one"):
+            read_project(tmp_path)
 
 
 def test_app_plan_adds_template_and_static_dirs_from_the_app(tmp_path: Path) -> None:
@@ -356,7 +393,7 @@ def test_app_plan_adds_template_and_static_dirs_from_the_app(tmp_path: Path) -> 
     )
     (tmp_path / "pyproject.toml").write_text(
         """
-[tool.chirp.desktop]
+[tool.perch]
 app = "app:app"
 name = "Notes"
 bundle-id = "com.example.notes"
