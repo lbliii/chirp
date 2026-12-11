@@ -275,6 +275,10 @@ invalid-method-override = "ignore"
 # =============================================================================
 
 [tool.pytest.ini_options]
+# Dependency migration warnings are gated by scripts/dependency_warning_budget.toml
+# (issue #918), not by a global filterwarnings ignore/error. A blanket filter
+# would hide Chirp's own warnings. Optional compatibility allowances are
+# applied by tests/dependency_warning_plugin.py for the active lane only.
 testpaths = ["tests", "examples", "prototypes", "desktop"]
 pythonpath = ["src", "desktop"]
 asyncio_mode = "auto"
