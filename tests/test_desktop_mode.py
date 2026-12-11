@@ -18,6 +18,7 @@ from scripts.check_desktop_public_imports import check_desktop
 _ROOT = Path(__file__).resolve().parents[1]
 
 
+@pytest.mark.issue(1104)
 def test_desktop_package_matches_chirp_version_and_identity() -> None:
     root = tomllib.loads((_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     desktop = tomllib.loads((_ROOT / "desktop" / "pyproject.toml").read_text(encoding="utf-8"))
@@ -27,10 +28,12 @@ def test_desktop_package_matches_chirp_version_and_identity() -> None:
     assert IDENTITY.distribution in install_message()
 
 
+@pytest.mark.issue(1104)
 def test_desktop_package_imports_only_public_chirp_modules() -> None:
     assert check_desktop() == []
 
 
+@pytest.mark.issue(1104)
 def test_chirp_desktop_build_dry_run_prints_the_app_plan(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -84,6 +87,7 @@ def test_missing_desktop_package_names_the_distribution(monkeypatch: pytest.Monk
         load_desktop_main()
 
 
+@pytest.mark.issue(1104)
 def test_chirp_desktop_cli_dry_run_matches_the_package_command() -> None:
     env = os.environ.copy()
     env["PYTHONPATH"] = os.pathsep.join(

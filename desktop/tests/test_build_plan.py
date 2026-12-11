@@ -256,6 +256,7 @@ def test_missing_verify_is_rejected(tmp_path: Path) -> None:
         plan_bundle(project, script)
 
 
+@pytest.mark.issue(1104)
 def test_dry_run_uses_layer_hooks_and_marks_a_missing_hook() -> None:
     """Kida does not ship a hook. Pounce does. Chirp's hook is in this repo."""
     plan = plan_bundle(read_project(OLLAMA))
@@ -284,6 +285,7 @@ def test_dry_run_uses_layer_hooks_and_marks_a_missing_hook() -> None:
     assert ("--copy-metadata", "bengal-pounce") not in pairs
 
 
+@pytest.mark.issue(1104)
 def test_entry_escape_hatch_is_not_called(tmp_path: Path) -> None:
     (tmp_path / "main.py").write_text(
         "def main():\n    raise RuntimeError('planning must not call the entry point')\n",
