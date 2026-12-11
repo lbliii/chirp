@@ -249,7 +249,6 @@ def test_scaffold_agent_context_is_schema_valid_and_redacted(
     _assert_context_shape(payload)
     _assert_public_text(payload, _SECRET, "change-me-before-deploying")
     assert payload["versions"] == _versions_without_schema(version_document())
-    assert payload["component_snippets"] == "unavailable"
     assert payload["truncated"] is False
     roots = {(row["id"], row["path"]) for row in payload["template_roots"]}
     assert ("app", "pages") in roots
@@ -257,11 +256,10 @@ def test_scaffold_agent_context_is_schema_valid_and_redacted(
     panel = _component(payload, "panel")
     assert panel["root"] == "app"
     assert panel["template"] == "components/chrome/panel.html"
-    assert panel["import"] is None
-    assert panel["call"] is None
-    assert panel["snippets"] == "unavailable"
+    _assert_row_snippets(panel, payload)
     assert [param["name"] for param in panel["params"]] == ["title", "heading_id"]
-    assert list(panel) == [*_ROW_KEYS, "snippets"]
+    expected_keys = list(_ROW_KEYS) if "snippets" not in panel else [*_ROW_KEYS, "snippets"]
+    assert list(panel) == expected_keys
 
 
 @pytest.mark.issue(1111)
@@ -322,8 +320,8 @@ def test_app_and_chirp_ui_components_keep_distinct_roots(tmp_path: Path) -> None
         (row["id"], row["path"]) for row in payload["template_roots"]
     }
     assert panel["root"] != button["root"]
-    assert panel["snippets"] == "unavailable"
-    assert button["snippets"] == "unavailable"
+    _assert_row_snippets(panel, payload)
+    _assert_row_snippets(button, payload)
 
 
 @pytest.mark.issue(1111)
@@ -471,6 +469,24 @@ def _assert_context_shape(payload: dict[str, Any]) -> None:
         (row["root"], row["template"], row["name"], row["lineno"]) for row in payload["components"]
     ]
     assert order == sorted(order)
+
+
+def _assert_row_snippets(row: dict[str, Any], payload: dict[str, Any]) -> None:
+    """Rows follow the installed Kida catalog: snippets from Kida 0.13.1, else unavailable."""
+    from chirp.cli._agent_context import catalog_exposes_snippets
+
+    if catalog_exposes_snippets():
+        assert payload["component_snippets"] == "kida"
+        assert "snippets" not in row
+        assert isinstance(row["import"], str)
+        assert row["import"]
+        assert isinstance(row["call"], str)
+        assert row["call"]
+    else:
+        assert payload["component_snippets"] == "unavailable"
+        assert row["import"] is None
+        assert row["call"] is None
+        assert row["snippets"] == "unavailable"
 
 
 def _component(
