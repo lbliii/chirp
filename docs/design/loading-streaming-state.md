@@ -270,7 +270,7 @@ can later feed first-token latency. This primitive does not read it.
 
 ## Out of scope
 
-- Editing `examples/standalone/ollama` or `prototypes/chirp_desktop`
+- Editing `examples/standalone/ollama` or `desktop`
   while #1109 is open.
 - A cancel implementation (#939).
 - Token cost (#937) and persistent conversations (#778).

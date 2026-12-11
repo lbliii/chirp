@@ -16,7 +16,7 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/desktop-frozen-smoke.yml"
-      - "prototypes/chirp_desktop/**"
+      - "desktop/**"
       - "prototypes/desktop_fixture/**"
       - "pyproject.toml"
       - "uv.lock"
@@ -62,7 +62,7 @@ jobs:
           uv venv --python 3.14t .venv-desktop
           uv pip install --python .venv-desktop/bin/python \
             -e '.[sessions]' \
-            -e 'prototypes/chirp_desktop[build]'
+            -e 'desktop[build]'
           PYTHON_GIL=0 .venv-desktop/bin/python - <<'PY'
           import sys
           import sysconfig

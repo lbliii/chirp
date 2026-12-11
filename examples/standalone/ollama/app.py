@@ -16,7 +16,7 @@ Run:
     python app.py       # in another
 
 The index page names the command to run when Ollama is unreachable or has no
-models. A macOS window uses the same app object; see prototypes/chirp_desktop.
+models. A macOS window uses the same app object; see desktop/README.md.
 """
 
 import contextvars

@@ -27,6 +27,16 @@ _HELP_HEADINGS = {
     ("makemigrations",): "chirp makemigrations - Auto-generate schema migration from SQL diff",
     ("migrate",): "chirp migrate - Apply pending schema migrations (one-shot deploy job)",
     ("shapes-codegen",): "chirp shapes-codegen - Suggest @shape decorators and audit Shape drift",
+    ("desktop",): "chirp desktop - Open and package a Chirp app as a macOS window",
+    ("desktop", "run"): "chirp desktop run - Open the configured Chirp app in a local window.",
+    (
+        "desktop",
+        "build",
+    ): "chirp desktop build - Bundle the configured Chirp app as a macOS .app.",
+    (
+        "desktop",
+        "smoke",
+    ): "chirp desktop smoke - Build a macOS arm64 .app and run the windowless frozen smoke.",
     ("skill",): "chirp skill - Skill authoring and publish-oracle gates",
     (
         "skill",
@@ -48,6 +58,7 @@ _POSITIONALS = {
     "makemigrations": (),
     "migrate": (),
     "shapes-codegen": ("path",),
+    "desktop": (),
     "skill": (),
 }
 
@@ -95,6 +106,10 @@ _FLAGS = {
     "makemigrations": ("--db", "--schema", "--migrations-dir"),
     "migrate": ("--db", "--migrations-dir"),
     "shapes-codegen": ("--dry-run", "--audit", "--migrations"),
+    "desktop": (),
+    "desktop.run": ("--project",),
+    "desktop.build": ("--project", "--dry-run", "--smoke", "--icon"),
+    "desktop.smoke": ("--project", "--output"),
     "skill.publish": (
         "--corpus",
         "--fixture",

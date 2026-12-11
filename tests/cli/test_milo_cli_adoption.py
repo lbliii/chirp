@@ -54,6 +54,9 @@ def test_agent_surfaces_use_an_explicit_read_only_allowlist() -> None:
     exposed = {"check", "diff", "routes", "inspect"}
 
     assert len(cli.commands) == 12
+    assert set(cli.groups) == {"skill", "desktop"}
+    assert set(cli.groups["desktop"].commands) == {"run", "build", "smoke"}
+    assert all(command.surfaces == ("cli",) for command in cli.groups["desktop"].commands.values())
     assert "skill" in cli.groups
     assert set(cli.groups["skill"].commands) == {"publish"}
     assert cli.groups["skill"].commands["publish"].surfaces == ("cli",)

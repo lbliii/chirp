@@ -11,7 +11,9 @@ import sys
 import tomllib
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
+
+from chirp.packaging import IDENTITY
 
 _PACKAGE_RESOURCE = "package:"
 _CONFIG_KEYS = frozenset({"app", "entry", "name", "bundle-id", "resources", "icon"})
@@ -28,7 +30,7 @@ class Resource:
 
 @dataclass(frozen=True, slots=True)
 class Project:
-    """The ``[tool.chirp-desktop]`` table for one app."""
+    """The documented ``[tool.chirp.desktop]`` table for one app."""
 
     root: Path
     kind: Literal["app", "entry"]
@@ -41,21 +43,18 @@ class Project:
 
 
 def read_project(directory: Path) -> Project:
-    """Load and validate ``[tool.chirp-desktop]`` from ``directory/pyproject.toml``."""
+    """Load and validate the desktop table from ``directory/pyproject.toml``."""
     root = directory.resolve()
     manifest = root / "pyproject.toml"
     try:
         with manifest.open("rb") as stream:
-            config = tomllib.load(stream).get("tool", {}).get("chirp-desktop")
+            document = tomllib.load(stream)
     except FileNotFoundError as exc:
-        raise ValueError(f"Add [tool.chirp-desktop] to {manifest}.") from exc
+        raise ValueError(f"Add {IDENTITY.config_table} to {manifest}.") from exc
     except tomllib.TOMLDecodeError as exc:
         raise ValueError(f"{manifest} is not valid TOML.") from exc
-    if config is None:
-        raise ValueError(f"Add [tool.chirp-desktop] to {manifest}.")
-    if not isinstance(config, dict):
-        raise TypeError(f"[tool.chirp-desktop] must be a TOML table in {manifest}.")
-    unknown = config.keys() - _CONFIG_KEYS
+    config = _desktop_table(document, manifest)
+    unknown = set(config) - _CONFIG_KEYS
     if unknown:
         names = ", ".join(sorted(unknown))
         raise ValueError(f"Unknown desktop setting in {manifest}: {names}.")
@@ -88,8 +87,29 @@ def read_project(directory: Path) -> Project:
     return Project(root, kind, module, attribute, name, bundle_id, resources, icon)
 
 
+def _desktop_table(document: dict[str, Any], manifest: Path) -> dict[str, Any]:
+    """Read ``[tool.chirp.desktop]``, or the legacy ``[tool.chirp-desktop]`` table."""
+    tool = document.get("tool", {})
+    if not isinstance(tool, dict):
+        raise TypeError(f"[tool] must be a TOML table in {manifest}.")
+    parent = tool.get(IDENTITY.config_parent)
+    modern = parent.get(IDENTITY.config_child) if isinstance(parent, dict) else None
+    legacy = tool.get(IDENTITY.legacy_config_key)
+    if modern is not None and legacy is not None:
+        raise ValueError(
+            f"Set only one of {IDENTITY.config_table} or {IDENTITY.legacy_config_table} in {manifest}."
+        )
+    config = modern if modern is not None else legacy
+    if config is None:
+        raise ValueError(f"Add {IDENTITY.config_table} to {manifest}.")
+    if not isinstance(config, dict):
+        table = IDENTITY.config_table if modern is not None else IDENTITY.legacy_config_table
+        raise TypeError(f"{table} must be a TOML table in {manifest}.")
+    return config
+
+
 def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(prog="chirp-desktop")
+    parser = argparse.ArgumentParser(prog=IDENTITY.command)
     subcommands = parser.add_subparsers(dest="action", required=True)
     run = subcommands.add_parser("run", help="Open the configured Chirp app in a local window.")
     build = subcommands.add_parser("build", help="Bundle the configured Chirp app as a macOS .app.")
@@ -150,11 +170,11 @@ def main(argv: list[str] | None = None) -> None:
                 run_frozen_smoke(project, args.output)
             except SmokeError as exc:
                 note_failure(exc)
-                parser.exit(1, f"chirp-desktop: {exc}\n")
+                parser.exit(1, f"{IDENTITY.command}: {exc}\n")
             return
         _run(project)
     except (OSError, ValueError, TypeError, ImportError, AttributeError) as exc:
-        parser.exit(1, f"chirp-desktop: {exc}\n")
+        parser.exit(1, f"{IDENTITY.command}: {exc}\n")
 
 
 def _run(project: Project) -> None:

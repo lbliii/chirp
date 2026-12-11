@@ -3,7 +3,7 @@
 #   chirp-desktop run --project examples/standalone/ollama
 #   chirp-desktop build --project examples/standalone/ollama --dry-run
 
-[tool.chirp-desktop]
+[tool.chirp.desktop]
 app = "app:app"
 name = "Chirp Ollama Chat"
 bundle-id = "dev.chirp.ollama-chat"

@@ -156,6 +156,11 @@ invoke = "uv run python scripts/check_internal_imports.py"
 location = "scripts/check_internal_imports.py"
 proof_contains = "internal_import_baseline.json"
 
+[check.desktop-public-imports]
+invoke = "uv run python scripts/check_desktop_public_imports.py"
+location = "scripts/check_desktop_public_imports.py"
+proof_contains = "Desktop package imports only public chirp modules."
+
 [check.internal-suite]
 invoke = "uv run pytest tests/test_asgi.py tests/test_invoke_plan.py tests/test_headers.py -q"
 location = "tests/test_invoke_plan.py"
@@ -553,16 +558,27 @@ edges = [{ to = "root", type = "prioritizes", what = "future work" }, { to = "do
 
 [[steward]]
 id = "chirp_desktop"
-path = "prototypes/chirp_desktop/AGENTS.md"
-point_of_view = "Keep the macOS desktop prototype buildable from an editable install and releasable as a signed, notarized app."
+path = "desktop/AGENTS.md"
+point_of_view = "Keep the supported macOS desktop distribution buildable from an editable install and releasable as a signed app."
 guardrails = [
-  "PyInstaller plans pass the chirp_desktop source tree and collect its submodules so a PEP 660 editable install is frozen.",
-  "Signing, notarization, the Developer ID identity, and secret names live in prototypes/chirp_desktop/RELEASING.md. Do not copy secret values into the repo.",
+  "PyInstaller plans pass the chirp_desktop source tree and take Chirp, Kida, and Pounce collection from each layer's hook.",
+  "Signing, notarization, the Developer ID identity, and secret names live in desktop/RELEASING.md. Do not copy secret values into the repo.",
 ]
-owns.code = ["prototypes/chirp_desktop/"]
-owns.tests = ["prototypes/chirp_desktop/tests/"]
-owns.docs = ["prototypes/chirp_desktop/README.md", "prototypes/chirp_desktop/RELEASING.md"]
+owns.code = ["desktop/"]
+owns.tests = ["desktop/tests/"]
+owns.docs = ["desktop/README.md", "desktop/RELEASING.md"]
 edges = [{ to = "examples", type = "packages", what = "Ollama chat window" }]
+
+[[steward]]
+id = "pyinstaller_hook"
+path = "src/chirp/__pyinstaller/AGENTS.md"
+point_of_view = "Keep Chirp's frozen-app hook derived from the installed package."
+guardrails = [
+  "Collect Chirp with PyInstaller's helpers. Do not hand-list Chirp modules.",
+]
+owns.code = ["src/chirp/__pyinstaller/"]
+owns.tests = ["desktop/tests/test_build_plan.py"]
+owns.docs = ["docs/public-api.md"]
 
 [[invariant]]
 id = "root-public-surface"
@@ -998,10 +1014,18 @@ severity = "P1"
 verification = "none"
 
 [[invariant]]
+id = "desktop-public-imports"
+steward = "chirp_desktop"
+statement = "The desktop distribution imports only Chirp's public surface."
+severity = "P0"
+verification = "machine"
+enforced_by = "desktop-public-imports"
+
+[[invariant]]
 id = "desktop-release-identity"
 steward = "chirp_desktop"
 statement = "macOS desktop releases sign with the documented Developer ID identity and notarize only when the release secrets are present."
 severity = "P1"
 verification = "manual"
-evidence_file = "prototypes/chirp_desktop/RELEASING.md"
+evidence_file = "desktop/RELEASING.md"
 anchor = "Developer ID Application: Lawrence Lane (P7MTH6R43K)"

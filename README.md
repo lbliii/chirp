@@ -154,8 +154,11 @@ They describe only the captured environment. They do not promise production
 capacity or universal performance. The machine-checked
 [claims ledger](docs/design/public-claims.json) governs public positioning.
 
-To open the same HTTP app in a macOS window, try the separately installable
-[Chirp Desktop prototype](https://lbliii.github.io/chirp/docs/quality/deployment/desktop/).
+To open the same HTTP app in a macOS window, install the
+`bengal-chirp-desktop` distribution from `desktop/` and run `chirp desktop`.
+The supported build is free-threaded Python 3.14 on macOS. Windows bundles,
+Linux bundles, and auto-update are not supported. See the
+[desktop guide](https://lbliii.github.io/chirp/docs/quality/deployment/desktop/).
 
 ### Experimental HTTP QUERY
 

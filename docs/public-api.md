@@ -67,6 +67,12 @@ the field from the environment.
 <code>app.check(profile="desktop")</code> and <code>chirp check --profile desktop</code>
 report literal external script URLs in templates. The default check does not.
 
+<code>chirp desktop run</code> and <code>chirp desktop build</code> open and
+package that app on macOS. They read <code>[tool.chirp.desktop]</code>.
+<code>entry</code> is the escape hatch for an app that owns the native window.
+The legacy <code>[tool.chirp-desktop]</code> table is still accepted.
+<code>python app.py</code> keeps <code>managed_assets="cdn"</code>.
+
 `Response.with_hx_trigger_after_swap()` and
 `Response.with_hx_trigger_after_settle()` remain public htmx 2/generic wire
 builders with unchanged encoding and merge behavior. Managed htmx 4
@@ -174,6 +180,7 @@ Their qualified import paths are supported provisionally:
 | `chirp.skill` | `Envelope`, `sign_envelope`, `verify_envelope`, `Skill`, `SkillContractRecord`, `use_skill`, `Manifest`, `assemble_manifest`, `compute_content_digest`, `SkillRegistry`, `mount_skills`, `DEFAULT_DISCOVERY_PATH`, `DEFAULT_INVOCATION_LOG_PATH`, `mount_console`, `DEFAULT_CONSOLE_PATH`, `ReliabilityScore`, `ReliabilityStore`, `EnvKeystore`, `KeyStatus`, `KEY_STATUS_TOOL`, `SecretLeakError`, `assert_no_secret_leak`, `register_key_status_tool` | Signed skill-tool results with Ed25519 sign/verify; negotiate() emits the wire JSON. Tool handlers are wrapped on mount onto the app MCP registry. use_skill registers the skill as a freeze domain (milo register_domain precedent); at app.freeze() the immutable Manifest is finalized with a content_digest over tool schemas + template sources + public key. `@skill.tool(..., scopes=(...))` enforces AuthSpec(scopes=...) via enforce_auth (declare scopes with app.register_scope). SkillRegistry / mount_skills store skills by name, mount each via use_skill onto one aggregated `/mcp`, register a discovery route (default `/skills`) that lists manifests as JSON, and by default bridge `ToolEventBus` into a live invocation-log `EventStream` at `/invocations/live` (`invocation_log_path=None` disables). Console mount adds hypermedia browse + skill detail pages (Page/Fragment) showing manifest, contract summary, and smoke reliability score; the detail live-log hook sse-connects to the invocation log when mounted. EnvKeystore resolves provider keys from env by name (manifest declares names only); `key-status` reports presence without values and runs a leak guard so secrets never enter Envelope/MCP responses — wire into the console via `EnvKeystore.as_key_status_fn()`. Peer dep: optional `chirp[skill]` (`cryptography`). |
 | `chirp.skill.smoke` | `CorpusPrompt`, `score_answer`, `run_smoke`, `make_fixture_skill`, `FIXTURE_CORPUS` | Publish-oracle smoke harness: golden NL corpus per tool + faithful-answer scorer (Agentic-COBOL). Refusal / capability-catalog / section-skip answers fail. Not re-exported from top-level `chirp`. |
 | `chirp.skill.publish` | `run_publish_gate`, `PublishReceipt`, `StageResult`, `format_publish_receipt` | Publish gate: always runs check + freeze + smoke and emits a pass/fail receipt; any failing stage blocks publish. CLI: `chirp skill publish`. No registry upload. Not re-exported from top-level `chirp`. |
+| `chirp.packaging` | `IDENTITY`, `DesktopIdentity`, `collect_bundle`, `BundleInputs`, `BundleRoute` | Desktop distribution names and the routes, template directories, and static directory a desktop build reads from an `App`. `IDENTITY` is the single name record for the sibling distribution. Not re-exported from top-level `chirp`. Importing `chirp` does not load this module. |
 Milo 0.4.1 is already a bounded direct Chirp dependency; this adapter does not
 add an optional extra. Importing `chirp` or `chirp.ext` does not load the
 adapter-side Milo API. Callers attach `MCPAppToolMeta` when registering the

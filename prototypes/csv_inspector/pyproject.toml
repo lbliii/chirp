@@ -1,7 +1,7 @@
 # Desktop packaging for the CSV inspector. The entry point owns the save dialog,
 # so this project uses `entry` rather than the generic `app` window host.
 
-[tool.chirp-desktop]
+[tool.chirp.desktop]
 entry = "main:main"
 name = "Chirp CSV Inspector"
 bundle-id = "dev.chirp.csv-inspector"

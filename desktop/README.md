@@ -1,16 +1,19 @@
 # Chirp Desktop
 
-Prototype companion for opening an existing Chirp app in a macOS window and
-packaging that window as a double-clickable `.app`. It is not part of the
-`bengal-chirp` wheel and it does not change `src/chirp`.
+Supported way to open an existing Chirp app in a macOS window and package that
+window as a double-clickable `.app`. The distribution is `bengal-chirp-desktop`
+in this directory. It is versioned with Chirp and is not inside the
+`bengal-chirp` wheel. `python app.py` is unchanged.
 
-The package name is `bengal-chirp-desktop`. The command is `chirp-desktop`.
-The Ollama example's window is named **Chirp Ollama Chat**. A separate coding
-workspace called Perch is not this package; see the open questions below.
+The commands are `chirp desktop` and `chirp-desktop`. The import is
+`chirp_desktop`. Those names are one record, `chirp.packaging.IDENTITY`.
+The Ollama example's window is named Chirp Ollama Chat.
 
-PyShip is not used. macOS packaging is a PyInstaller `--windowed` bundle.
-Windows installers stay deferred. Signing, notarization, and the
-`desktop-v*` tag are in [RELEASING.md](RELEASING.md).
+Requirements: free-threaded Python 3.14 and macOS to build or open a `.app`.
+`build --dry-run` runs on any host. Unsupported: Windows bundles, Linux
+bundles, and auto-update. PyShip is not used. macOS packaging is a PyInstaller
+`--windowed` bundle. Signing, notarization, and the `desktop-v*` tag are in
+[RELEASING.md](RELEASING.md). `chirp desktop build` does not sign the bundle.
 
 ## Experimental Swift host
 
@@ -24,7 +27,7 @@ open PyWebView windows and build PyInstaller bundles.
 On macOS, run the origin tests from a Chirp checkout:
 
 ```sh
-swift test --package-path prototypes/chirp_desktop
+swift test --package-path desktop
 ```
 
 ## What a project configures
@@ -32,13 +35,15 @@ swift test --package-path prototypes/chirp_desktop
 Exactly one of `app` or `entry`:
 
 ```toml
-[tool.chirp-desktop]
+[tool.chirp.desktop]
 app = "app:app"            # a Chirp application object
 name = "My App"
 bundle-id = "com.example.myapp"
 resources = ["templates"]  # copied into the bundle next to the app module
 icon = "icon.png"          # 1024x1024 PNG, or an .icns; optional
 ```
+
+`[tool.chirp-desktop]` is still accepted. Set only one of the two tables.
 
 `icon` is a project-relative 1024x1024 PNG or an `.icns` file. On macOS,
 `build` turns a PNG into an `.icns` with `sips` and `iconutil`, passes that
@@ -52,8 +57,8 @@ native window, which is how CSV Inspector presents the macOS save dialog.
 `entry` project; the entry owns `--smoke-test` itself.
 
 A resource is a project-relative file or directory. `package:` reads from this
-package instead. Pinned htmx and Alpine files ship inside `bengal-chirp`, and
-`--collect-data chirp` picks them up. The inspector does not list a separate
+package instead. Pinned htmx and Alpine files ship inside `bengal-chirp`.
+The Chirp PyInstaller hook collects that package data. The inspector does not list a separate
 htmx resource:
 
 ```toml
@@ -66,10 +71,12 @@ From a checkout, with this directory on `PYTHONPATH` (the repo's pytest config
 does that; a Mac build venv should install the package):
 
 ```sh
-chirp-desktop run --project examples/standalone/ollama
-chirp-desktop build --project examples/standalone/ollama --dry-run
-chirp-desktop build --project prototypes/csv_inspector --dry-run
+chirp desktop run --project examples/standalone/ollama
+chirp desktop build --project examples/standalone/ollama --dry-run
+chirp desktop build --project prototypes/csv_inspector --dry-run
 ```
+
+`chirp-desktop` accepts the same arguments.
 
 `run` starts Pounce on `127.0.0.1` and an OS-assigned port, on one async
 worker, and opens the page in a pywebview window. The launch URL is a one-time
@@ -77,8 +84,13 @@ ticket. It sets an HttpOnly `SameSite=Strict` cookie and redirects to `/`.
 Other hosts, a second use of the ticket, and cross-origin writes get 403.
 
 `build --dry-run` prints the PyInstaller arguments and the generated entry
-script. It does not write a bundle and it does not require macOS. `build`
-without `--dry-run` writes `dist/<name>.app` and only runs on Darwin.
+script. It does not write a bundle and it does not require macOS. The plan
+comes from the app's routes, template directories, and static directory, plus
+each layer's PyInstaller hook. Chirp ships `src/chirp/__pyinstaller`. Pounce
+ships its own hook when that package includes one. Kida does not ship a hook
+yet, so the plan marks a fallback that copies Kida's metadata and package data
+without naming Kida's modules. `build` without `--dry-run` writes
+`dist/<name>.app` and only runs on Darwin.
 
 `run` sets `managed_assets="bundle"` unless the app already set
 `htmx_asset_prefix`. Chirp then injects the pinned htmx and Alpine scripts
@@ -102,7 +114,7 @@ test and `window_context` for application-specific setup and cleanup around
 the GUI session. If the service uses Chirp and should stay offline, call
 `chirp_desktop.offline.enable_bundled_assets(app)` before the application
 freezes. That sets `managed_assets="bundle"`. The packaged build already
-collects the files with `--collect-data chirp`.
+collects the files through the Chirp PyInstaller hook.
 
 ## One service for many clients
 
@@ -172,12 +184,13 @@ git checkout <this-branch>
 uv venv --python 3.14t .venv-desktop
 uv pip install --python .venv-desktop/bin/python \
   -e '.[ai,markdown,sessions]' \
-  -e 'prototypes/chirp_desktop[build]'
+  -e 'desktop[build]'
 
 # That -e install is PEP 660. PyInstaller does not follow it on its own.
-# chirp-desktop build passes the chirp_desktop source with --paths, adds
-# --collect-submodules chirp_desktop, and names chirp_desktop.host and
-# chirp_desktop.session as hidden imports. A non-editable install also works.
+# chirp desktop build passes the chirp_desktop source with --paths and
+# collects that package. Chirp, Kida, and Pounce come from each layer's hook,
+# or from a marked package-level fallback when the hook is missing.
+# A non-editable install also works.
 
 # Plan only. Safe anywhere, including this Mac before the long build.
 .venv-desktop/bin/chirp-desktop build \
@@ -202,7 +215,7 @@ not forward variables reliably.
 ```sh
 .venv-desktop/bin/chirp-desktop build \
   --project examples/standalone/ollama \
-  --smoke prototypes/chirp_desktop/checks/ollama_window.py
+  --smoke desktop/checks/ollama_window.py
 
 # Ollama stopped:
 CHIRP_DESKTOP_CHECK=unavailable \
@@ -284,7 +297,7 @@ From a Mac with the free-threaded 3.14 build:
 uv venv --python 3.14t .venv-desktop
 uv pip install --python .venv-desktop/bin/python \
   -e '.[sessions]' \
-  -e 'prototypes/chirp_desktop[build]'
+  -e 'desktop[build]'
 
 .venv-desktop/bin/chirp-desktop smoke \
   --project prototypes/desktop_fixture \
@@ -305,7 +318,7 @@ process spawn, measured by the smoke, and stop when the page body arrives.
 `ditto` zip of the `.app`.
 
 The same service checks, without PyInstaller, are what
-`prototypes/chirp_desktop/tests/test_smoke.py` runs on any platform.
+`desktop/tests/test_smoke.py` runs on any platform.
 `chirp-desktop smoke` itself requires a macOS arm64 free-threaded build,
 because that is the host that produces the `.app`.
 
@@ -349,10 +362,9 @@ because that is the host that produces the `.app`.
 
 ## Open questions
 
-- **Name.** The installable is `bengal-chirp-desktop` and the command is
-  `chirp-desktop`, matching the rest of the Bengal package names. The product
-  words "Chirp Desktop" and the demo name "Perch" are not settled. This branch
-  does not ship Perch. It ships the existing Ollama chat as "Chirp Ollama Chat".
+- **Name.** The supported names are `bengal-chirp-desktop`, `chirp-desktop`,
+  and `chirp desktop`. They live in `chirp.packaging.IDENTITY`. This package
+  ships the existing Ollama chat as Chirp Ollama Chat.
 - **Packaging.** PyInstaller is the Mac build. Signing, notarization, the
   Apple secrets, and the `desktop-v*` tag are in
   [RELEASING.md](RELEASING.md). When those secrets are absent, the workflow

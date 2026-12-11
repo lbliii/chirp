@@ -30,7 +30,7 @@ created from the same API key. A local release is:
 
 ```sh
 IDENTITY="Developer ID Application: Lawrence Lane (P7MTH6R43K)"
-ENTITLEMENTS=prototypes/chirp_desktop/entitlements.plist
+ENTITLEMENTS=desktop/entitlements.plist
 
 # Sign nested Mach-O files deepest-first with the same identity, hardened
 # runtime, and a timestamp, then sign the bundle. `chirp-desktop build`

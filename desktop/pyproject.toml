@@ -4,14 +4,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "bengal-chirp-desktop"
-version = "0.1.0.dev0"
-description = "Prototype: open and package a Chirp app in a macOS window"
+version = "0.12.0"
+description = "Open and package a Chirp app as a macOS window"
 readme = "README.md"
 requires-python = ">=3.14"
 license = "MIT"
 dependencies = [
     # Freeze imports SessionMiddleware while it checks middleware order.
-    "bengal-chirp[sessions]>=0.11.1",
+    "bengal-chirp[sessions]>=0.12.0",
     "pywebview==6.2.1",
 ]
 

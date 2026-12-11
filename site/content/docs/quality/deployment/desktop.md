@@ -1,6 +1,6 @@
 ---
 title: Chirp Desktop
-description: Run a Chirp app in a macOS window and build an app bundle with the desktop prototype.
+description: Run a Chirp app in a macOS window and build an app bundle.
 draft: false
 weight: 50
 lang: en
@@ -10,82 +10,97 @@ keywords: [chirp-desktop, bengal-chirp-desktop, pywebview, pyinstaller, wkwebvie
 category: guide
 ---
 
-Chirp serves the usual HTTP application, including routes, rendered pages, and
-assets. Chirp Desktop is an independently installable companion in
-`prototypes/chirp_desktop` in the Chirp repository. Its distribution name is
-`bengal-chirp-desktop`, its Python import is `chirp_desktop`, and its CLI is
-`chirp-desktop`.
+Chirp Desktop is a supported way to open a Chirp app in a macOS window and to
+package that window as a `.app`. The distribution is `bengal-chirp-desktop`,
+the Python import is `chirp_desktop`, and the commands are `chirp desktop` and
+`chirp-desktop`. The package lives in `desktop/` in the Chirp repository and
+uses the same version number as `bengal-chirp`. It is not inside the
+`bengal-chirp` wheel. `python app.py` is unchanged and still loads htmx from
+the CDN unless the app sets `managed_assets` itself.
 
-The macOS prototype starts the app on a loopback HTTP address and opens it in a
-PyWebView window. The optional build extra uses PyInstaller to package the app
-as a double-clickable `.app`. Each finished app owns its display name, bundle
-identifier, signing and notarization, and application-specific native actions
-such as a save dialog.
+## Requirements
 
-## Install from a pinned revision
+- macOS to build or open a `.app`
+- Free-threaded Python 3.14 (`3.14t`) for the supported build
+- `pywebview` 6.2.1, installed with the desktop distribution
+- PyInstaller 6.22.3, the `build` extra, only when you produce a bundle
 
-On macOS with uv and Python 3.14 or later, use the following `pyproject.toml`
-for an app that exposes `app` in `app.py`. Merge these settings into the
-existing tables if your project already has a manifest. Add any template or
-static directories your app needs to `resources` before building.
+`chirp desktop build --dry-run` prints the plan on any host, including Linux.
+It does not write a bundle.
+
+## Unsupported
+
+- Windows app bundles, including WebView2 packaging
+- Linux app bundles
+- Auto-update
+- Mac App Store submission
+
+Signing and notarization are a separate macOS release script in
+`desktop/RELEASING.md`. `chirp desktop build` does not sign the bundle.
+
+## Install
+
+From a Chirp checkout, with the free-threaded interpreter:
+
+```bash
+uv venv --python 3.14t .venv-desktop
+uv pip install --python .venv-desktop/bin/python \
+  -e '.[sessions]' \
+  -e 'desktop[build]'
+```
+
+## Configure
+
+Exactly one of `app` or `entry`:
 
 ```toml
-[project]
-name = "my-app"
-version = "0.1.0"
-requires-python = ">=3.14"
-dependencies = [
-    "bengal-chirp==0.11.1",
-    "bengal-chirp-desktop[build]==0.1.0.dev0",
-]
-
-[tool.uv.sources]
-bengal-chirp = { git = "https://github.com/lbliii/chirp.git", rev = "3db9d42edf6337d4a3936a98ed85e9ffffeb2299" }
-bengal-chirp-desktop = { git = "https://github.com/lbliii/chirp.git", rev = "3db9d42edf6337d4a3936a98ed85e9ffffeb2299", subdirectory = "prototypes/chirp_desktop" }
-
-[tool.chirp-desktop]
+[tool.chirp.desktop]
 app = "app:app"
+name = "My App"
+bundle-id = "com.example.myapp"
+resources = ["templates"]
+```
+
+`app` opens that Chirp application in the desktop window. `entry` is the
+escape hatch for an application that must see the native window, such as the
+CSV inspector's save dialog:
+
+```toml
+[tool.chirp.desktop]
+entry = "main:main"
 name = "My App"
 bundle-id = "com.example.myapp"
 ```
 
-`[project].dependencies` declares which packages and versions the app needs.
-`[tool.uv.sources]` tells uv where to resolve them. The Git URL points to the
-public repository, `rev` pins the full commit, and `subdirectory` selects the
-desktop package within that checkout. The core package resolves from the root
-of the same commit. uv records the resolved sources and versions in `uv.lock`.
+`[tool.chirp-desktop]` is still accepted. Set only one of the two tables.
+A desktop launch sets `managed_assets="bundle"` unless the app already set
+`htmx_asset_prefix`.
 
-A Git pin gives early adopters a reproducible dependency while the prototype
-evolves. Tools such as pip ignore uv's source table and need their own source
-configuration. Running `pip install bengal-chirp-desktop` against PyPI will
-find no release.
-
-## Open and build
-
-From the app directory, run:
+## Commands
 
 ```bash
-uv sync
-uv run chirp-desktop run --project .
-uv run chirp-desktop build --project . --dry-run
-uv run chirp-desktop build --project .
+chirp desktop run --project examples/standalone/ollama
+chirp desktop build --project examples/standalone/ollama --dry-run
+chirp desktop build --project prototypes/csv_inspector --dry-run
 ```
 
-Close the window opened by `run` before proceeding to the build. The dry run
-prints the bundle plan. The build writes `dist/My App.app`. The build extra can
-be omitted if you only need to open the app locally.
+`chirp-desktop` is the same command surface. `run` listens on `127.0.0.1` and
+an OS-assigned port, then opens one window. `build --dry-run` prints the
+PyInstaller arguments. The plan reads the app's routes, template directories,
+and static directory. Chirp's hook collects the framework. Pounce's hook
+collects the server when that package ships one. Kida does not ship a hook
+yet, so the plan marks a fallback that copies Kida's metadata and package
+data without naming Kida's modules. A real `.app` is written only on macOS.
 
-For configuration details, an entry point that handles native actions, and the
-prototype's current verification coverage, see the
-[Chirp Desktop prototype README](https://github.com/lbliii/chirp/tree/3db9d42edf6337d4a3936a98ed85e9ffffeb2299/prototypes/chirp_desktop).
+The Ollama chat and CSV inspector examples are the two demo apps. Their
+project tables live next to each app.
 
 ## Experimental Swift host
 
-A macOS app can opt into the `ChirpDesktopHost` Swift package from a pinned
-local Chirp checkout. The library opens an app-supplied loopback URL in a
-WKWebView. The app provides its own executable and handles service startup and
-bundle assembly. The `chirp-desktop run` and `chirp-desktop build` commands
-continue to use PyWebView.
+The `ChirpDesktopHost` Swift package in `desktop/` can open a loopback URL in
+WKWebView. Your app owns the service, authentication, and the signed bundle.
+The Python commands above still use PyWebView and PyInstaller. On macOS:
 
-Publishing `bengal-chirp-desktop` separately on PyPI is proposed once the
-consumer contract and release workflow stabilize.
+```sh
+swift test --package-path desktop
+```

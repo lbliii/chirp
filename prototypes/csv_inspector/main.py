@@ -7,8 +7,9 @@ from multiprocessing import freeze_support
 
 import webview
 from chirp_desktop.session import serve_window
-from desktop import save_document
 from inspector import create_app
+
+from desktop import save_document
 
 
 def main() -> None:

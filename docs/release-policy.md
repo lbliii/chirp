@@ -59,6 +59,20 @@ The benchmark artifact is release evidence, not a marketing claim. Public releas
 say "synthetic benchmarks" or "internal regression workloads" unless they are backed by a
 separate production-like benchmark plan.
 
+## Desktop distribution
+
+`desktop/` is the `bengal-chirp-desktop` distribution. Its version is the same
+number as `bengal-chirp` in the root `pyproject.toml`. `make build` writes the
+Chirp sdist and wheel to `dist/` and the desktop sdist and wheel to
+`dist-desktop/`. The release workflow builds both and uploads the desktop
+artifacts separately.
+
+PyPI Trusted Publishing for this repository is registered for `bengal-chirp`
+only. The publish job uploads `dist/` and does not upload `dist-desktop/`.
+Publishing the desktop package waits until that project is registered. The
+package is still part of the release: it is built from the same commit and
+carries the same version.
+
 ## Furatena Compatibility Canary
 
 Published releases also run an advisory downstream canary against repository

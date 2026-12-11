@@ -1,38 +1,78 @@
 """Plan a macOS .app, and build it when the host is Darwin.
 
-``plan_bundle`` is pure: it checks the project and returns the PyInstaller
-arguments and the generated entry script. Linux CI asserts that plan.
-``build_bundle`` writes the entry and runs PyInstaller only on macOS.
+``plan_bundle`` imports an ``app`` project and reads its routes, templates, and
+static directory through ``chirp.packaging``. Chirp's own PyInstaller hook
+collects the framework. Kida and Pounce contribute their hooks when those
+packages ship one. A missing hook becomes a marked fallback, not a handwritten
+list of that layer's modules. Linux CI asserts the plan. ``build_bundle``
+writes the entry and runs PyInstaller only on macOS.
 """
 
 from __future__ import annotations
 
 import ast
+import importlib
 import importlib.util
 import os
 import shutil
 import subprocess
 import sys
 import sysconfig
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal
 
+from chirp.packaging import IDENTITY, collect_bundle
 from chirp_desktop.cli import Project
+from chirp_desktop.offline import bundled_assets_mode
 
-# ``from chirp import App`` is lazy, and an editable install does not put a
-# normal file on PyInstaller's module graph. These names are what the
-# windowless ``--service`` entry imports while the fixture renders.
-_SERVICE_HIDDEN_IMPORTS = (
-    "chirp.config",
-    "chirp.http.request",
-    "chirp.realtime.events",
-    "chirp.realtime.sse",
-    "chirp.templating.integration",
+# The frozen app imports these desktop modules directly. They are this
+# package, not Chirp, Kida, or Pounce internals. An editable install still
+# needs them named because PyInstaller does not follow a PEP 660 finder.
+_DESKTOP_HIDDEN_IMPORTS = (
     "chirp_desktop.offline",
     "chirp_desktop.headless",
     "chirp_desktop.host",
     "chirp_desktop.session",
 )
+_DESKTOP_EXCLUDES = (
+    "chirp_desktop.build",
+    "chirp_desktop.cli",
+    "chirp_desktop.smoke",
+)
+# FALLBACK: Kida and Pounce ship PyInstaller hooks in their own repositories.
+# Until a hook is installed, collect the whole package. Do not list their modules.
+_LAYER_PACKAGES = (
+    ("kida", "kida-templates"),
+    ("pounce", "bengal-pounce"),
+)
+
+
+@dataclass(frozen=True, slots=True)
+class LayerHook:
+    """One framework layer, either its hook directory or a marked fallback."""
+
+    package: str
+    distribution: str
+    hook_dir: Path | None
+
+    @property
+    def fallback(self) -> bool:
+        return self.hook_dir is None
+
+
+@dataclass(frozen=True, slots=True)
+class DerivedApp:
+    """What ``plan_bundle`` read from the project."""
+
+    kind: Literal["app", "entry"]
+    routes: tuple[tuple[str, str], ...]
+    template_dirs: tuple[Path, ...]
+    static_dirs: tuple[Path, ...]
+    managed_assets: str
+    desktop_managed_assets: str
+    entry_called: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -44,17 +84,22 @@ class BundlePlan:
     entry_source: str
     args: tuple[str, ...]
     smoke: Path | None
+    derived: DerivedApp
+    layers: tuple[LayerHook, ...]
     icon_source: Path | None = None
     icon: Path | None = None
     icon_file: str | None = None
 
     def format(self) -> str:
         lines = [
-            "chirp-desktop dry-run",
+            f"{IDENTITY.command} dry-run",
             f"host: {sys.platform}",
             "bundle: macOS .app via PyInstaller --windowed --onedir; built only on Darwin",
             f"output: {self.output}",
             f"script: {self.work / 'desktop_main.py'}",
+            *_derived_lines(self.derived),
+            "layers:",
+            *(_layer_line(layer) for layer in self.layers),
         ]
         if self.icon_source is not None:
             lines.append(f"icon source: {self.icon_source}")
@@ -74,7 +119,11 @@ class BundlePlan:
 
 
 def plan_bundle(project: Project, smoke: Path | None = None) -> BundlePlan:
-    """Return the macOS bundle plan. Does not write files or import the app."""
+    """Return the macOS bundle plan. Does not write a bundle.
+
+    An ``app`` project is imported so the plan can list its routes and asset
+    directories. An ``entry`` project is not called.
+    """
     if smoke is not None and project.kind == "entry":
         raise ValueError(
             "This project supplies its own entry point, so it owns --smoke-test. "
@@ -83,6 +132,8 @@ def plan_bundle(project: Project, smoke: Path | None = None) -> BundlePlan:
     if smoke is not None:
         _require_verify(smoke)
 
+    derived, extra = _derive(project)
+    layers = layer_hooks()
     work = project.root / "build" / "chirp-desktop" / str(sysconfig.get_config_var("SOABI"))
     output = project.root / "dist" / f"{project.name}.app"
     args = [
@@ -103,32 +154,28 @@ def plan_bundle(project: Project, smoke: Path | None = None) -> BundlePlan:
         str(_desktop_package_root()),
         "--osx-bundle-identifier",
         project.bundle_id,
-        # Chirp's public names are lazy. Kida and Pounce read their metadata.
-        "--hidden-import",
-        "chirp.app",
-        "--hidden-import",
-        "chirp.templating.returns",
-        "--copy-metadata",
-        "bengal-chirp",
-        "--copy-metadata",
-        "bengal-pounce",
-        "--copy-metadata",
-        "kida-templates",
     ]
-    for package in ("chirp", "pounce", "chirp_desktop"):
-        args.extend(["--collect-data", package])
+    for layer in layers:
+        if layer.hook_dir is not None:
+            args.extend(["--additional-hooks-dir", str(layer.hook_dir)])
+        else:
+            # FALLBACK: the layer has no hook. Collect the package; do not name its modules.
+            args.extend(["--copy-metadata", layer.distribution])
+            args.extend(["--collect-data", layer.package])
+            args.extend(["--collect-submodules", layer.package])
     # uv's editable install is invisible to PyInstaller's graph. Search the
     # real source trees and collect chirp_desktop so ``--service`` can import it.
     planned = {args[k + 1] for k, item in enumerate(args[:-1]) if item == "--paths"}
     for root in _analysis_paths():
         if str(root) not in planned:
             args.extend(["--paths", str(root)])
-    args.extend(["--collect-submodules", "chirp_desktop"])
-    for module in _SERVICE_HIDDEN_IMPORTS:
+    args.extend(["--collect-submodules", IDENTITY.import_name])
+    args.extend(["--collect-data", IDENTITY.import_name])
+    for module in _DESKTOP_HIDDEN_IMPORTS:
         args.extend(["--hidden-import", module])
     # The frozen app serves pages. It does not rebuild itself, and collecting
     # the builder pulls PyInstaller and setuptools into the bundle.
-    for module in ("chirp_desktop.build", "chirp_desktop.cli", "chirp_desktop.smoke"):
+    for module in _DESKTOP_EXCLUDES:
         args.extend(["--exclude-module", module])
     icon_path, icon_file = _planned_icon(project, work)
     if icon_path is not None:
@@ -137,7 +184,7 @@ def plan_bundle(project: Project, smoke: Path | None = None) -> BundlePlan:
     if importlib.util.find_spec("rosettes") is not None:
         for package in ("rosettes.lexers", "rosettes.formatters"):
             args.extend(["--collect-submodules", package])
-    for resource in project.resources:
+    for resource in (*project.resources, *extra):
         args.extend(["--add-data", f"{resource.source}:{resource.dest}"])
     return BundlePlan(
         output=output,
@@ -145,10 +192,196 @@ def plan_bundle(project: Project, smoke: Path | None = None) -> BundlePlan:
         entry_source=_entry_source(project, smoke is not None),
         args=tuple(args),
         smoke=smoke,
+        derived=derived,
+        layers=layers,
         icon_source=project.icon,
         icon=icon_path,
         icon_file=icon_file,
     )
+
+
+def layer_hooks() -> tuple[LayerHook, ...]:
+    """Chirp's hook, then Kida and Pounce when they ship one."""
+    chirp_hook = _package_dir("chirp") / "__pyinstaller"
+    if not (chirp_hook / "hook-chirp.py").is_file():
+        raise ValueError(
+            "Chirp's PyInstaller hook is missing. Reinstall bengal-chirp from this checkout."
+        )
+    layers = [LayerHook("chirp", "bengal-chirp", chirp_hook)]
+    for package, distribution in _LAYER_PACKAGES:
+        layers.append(LayerHook(package, distribution, _installed_hook_dir(package, distribution)))
+    return tuple(layers)
+
+
+def _installed_hook_dir(package: str, distribution: str) -> Path | None:
+    """Return a layer's hook directory, or None when that layer has not shipped one."""
+    spec = importlib.util.find_spec(package)
+    origin = None if spec is None else spec.origin
+    if origin:
+        package_dir = Path(origin).resolve().parent
+        for folder in ("__pyinstaller", "_pyinstaller"):
+            hook_dir = package_dir / folder
+            if hook_dir.is_dir() and any(hook_dir.glob("hook-*.py")):
+                return hook_dir
+    try:
+        from importlib.metadata import entry_points
+
+        found = entry_points(group="pyinstaller40")
+    except ImportError, TypeError:
+        return None
+    target = distribution.lower()
+    for entry in found:
+        dist = getattr(entry, "dist", None)
+        dist_name = "" if dist is None else str(getattr(dist, "name", "")).lower()
+        if dist_name != target:
+            continue
+        try:
+            loaded = entry.load()
+            candidate = Path(loaded() if callable(loaded) else loaded)
+        except AttributeError, OSError, RuntimeError, TypeError, ValueError:
+            continue
+        if candidate.is_dir() and any(candidate.glob("hook-*.py")):
+            return candidate
+    return None
+
+
+def _derive(project: Project) -> tuple[DerivedApp, tuple]:
+    """Read an app project. Leave an entry project uncalled."""
+    from chirp_desktop.cli import Resource
+
+    if project.kind == "entry":
+        derived = DerivedApp(
+            kind="entry",
+            routes=(),
+            template_dirs=(),
+            static_dirs=(),
+            managed_assets="owned by the entry point",
+            desktop_managed_assets="owned by the entry point",
+            entry_called=False,
+        )
+        return derived, ()
+    app = _load_app(project)
+    bundle = collect_bundle(app)
+    template_dirs = tuple(
+        _resolve_project_path(project.root, path) for path in bundle.template_dirs
+    )
+    static_dirs = ()
+    if bundle.static_dir is not None:
+        static = _resolve_project_path(project.root, bundle.static_dir)
+        if static.exists():
+            static_dirs = (static,)
+    derived = DerivedApp(
+        kind="app",
+        routes=tuple((",".join(route.methods), route.path) for route in bundle.routes),
+        template_dirs=tuple(path for path in template_dirs if path.exists()),
+        static_dirs=static_dirs,
+        managed_assets=bundle.managed_assets,
+        desktop_managed_assets=bundled_assets_mode(app),
+        entry_called=False,
+    )
+    return derived, _extra_resources(project, derived, Resource)
+
+
+def _load_app(project: Project):
+    from chirp import App
+
+    with _imported_project(project) as module:
+        try:
+            app = getattr(module, project.attribute)
+        except AttributeError as exc:
+            raise ValueError(
+                f"{project.module}:{project.attribute} is not an attribute of the module."
+            ) from exc
+    if not isinstance(app, App):
+        raise TypeError(
+            f"{project.module}:{project.attribute} must be a chirp App. "
+            "Use entry when the project owns the window."
+        )
+    return app
+
+
+@contextmanager
+def _imported_project(project: Project):
+    """Import the project's module without keeping a different project's module cached."""
+    root = str(project.root)
+    inserted = root not in sys.path
+    if inserted:
+        sys.path.insert(0, root)
+    top = project.module.split(".", 1)[0]
+    saved = {
+        name: sys.modules.pop(name)
+        for name in list(sys.modules)
+        if name == top or name.startswith(top + ".")
+    }
+    try:
+        yield importlib.import_module(project.module)
+    finally:
+        for name in list(sys.modules):
+            if name == top or name.startswith(top + "."):
+                sys.modules.pop(name, None)
+        sys.modules.update(saved)
+        if inserted and root in sys.path:
+            sys.path.remove(root)
+
+
+def _resolve_project_path(root: Path, path: Path) -> Path:
+    if path.is_absolute():
+        return path
+    return root / path
+
+
+def _extra_resources(project: Project, derived: DerivedApp, resource_type: type) -> tuple:
+    existing = {resource.source.resolve() for resource in project.resources}
+    extra = []
+    for path in (*derived.template_dirs, *derived.static_dirs):
+        resolved = path.resolve()
+        if resolved in existing or not resolved.exists():
+            continue
+        try:
+            dest = resolved.relative_to(project.root).as_posix()
+        except ValueError:
+            dest = resolved.name
+        extra.append(resource_type(resolved, dest))
+    return tuple(extra)
+
+
+def _derived_lines(derived: DerivedApp) -> list[str]:
+    lines = ["app:"]
+    if derived.kind == "entry":
+        lines.append("  entry escape hatch: the entry point was not called")
+        lines.append("  routes: declared by the entry point")
+        lines.append(f"  config: {IDENTITY.config_table}")
+        return lines
+    lines.append(f"  routes: {len(derived.routes)}")
+    lines.extend(f"    {methods} {path}" for methods, path in derived.routes)
+    if derived.template_dirs:
+        lines.extend(f"  template: {path}" for path in derived.template_dirs)
+    else:
+        lines.append("  template: absent")
+    if derived.static_dirs:
+        lines.extend(f"  static: {path}" for path in derived.static_dirs)
+    else:
+        lines.append("  static: absent")
+    lines.append(f"  managed_assets: {derived.managed_assets}")
+    lines.append(f"  desktop managed_assets: {derived.desktop_managed_assets}")
+    return lines
+
+
+def _layer_line(layer: LayerHook) -> str:
+    if layer.hook_dir is not None:
+        return f"  {layer.distribution}: hook {layer.hook_dir}"
+    return (
+        f"  {layer.distribution}: FALLBACK no PyInstaller hook installed; "
+        "copy-metadata, collect-data, and collect-submodules only"
+    )
+
+
+def _package_dir(name: str) -> Path:
+    spec = importlib.util.find_spec(name)
+    origin = None if spec is None else spec.origin
+    if not origin:
+        raise ValueError(f"Could not find the {name} package.")
+    return Path(origin).resolve().parent
 
 
 def build_bundle(project: Project, smoke: Path | None = None, *, dry_run: bool = False) -> Path:
@@ -159,14 +392,14 @@ def build_bundle(project: Project, smoke: Path | None = None, *, dry_run: bool =
     if sys.platform != "darwin":
         raise ValueError(
             "Building a macOS .app requires Darwin. "
-            f"This host is {sys.platform}. Run `chirp-desktop build --dry-run` "
+            f"This host is {sys.platform}. Run `{IDENTITY.command} build --dry-run` "
             "to inspect the plan, then run the build on a Mac."
         )
     try:
         from PyInstaller.__main__ import run
     except ModuleNotFoundError as exc:
         raise ValueError(
-            "Install pyinstaller==6.22.3 in the app environment (bengal-chirp-desktop[build])."
+            f"Install pyinstaller==6.22.3 in the app environment ({IDENTITY.distribution}[build])."
         ) from exc
 
     plan.work.mkdir(parents=True, exist_ok=True)
@@ -186,7 +419,7 @@ def build_bundle(project: Project, smoke: Path | None = None, *, dry_run: bool =
 def _analysis_paths() -> tuple[Path, ...]:
     """Source roots PyInstaller should search for editable local packages."""
     roots: list[Path] = []
-    for name in ("chirp", "chirp_desktop"):
+    for name in ("chirp", IDENTITY.import_name):
         spec = importlib.util.find_spec(name)
         origin = None if spec is None else spec.origin
         package_dir = Path(origin).resolve().parent if origin else None
@@ -196,7 +429,7 @@ def _analysis_paths() -> tuple[Path, ...]:
             or not (package_dir / "__init__.py").is_file()
         ):
             raise ValueError(
-                f"chirp-desktop could not find the {name} package source to pass "
+                f"{IDENTITY.command} could not find the {name} package source to pass "
                 "to PyInstaller. Install the local checkout (an editable install is fine) "
                 f"so {name}/__init__.py is a real file."
             )
@@ -214,16 +447,16 @@ def _desktop_package_root() -> Path:
     and ``chirp_desktop.session``. ``--paths`` has to be the directory that
     contains the ``chirp_desktop`` package.
     """
-    spec = importlib.util.find_spec("chirp_desktop")
+    spec = importlib.util.find_spec(IDENTITY.import_name)
     origin = spec.origin if spec is not None else None
     if origin:
         package_dir = Path(origin).resolve().parent
-        if package_dir.name == "chirp_desktop" and (package_dir / "__init__.py").is_file():
+        if package_dir.name == IDENTITY.import_name and (package_dir / "__init__.py").is_file():
             return package_dir.parent
     raise ValueError(
-        "chirp-desktop could not find the chirp_desktop package source to pass "
-        "to PyInstaller. Install bengal-chirp-desktop from prototypes/chirp_desktop "
-        "so chirp_desktop/__init__.py is a real file. An editable install is fine."
+        f"{IDENTITY.command} could not find the {IDENTITY.import_name} package source to pass "
+        f"to PyInstaller. Install {IDENTITY.distribution} from desktop/ "
+        f"so {IDENTITY.import_name}/__init__.py is a real file. An editable install is fine."
     )
 
 

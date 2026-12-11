@@ -91,10 +91,13 @@ changelog-check:
 
 build:
 	@echo "Building distribution packages..."
-	rm -rf dist/
+	rm -rf dist/ dist-desktop/
 	uv build --out-dir dist/
-	@echo "✓ Built:"
+	uv build desktop --out-dir dist-desktop/
+	@echo "✓ Built bengal-chirp:"
 	@ls -la dist/
+	@echo "✓ Built bengal-chirp-desktop (same version, separate artifact):"
+	@ls -la dist-desktop/
 
 publish:
 	@echo "Publishing to PyPI..."
@@ -129,7 +132,7 @@ gh-release:
 
 clean:
 	rm -rf $(VENV_DIR)
-	rm -rf build/ dist/ *.egg-info src/*.egg-info
+	rm -rf build/ dist/ dist-desktop/ *.egg-info src/*.egg-info
 	find . -type d -name "__pycache__" -exec rm -rf {} + 2>/dev/null || true
 	find . -type d -name ".pytest_cache" -exec rm -rf {} + 2>/dev/null || true
 	find . -type d -name ".ruff_cache" -exec rm -rf {} + 2>/dev/null || true
