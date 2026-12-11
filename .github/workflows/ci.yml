@@ -44,6 +44,9 @@ jobs:
       - name: First-party dependency import boundary
         run: uv run poe check-dependency-imports
 
+      - name: Dependency warning budget
+        run: uv run python scripts/dependency_warning_budget.py
+
       - name: Internal import ratchet
         run: uv run python scripts/check_internal_imports.py
 

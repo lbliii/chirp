@@ -54,3 +54,29 @@ uv sync --group dev
 
 Do **not** run the full profile matrix as part of normal local development.
 Use `install-smoke` in CI or the explicit script above when verifying resolution.
+
+## Dependency warning budget (#918)
+
+Dependency migration warnings (`DeprecationWarning`, `PendingDeprecationWarning`,
+`FutureWarning`, and Kida's `MigrationWarning`) are an expiring allowlist, not
+a global ignore. The file is `scripts/dependency_warning_budget.toml`. Every
+allowance names its source, rationale, owner, and expiry. The expiry date is
+the first day the allowance fails.
+
+The default pytest run is profile `core` (`dev` is the same lane). A new
+dependency warning that is not allowed for that lane fails the run. An expired
+allowance fails until it is renewed or removed. Allowances for
+`chirp-ui-compat` are compatibility-only: they are omitted from the default
+summary and from unrelated capability lanes, and they are enforced when
+`CHIRP_CAPABILITY_LANE` is `chirp-ui-compat` or `chirp-ui-compat-shells`.
+Warnings raised from Chirp itself stay on pytest's normal reporting path.
+The query-interop overlay is not a supported install profile; its allowances
+stay on that lane.
+
+```bash
+uv run python scripts/dependency_warning_budget.py
+```
+
+The same check runs in the CI lint job. Pytest enforces warnings it actually
+observes. Do not add a blanket `filterwarnings` ignore or `error` for
+`DeprecationWarning`.

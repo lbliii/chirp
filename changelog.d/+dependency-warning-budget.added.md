@@ -1,0 +1,1 @@
+Dependency migration warnings in the test run now require an expiring allowance with a source, rationale, owner, and expiry. New warnings fail that run, expired allowances fail until renewed, and optional compatibility warnings stay out of the default summary.

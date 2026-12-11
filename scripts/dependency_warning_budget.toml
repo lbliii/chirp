@@ -1,0 +1,49 @@
+# Expiring allowlist for dependency migration warnings (issue #918).
+# Each [[allowance]] needs source, rationale, owner, and expiry.
+# profile "core" (or "dev") is the default pytest lane. Optional compatibility
+# warnings use profile "chirp-ui-compat" so they stay out of that default summary.
+# profile "query-interop" is an isolated CI overlay, not a supported install profile.
+# expiry is the first day the allowance fails. Do not silence warnings with a
+# global pytest filterwarnings ignore.
+
+schema_version = 1
+
+[[allowance]]
+source = "kida.exceptions.MigrationWarning via kida.environment.core (K-WARN-002 on chirp-ui templates)"
+category = "MigrationWarning"
+message = '\[K-WARN-002\].*\(chirpui/'
+module = 'kida/environment/core\.py'
+profile = "chirp-ui-compat"
+rationale = "Chirp UI templates still {% set %} inside {% if %}. Kida keeps that binding block-scoped and warns while compiling. The compatibility lane owns the template fix; the default test summary does not repeat it."
+owner = "lbliii"
+expiry = 2027-03-11
+
+[[allowance]]
+source = "kida.exceptions.MigrationWarning via kida.environment.core (K-WARN-002 on in-repo example templates)"
+category = "MigrationWarning"
+message = '\[K-WARN-002\].*\((?:page|pokedex)\.html:'
+module = 'kida/environment/core\.py'
+profile = "core"
+rationale = "Example templates page.html and pokedex.html still compile with Kida's block-scoped {% set %} warning. The default lane keeps the warning visible until those templates are restructured."
+owner = "lbliii"
+expiry = 2027-03-11
+
+[[allowance]]
+source = "pounce._h3_handler — aioquic DeprecationWarning for the default now=0.0 clock"
+category = "DeprecationWarning"
+message = 'Pass monotonic time to `now` for correct timer/RTT behavior'
+module = 'pounce/_h3_handler\.py'
+profile = "query-interop"
+rationale = "The query-interop overlay pins HTTP/3. aioquic still warns when pounce calls it without a monotonic now. That overlay is not a supported install profile, so the allowance does not cover the default test lane."
+owner = "lbliii"
+expiry = 2027-03-11
+
+[[allowance]]
+source = "uvicorn.config — asyncio.iscoroutinefunction DeprecationWarning"
+category = "DeprecationWarning"
+message = 'asyncio\.iscoroutinefunction'
+module = 'uvicorn/config\.py'
+profile = "query-interop"
+rationale = "The query-interop overlay installs uvicorn, which still calls asyncio.iscoroutinefunction. Python 3.16 removes that helper. The warning stays on this lane."
+owner = "lbliii"
+expiry = 2027-03-11

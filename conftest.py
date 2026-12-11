@@ -5,7 +5,8 @@ Capability-lane skip-fail (#917) must load for specialized jobs under
 invocation whose rootdir is the repository; ``tests/conftest.py`` alone is
 not a parent of ``examples/``.
 
-The plugin is inert unless ``CHIRP_CAPABILITY_LANE`` is set.
+The capability plugin is inert unless ``CHIRP_CAPABILITY_LANE`` is set.
+The dependency-warning budget (#918) runs on every pytest session.
 """
 
 from __future__ import annotations
@@ -20,4 +21,4 @@ _root = str(_REPO_ROOT)
 if _root not in sys.path:
     sys.path.insert(0, _root)
 
-pytest_plugins = ["tests.capability.plugin"]
+pytest_plugins = ["tests.capability.plugin", "tests.dependency_warning_plugin"]
