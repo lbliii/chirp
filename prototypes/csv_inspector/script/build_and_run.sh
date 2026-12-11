@@ -21,7 +21,7 @@ if [[ ! -x .venv-ft/bin/python ]]; then
 fi
 uv pip install --python .venv-ft/bin/python \
     -e "${repo}[forms,sessions]" \
-    -e "${repo}/prototypes/chirp_desktop[build]"
+    -e "${repo}/desktop[build]"
 .venv-ft/bin/chirp-desktop build --project .
 if [[ "$mode" == "run" ]]; then
     open "dist/Chirp CSV Inspector.app"

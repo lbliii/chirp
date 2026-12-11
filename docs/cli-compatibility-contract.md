@@ -40,7 +40,8 @@ from the typed adapters.
 | Parse failure or unknown option | Empty | `usage:` plus `error:` | `2` | Parser-owned failure; handler is not imported. |
 
 The legacy aliases `-h`/`--help` and `-V`/`--version` remain. There are no
-command aliases. Nested commands are limited to the `skill` group
+command aliases. Nested commands are the `desktop` group (`chirp desktop run`,
+`chirp desktop build`, `chirp desktop smoke`) and the `skill` group
 (`chirp skill publish`). Milo adds its standard root operations
 (`--llms-txt`, `--mcp`, gateway registration, completions, verbosity, quiet,
 dry-run, output-file, and force) plus per-command `--format`. `check`, `diff`,
@@ -70,6 +71,10 @@ required.
 | `makemigrations` | required `--db`, required `--schema`; `--migrations-dir` | Migrations directory defaults to `migrations`. | Human-only; intentionally not agent-exposed because it inspects a database and writes migration files. |
 | `migrate` | required `--db`; `--migrations-dir` | Migrations directory defaults to `migrations`. | Human-only deploy mutation; intentionally not agent-exposed. |
 | `shapes-codegen` | optional `path`; `--dry-run`, `--audit`, `--migrations DIR` | Path defaults to `.`. Default behavior is already dry-run; the flag is compatibility syntax. `--migrations` defaults to `migrations` and is reserved. Under `--audit`, path is an app import string. | Human-only today. Audit needs structured output before agent exposure. |
+| `desktop` | (group) | Open and package a Chirp app as a macOS window. Requires the `bengal-chirp-desktop` distribution. | Group help only; no handler. Human-only. |
+| `desktop run` | `--project PATH` | Project directory defaults to `.`. Reads `[tool.chirp.desktop]` (the legacy `[tool.chirp-desktop]` table is still accepted). Opens one window. | Human-only persistent process; intentionally not agent-exposed. |
+| `desktop build` | `--project PATH`, `--dry-run`, `--smoke FILE`, `--icon PATH` | `--dry-run` prints the PyInstaller plan on any host. A real `.app` is built only on macOS. | Human-only; writes a bundle unless `--dry-run` is set. Intentionally not agent-exposed. |
+| `desktop smoke` | `--project PATH`, `--output PATH` | Builds the windowless frozen smoke on macOS arm64. `--output` defaults to `desktop-smoke.json` when omitted. | Human-only; intentionally not agent-exposed. |
 | `skill` | (group) | Nested namespace for skill authoring / publish-oracle gates. | Group help only; no handler. |
 | `skill publish` | `app`; `--corpus PATH`, `--fixture`, `--warnings-as-errors`, `--json` | Requires `--corpus` or `--fixture`. Runs check + freeze + smoke and emits a receipt; exit `1` when any stage fails. | Human-only; intentionally not agent-exposed (imports project code; publish gate). |
 

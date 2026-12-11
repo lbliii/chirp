@@ -6,7 +6,7 @@ stay in memory until export. The app checks field counts and blank cells. It
 accepts files up to 2 MiB and 5,000 data rows.
 
 The window, the private loopback server, and the `.app` build come from
-[Chirp Desktop](../chirp_desktop/README.md). This directory owns the document
+[Chirp Desktop](../../desktop/README.md). This directory owns the document
 routes and the native save dialog, which is why `pyproject.toml` sets
 `entry = "main:main"` instead of a plain `app` object.
 
@@ -51,7 +51,7 @@ cat /tmp/chirp-csv-smoke.json
 ```
 
 The icon is `icon.png`. Signing, notarization, and the `desktop-v*` tag are
-in the [Chirp Desktop release notes](../chirp_desktop/RELEASING.md). The macOS
+in the [Chirp Desktop release notes](../../desktop/RELEASING.md). The macOS
 workflow rebuilds this app on Apple Silicon. The exact local commands are in
 the Chirp Desktop README.
 
@@ -62,7 +62,7 @@ the Chirp Desktop README.
 | Import, validate, edit, export | `inspector.py`, `templates/index.html`, Chirp's offline htmx bundle |
 | Save dialog and atomic replace | `desktop.py` |
 | Window lifetime and launch cookie | `chirp_desktop.session.serve_window`, called from `main.py` |
-| Bundle plan | `[tool.chirp-desktop]` in `pyproject.toml` |
+| Bundle plan | `[tool.chirp.desktop]` in `pyproject.toml` |
 
 Windows WebView2 and PyShip are not part of this command. `main.py` still
 selects the Edge Chromium GUI on `win32` for a source run. Packaging that

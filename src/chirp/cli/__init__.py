@@ -12,6 +12,8 @@ from typing import Any
 
 from milo import CLI
 
+from chirp.packaging import IDENTITY
+
 _CLI_ONLY = ("cli",)
 _INSPECTION_SURFACES = ("cli", "mcp", "llms")
 _MISSING = object()
@@ -248,6 +250,55 @@ def _schemas() -> dict[str, dict[str, Any]]:
                 ),
             }
         ),
+        "desktop.run": _schema(
+            {
+                "project": _option(
+                    "string",
+                    "Project directory containing pyproject.toml.",
+                    "PATH",
+                    default=".",
+                ),
+            }
+        ),
+        "desktop.build": _schema(
+            {
+                "project": _option(
+                    "string",
+                    "Project directory containing pyproject.toml.",
+                    "PATH",
+                    default=".",
+                ),
+                "dry_run": _flag("Print the macOS bundle plan without running PyInstaller."),
+                "smoke": _option(
+                    "string",
+                    "Embed a module that defines verify(window).",
+                    "FILE",
+                    default=None,
+                ),
+                "icon": _option(
+                    "string",
+                    "1024x1024 PNG or .icns. Overrides icon in pyproject.toml.",
+                    "PATH",
+                    default=None,
+                ),
+            }
+        ),
+        "desktop.smoke": _schema(
+            {
+                "project": _option(
+                    "string",
+                    "Project directory containing pyproject.toml.",
+                    "PATH",
+                    default=".",
+                ),
+                "output": _option(
+                    "string",
+                    "Where to write the chirp.desktop-smoke/1 report.",
+                    "PATH",
+                    default=None,
+                ),
+            }
+        ),
         "skill.publish": _schema(
             {
                 "app": _positional(
@@ -375,6 +426,29 @@ def _build_cli() -> CLI:
         },
     )
     register("shapes-codegen", "Suggest @shape decorators and audit Shape drift")
+
+    desktop = cli.group(
+        IDENTITY.cli_group,
+        description="Open and package a Chirp app as a macOS window",
+    )
+    for name, description in (
+        ("run", "Open the configured Chirp app in a local window."),
+        ("build", "Bundle the configured Chirp app as a macOS .app."),
+        (
+            "smoke",
+            "Build a macOS arm64 .app and run the windowless frozen smoke.",
+        ),
+    ):
+        desktop.lazy_command(
+            name,
+            f"chirp.cli._milo_handlers:desktop_{name}_command",
+            description=description,
+            schema=schemas[f"desktop.{name}"],
+            surfaces=_CLI_ONLY,
+            # The desktop CLI writes its own stdout. Leave Milo's result printer off.
+            display_result=False,
+            annotations={"openWorldHint": True},
+        )
 
     skill = cli.group("skill", description="Skill authoring and publish-oracle gates")
     skill.lazy_command(

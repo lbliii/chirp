@@ -2,7 +2,7 @@
 # From a Mac with the free-threaded build:
 #   chirp-desktop smoke --project prototypes/desktop_fixture
 
-[tool.chirp-desktop]
+[tool.chirp.desktop]
 app = "app:app"
 name = "Chirp Desktop Smoke"
 bundle-id = "dev.chirp.desktop-smoke"

@@ -24,7 +24,7 @@ session:
 | `window` | a runner with a GUI session, or a manual release check if the hosted runner has none | The existing `--smoke-test` / `verify(window)` path. Do not block the `service` tier on this. |
 
 The fixture does not call Ollama. The current manual smokes
-(`prototypes/chirp_desktop/checks/ollama_window.py` and the CSV inspector)
+(`desktop/checks/ollama_window.py` and the CSV inspector)
 stay manual.
 
 Assertions for `service`:
@@ -37,7 +37,7 @@ Assertions for `service`:
   (the app is not given a network, or the test watches the process)
 - after shutdown, no child and no listening port
 
-Run the job on pull requests that touch `prototypes/chirp_desktop`, the
+Run the job on pull requests that touch `desktop`, the
 Kida loader or bytecode cache, Pounce's server startup, or packaging.
 Also nightly, and on release tags before the signing workflow.
 

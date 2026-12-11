@@ -328,6 +328,53 @@ def shapes_codegen_command(
     run_shapes_codegen(_args(path=path, dry_run=dry_run, audit=audit, migrations_dir=migrations))
 
 
+def desktop_run_command(
+    project: Annotated[str, Option(metavar="PATH")] = ".",
+) -> None:
+    """Open the configured Chirp app in a local window.
+
+    Args:
+        project: Project directory containing pyproject.toml.
+    """
+    from chirp.cli._desktop import desktop_run
+
+    desktop_run(project)
+
+
+def desktop_build_command(
+    project: Annotated[str, Option(metavar="PATH")] = ".",
+    dry_run: bool = False,
+    smoke: Annotated[str | None, Option(metavar="FILE")] = None,
+    icon: Annotated[str | None, Option(metavar="PATH")] = None,
+) -> None:
+    """Bundle the configured Chirp app as a macOS .app.
+
+    Args:
+        project: Project directory containing pyproject.toml.
+        dry_run: Print the macOS bundle plan without running PyInstaller.
+        smoke: Embed a module that defines verify(window).
+        icon: 1024x1024 PNG or .icns. Overrides icon in pyproject.toml.
+    """
+    from chirp.cli._desktop import desktop_build
+
+    desktop_build(project, dry_run=dry_run, smoke=smoke, icon=icon)
+
+
+def desktop_smoke_command(
+    project: Annotated[str, Option(metavar="PATH")] = ".",
+    output: Annotated[str | None, Option(metavar="PATH")] = None,
+) -> None:
+    """Build a macOS arm64 .app and run the windowless frozen smoke.
+
+    Args:
+        project: Project directory containing pyproject.toml.
+        output: Where to write the chirp.desktop-smoke/1 report.
+    """
+    from chirp.cli._desktop import desktop_smoke
+
+    desktop_smoke(project, output=output)
+
+
 def skill_publish_command(
     app: Annotated[str, Positional("app")],
     corpus: Annotated[str | None, Option(metavar="PATH")] = None,

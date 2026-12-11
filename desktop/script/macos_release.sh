@@ -40,7 +40,7 @@ decide() {
   fi
   if [[ "$present" -ne 5 ]]; then
     echo "Refusing to sign. Some Apple secrets are set and some are missing:${missing}." >&2
-    echo "Set all five, or unset all five to upload an ad-hoc build. See prototypes/chirp_desktop/RELEASING.md." >&2
+    echo "Set all five, or unset all five to upload an ad-hoc build. See desktop/RELEASING.md." >&2
     return 1
   fi
   echo "signed"

@@ -6,6 +6,7 @@ import ast
 import struct
 import sys
 import zlib
+from itertools import pairwise
 from pathlib import Path
 
 import chirp_desktop
@@ -13,11 +14,12 @@ import pytest
 from chirp_desktop.build import build_bundle, plan_bundle
 from chirp_desktop.cli import main, read_project
 
-REPO = Path(__file__).resolve().parents[3]
+REPO = Path(__file__).resolve().parents[2]
 OLLAMA = REPO / "examples" / "standalone" / "ollama"
 INSPECTOR = REPO / "prototypes" / "csv_inspector"
 FIXTURE = REPO / "prototypes" / "desktop_fixture"
-SMOKE = REPO / "prototypes" / "chirp_desktop" / "checks" / "ollama_window.py"
+SMOKE = REPO / "desktop" / "checks" / "ollama_window.py"
+HOOK = REPO / "src" / "chirp" / "__pyinstaller" / "hook-chirp.py"
 
 
 def test_ollama_plan_packages_the_example_and_local_assets() -> None:
@@ -34,7 +36,12 @@ def test_ollama_plan_packages_the_example_and_local_assets() -> None:
     assert "--service" in plan.entry_source
     assert "serve_headless" in plan.entry_source
     ast.parse(plan.entry_source)
+    assert plan.derived.routes
+    assert ("GET", "/") in plan.derived.routes
+    assert any(path.name == "templates" for path in plan.derived.template_dirs)
+    assert plan.derived.desktop_managed_assets == "bundle"
     assert "chirp_desktop.headless" in plan.args
+    assert not _layer_module_hidden_imports(plan.args)
     assert "--collect-submodules" in plan.args
     assert "--windowed" in plan.args
     assert "--osx-bundle-identifier" in plan.args
@@ -61,7 +68,10 @@ def test_csv_inspector_plan_uses_its_own_entry_and_chirp_assets() -> None:
     destinations = {resource.dest for resource in project.resources}
     assert {"templates", "static", "."} <= destinations
     assert "vendor/htmx-4.0.2" not in destinations
-    assert ("--collect-data", "chirp") in list(zip(plan.args, plan.args[1:], strict=False))
+    assert plan.derived.entry_called is False
+    assert "entry escape hatch" in plan.format()
+    assert ("--collect-data", "chirp") not in list(zip(plan.args, plan.args[1:], strict=False))
+    assert not _layer_module_hidden_imports(plan.args)
     with pytest.raises(ValueError, match="owns --smoke-test"):
         plan_bundle(project, SMOKE)
 
@@ -76,7 +86,8 @@ def test_fixture_plan_launches_a_windowless_service() -> None:
     assert "serve_headless" in plan.entry_source
     assert "--smoke-test" not in plan.entry_source
     ast.parse(plan.entry_source)
-    assert "chirp.realtime.sse" in plan.args
+    assert "chirp.realtime.sse" not in plan.args
+    assert 'collect_submodules("chirp"' in HOOK.read_text(encoding="utf-8")
     assert "chirp_desktop.build" in plan.args
     assert "--exclude-module" in plan.args
     template = next(item for item in project.resources if item.dest == "templates")
@@ -89,6 +100,17 @@ def test_build_on_this_host_refuses_to_pretend(monkeypatch: pytest.MonkeyPatch) 
     project = read_project(OLLAMA)
     with pytest.raises(ValueError, match="requires Darwin"):
         build_bundle(project)
+
+
+def _layer_module_hidden_imports(args: tuple[str, ...]) -> list[tuple[str, str]]:
+    """Hidden imports of Chirp, Kida, or Pounce modules. The plan must not name them."""
+    found = []
+    for flag, value in pairwise(args):
+        if flag != "--hidden-import":
+            continue
+        if value in {"chirp", "kida", "pounce"} or value.startswith(("chirp.", "kida.", "pounce.")):
+            found.append((flag, value))
+    return found
 
 
 def _arg_follows(rendered: str, flag: str, value: str) -> bool:
@@ -133,7 +155,7 @@ def test_icon_must_be_a_1024_png_inside_the_project(tmp_path: Path) -> None:
     tiny.write_bytes(_png(16, 16))
     (tmp_path / "pyproject.toml").write_text(
         """
-[tool.chirp-desktop]
+[tool.chirp.desktop]
 app = "app:app"
 name = "Notes"
 bundle-id = "com.example.notes"
@@ -145,7 +167,7 @@ icon = "icon.png"
         read_project(tmp_path)
     (tmp_path / "pyproject.toml").write_text(
         """
-[tool.chirp-desktop]
+[tool.chirp.desktop]
 app = "app:app"
 name = "Notes"
 bundle-id = "com.example.notes"
@@ -188,7 +210,7 @@ def test_dry_run_prints_the_plan_without_pyinstaller(capsys: pytest.CaptureFixtu
 def test_rejects_a_project_that_escapes_its_directory(tmp_path: Path) -> None:
     (tmp_path / "pyproject.toml").write_text(
         """
-[tool.chirp-desktop]
+[tool.chirp.desktop]
 app = "app:app"
 name = "Notes"
 bundle-id = "com.example.notes"
@@ -203,7 +225,7 @@ resources = ["../secrets"]
 def test_rejects_both_targets_and_a_bad_bundle_id(tmp_path: Path) -> None:
     (tmp_path / "pyproject.toml").write_text(
         """
-[tool.chirp-desktop]
+[tool.chirp.desktop]
 app = "app:app"
 entry = "main:main"
 name = "Notes"
@@ -215,7 +237,7 @@ bundle-id = "not a bundle"
         read_project(tmp_path)
     (tmp_path / "pyproject.toml").write_text(
         """
-[tool.chirp-desktop]
+[tool.chirp.desktop]
 app = "app:app"
 name = "Notes"
 bundle-id = "notes"
@@ -232,3 +254,119 @@ def test_missing_verify_is_rejected(tmp_path: Path) -> None:
     project = read_project(OLLAMA)
     with pytest.raises(ValueError, match="verify\\(window\\)"):
         plan_bundle(project, script)
+
+
+@pytest.mark.issue(1104)
+def test_dry_run_uses_layer_hooks_and_marks_a_missing_hook() -> None:
+    """Kida does not ship a hook. Pounce does. Chirp's hook is in this repo."""
+    plan = plan_bundle(read_project(OLLAMA))
+    rendered = plan.format()
+    hook = HOOK.read_text(encoding="utf-8")
+    assert 'collect_data_files("chirp")' in hook
+    assert 'copy_metadata("bengal-chirp")' in hook
+    assert "chirp.templating.returns" not in hook
+    assert "chirp.app" not in hook
+    kida = next(layer for layer in plan.layers if layer.package == "kida")
+    pounce = next(layer for layer in plan.layers if layer.package == "pounce")
+    chirp_layer = next(layer for layer in plan.layers if layer.package == "chirp")
+    assert kida.fallback
+    assert not pounce.fallback
+    assert chirp_layer.hook_dir == HOOK.parent
+    assert "kida-templates: FALLBACK" in rendered
+    assert f"bengal-pounce: hook {pounce.hook_dir}" in rendered
+    assert f"bengal-chirp: hook {chirp_layer.hook_dir}" in rendered
+    pairs = list(zip(plan.args, plan.args[1:], strict=False))
+    assert ("--copy-metadata", "kida-templates") in pairs
+    assert ("--collect-data", "kida") in pairs
+    assert ("--collect-submodules", "kida") in pairs
+    assert ("--additional-hooks-dir", str(pounce.hook_dir)) in pairs
+    assert ("--additional-hooks-dir", str(chirp_layer.hook_dir)) in pairs
+    assert ("--copy-metadata", "bengal-chirp") not in pairs
+    assert ("--copy-metadata", "bengal-pounce") not in pairs
+
+
+@pytest.mark.issue(1104)
+def test_entry_escape_hatch_is_not_called(tmp_path: Path) -> None:
+    (tmp_path / "main.py").write_text(
+        "def main():\n    raise RuntimeError('planning must not call the entry point')\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "pyproject.toml").write_text(
+        """
+[tool.chirp.desktop]
+entry = "main:main"
+name = "Notes"
+bundle-id = "com.example.notes"
+""".strip(),
+        encoding="utf-8",
+    )
+    project = read_project(tmp_path)
+    assert project.kind == "entry"
+    plan = plan_bundle(project)
+    assert plan.derived.entry_called is False
+    assert "from main import main" in plan.entry_source
+    assert "entry escape hatch" in plan.format()
+    assert "RuntimeError" not in plan.format()
+
+
+def test_legacy_config_table_still_loads(tmp_path: Path) -> None:
+    (tmp_path / "pyproject.toml").write_text(
+        """
+[tool.chirp-desktop]
+entry = "main:main"
+name = "Notes"
+bundle-id = "com.example.notes"
+""".strip(),
+        encoding="utf-8",
+    )
+    project = read_project(tmp_path)
+    assert project.kind == "entry"
+    assert project.name == "Notes"
+    both = """
+[tool.chirp.desktop]
+entry = "main:main"
+name = "Notes"
+bundle-id = "com.example.notes"
+
+[tool.chirp-desktop]
+app = "app:app"
+name = "Other"
+bundle-id = "com.example.other"
+"""
+    (tmp_path / "pyproject.toml").write_text(both.strip(), encoding="utf-8")
+    with pytest.raises(ValueError, match="only one"):
+        read_project(tmp_path)
+
+
+def test_app_plan_adds_template_and_static_dirs_from_the_app(tmp_path: Path) -> None:
+    templates = tmp_path / "templates"
+    static = tmp_path / "static"
+    templates.mkdir()
+    static.mkdir()
+    (tmp_path / "app.py").write_text(
+        "from chirp import App, AppConfig\n"
+        "app = App(AppConfig(template_dir='templates', static_dir='static', htmx=False))\n"
+        "@app.route('/')\n"
+        "def index():\n"
+        "    return 'ok'\n"
+        "@app.route('/save', methods=['POST'])\n"
+        "def save():\n"
+        "    return 'ok'\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "pyproject.toml").write_text(
+        """
+[tool.chirp.desktop]
+app = "app:app"
+name = "Notes"
+bundle-id = "com.example.notes"
+""".strip(),
+        encoding="utf-8",
+    )
+    plan = plan_bundle(read_project(tmp_path))
+    assert ("GET", "/") in plan.derived.routes
+    assert ("POST", "/save") in plan.derived.routes
+    rendered = " ".join(plan.args)
+    assert f"{templates.resolve()}:templates" in rendered
+    assert f"{static.resolve()}:static" in rendered
+    assert "desktop managed_assets: bundle" in plan.format()

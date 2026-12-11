@@ -1,0 +1,101 @@
+"""Provisional bundle facts for the desktop distribution.
+
+Not re-exported from ``chirp``. Importing ``chirp`` does not load this module.
+
+``IDENTITY`` is the only name record for the desktop distribution. Issue #1127
+changes that object when the tool is renamed.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from chirp.app import App
+
+
+@dataclass(frozen=True, slots=True)
+class DesktopIdentity:
+    """Names a later rename can change in one place."""
+
+    distribution: str = "bengal-chirp-desktop"
+    command: str = "chirp-desktop"
+    import_name: str = "chirp_desktop"
+    product: str = "Chirp Desktop"
+    cli_group: str = "desktop"
+    config_parent: str = "chirp"
+    config_child: str = "desktop"
+    legacy_config_key: str = "chirp-desktop"
+
+    @property
+    def config_table(self) -> str:
+        """Documented project table, ``[tool.chirp.desktop]``."""
+        return f"[tool.{self.config_parent}.{self.config_child}]"
+
+    @property
+    def legacy_config_table(self) -> str:
+        """Earlier flat table. Still accepted. No warning until the rename."""
+        return f"[tool.{self.legacy_config_key}]"
+
+
+IDENTITY = DesktopIdentity()
+
+
+@dataclass(frozen=True, slots=True)
+class BundleRoute:
+    """One route the desktop build read from the app."""
+
+    methods: tuple[str, ...]
+    path: str
+
+
+@dataclass(frozen=True, slots=True)
+class BundleInputs:
+    """Routes, templates, and static files a desktop plan can collect."""
+
+    routes: tuple[BundleRoute, ...]
+    template_dirs: tuple[Path, ...]
+    static_dir: Path | None
+    managed_assets: str
+
+
+def collect_bundle(app: App) -> BundleInputs:
+    """Read routes, template directories, and the static directory from ``app``.
+
+    Discovery uses the same route preview as ``chirp routes``. It does not freeze
+    the app and it does not serve a request.
+    """
+    from chirp.app.diagnostics import route_table
+
+    discovered = route_table(app, discover=True) or ()
+    routes = [BundleRoute(tuple(sorted(route.methods)), route.path) for route in discovered]
+    config = app.config
+    candidates = [_as_path(config.template_dir)]
+    candidates.extend(_as_path(item) for item in config.component_dirs)
+    templates = tuple(path for path in candidates if path is not None)
+    return BundleInputs(
+        routes=tuple(routes),
+        template_dirs=templates,
+        static_dir=_as_path(config.static_dir),
+        managed_assets=str(config.managed_assets),
+    )
+
+
+def _as_path(value: str | Path | None) -> Path | None:
+    if value is None:
+        return None
+    text = str(value).strip()
+    if not text:
+        return None
+    return Path(text)
+
+
+__all__ = [
+    "IDENTITY",
+    "BundleInputs",
+    "BundleRoute",
+    "DesktopIdentity",
+    "collect_bundle",
+]

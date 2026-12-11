@@ -1,0 +1,117 @@
+"""Supported desktop mode: public imports, version, and ``chirp desktop``."""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+import tomllib
+from pathlib import Path
+
+import pytest
+
+from chirp.cli._desktop import install_message, load_desktop_main
+from chirp.cli._milo_handlers import desktop_build_command
+from chirp.packaging import IDENTITY
+from scripts.check_desktop_public_imports import check_desktop
+
+_ROOT = Path(__file__).resolve().parents[1]
+
+
+@pytest.mark.issue(1104)
+def test_desktop_package_matches_chirp_version_and_identity() -> None:
+    root = tomllib.loads((_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    desktop = tomllib.loads((_ROOT / "desktop" / "pyproject.toml").read_text(encoding="utf-8"))
+    assert desktop["project"]["version"] == root["project"]["version"]
+    assert desktop["project"]["name"] == IDENTITY.distribution
+    assert desktop["project"]["scripts"][IDENTITY.command] == f"{IDENTITY.import_name}.cli:main"
+    assert IDENTITY.distribution in install_message()
+
+
+@pytest.mark.issue(1104)
+def test_desktop_package_imports_only_public_chirp_modules() -> None:
+    assert check_desktop() == []
+
+
+@pytest.mark.issue(1104)
+def test_chirp_desktop_build_dry_run_prints_the_app_plan(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    desktop_build_command(
+        project=str(_ROOT / "examples" / "standalone" / "ollama"),
+        dry_run=True,
+    )
+    rendered = capsys.readouterr().out
+    assert "GET /" in rendered
+    assert "desktop managed_assets: bundle" in rendered
+    assert "FALLBACK" in rendered
+    assert "hook-chirp.py" not in rendered or "bengal-chirp: hook" in rendered
+    assert "--hidden-import\n  chirp." not in rendered
+
+
+def test_desktop_commands_forward_project_arguments(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: list[list[str]] = []
+
+    def record(argv: list[str]) -> None:
+        seen.append(argv)
+
+    monkeypatch.setattr("chirp.cli._desktop.load_desktop_main", lambda: record)
+    from chirp.cli._desktop import desktop_build, desktop_run, desktop_smoke
+
+    desktop_run("proj")
+    desktop_build("proj", dry_run=True, smoke="check.py", icon="icon.png")
+    desktop_smoke("proj", output="out.json")
+    desktop_smoke("proj")
+    assert seen == [
+        ["run", "--project", "proj"],
+        ["build", "--project", "proj", "--dry-run", "--smoke", "check.py", "--icon", "icon.png"],
+        ["smoke", "--project", "proj", "--output", "out.json"],
+        ["smoke", "--project", "proj"],
+    ]
+
+
+def test_missing_desktop_package_names_the_distribution(monkeypatch: pytest.MonkeyPatch) -> None:
+    import builtins
+
+    real_import = builtins.__import__
+
+    def refuse(name: str, *args: object, **kwargs: object):
+        if name == "chirp_desktop" or name.startswith("chirp_desktop."):
+            raise ImportError(name)
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", refuse)
+    monkeypatch.delitem(sys.modules, "chirp_desktop", raising=False)
+    monkeypatch.delitem(sys.modules, "chirp_desktop.cli", raising=False)
+    with pytest.raises(SystemExit, match=IDENTITY.distribution):
+        load_desktop_main()
+
+
+@pytest.mark.issue(1104)
+def test_chirp_desktop_cli_dry_run_matches_the_package_command() -> None:
+    env = os.environ.copy()
+    env["PYTHONPATH"] = os.pathsep.join(
+        [str(_ROOT / "src"), str(_ROOT / "desktop"), env.get("PYTHONPATH", "")]
+    )
+    env["NO_COLOR"] = "1"
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "chirp.cli",
+            "desktop",
+            "build",
+            "--project",
+            str(_ROOT / "prototypes" / "csv_inspector"),
+            "--dry-run",
+        ],
+        check=False,
+        capture_output=True,
+        text=True,
+        env=env,
+    )
+    assert result.returncode == 0, result.stderr
+    assert "entry escape hatch" in result.stdout
+    assert "Chirp CSV Inspector.app" in result.stdout
+    assert not result.stdout.rstrip().endswith("None")
+    assert result.stderr == ""

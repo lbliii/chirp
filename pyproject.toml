@@ -143,6 +143,7 @@ chirp = [
     "managed_assets/**/*.js",
     "managed_assets/**/LICENSE",
     "managed_assets/PROVENANCE.md",
+    "__pyinstaller/hook-chirp.py",
     "data/migrations/**/*.sql",
 ]
 
@@ -193,7 +194,9 @@ ignore = [
 "tests/**/*.py" = ["S101", "S104", "S105", "S106", "S107", "S603", "TRY301"] # Tests use asserts, test secrets, subprocess, raise-in-try
 "examples/**/*.py" = ["E402", "S101", "S105", "S106", "S107", "S307", "S311", "S608", "T20"] # Examples are demos
 "prototypes/**/test_*.py" = ["S101", "S104", "S105", "S106", "S603", "TRY301"] # Prototype tests assert behavior
-"prototypes/chirp_desktop/chirp_desktop/smoke.py" = ["S603", "S607"] # Launches the frozen app and inspects it with ps, lsof, or ditto
+"desktop/**/test_*.py" = ["S101", "S104", "S105", "S106", "S603", "TRY301"] # Desktop tests assert behavior
+"desktop/chirp_desktop/smoke.py" = ["S603", "S607"] # Launches the frozen app and inspects it with ps, lsof, or ditto
+"desktop/checks/**/*.py" = ["S101", "SLF001"] # Manual macOS smoke, not a pytest module
 "prototypes/**/checks/**/*.py" = ["S101", "SLF001"] # Manual macOS smoke, not a pytest module
 "prototypes/csv_inspector/smoke.py" = ["S101", "SLF001"]
 "benchmarks/**/*.py" = ["T20", "S101", "S603"] # Prints, asserts, subprocess in benchmarks
@@ -212,6 +215,7 @@ ignore = [
 "src/chirp/security/access_grants.py" = ["S608"] # Grant SQL uses validated identifiers + bound params
 "src/chirp/server/production.py" = ["S104"] # Server binds to 0.0.0.0 intentionally
 "src/chirp/contracts/**/*.py" = ["S110", "S112", "S608"] # Contract checkers intentionally suppress errors
+"src/chirp/__pyinstaller/hook-chirp.py" = ["N999"] # PyInstaller requires hook-<package>.py
 ".stewards/*.py" = ["T201"] # Repository governance scripts report validation results
 
 # =============================================================================
@@ -246,6 +250,12 @@ allowed-unresolved-imports = [
     "botocore.auth",
     "botocore.awsrequest",
     "pydantic",
+    "PyInstaller",
+    "chirp_desktop",
+    "chirp_desktop.cli",
+    "PyInstaller.utils",
+    "PyInstaller.utils.hooks",
+    "PyInstaller.__main__",
 ]
 
 [tool.ty.src]
@@ -269,8 +279,8 @@ invalid-method-override = "ignore"
 # (issue #918), not by a global filterwarnings ignore/error. A blanket filter
 # would hide Chirp's own warnings. Optional compatibility allowances are
 # applied by tests/dependency_warning_plugin.py for the active lane only.
-testpaths = ["tests", "examples", "prototypes"]
-pythonpath = ["src", "prototypes/chirp_desktop"]
+testpaths = ["tests", "examples", "prototypes", "desktop"]
+pythonpath = ["src", "desktop"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 python_files = ["test_*.py"]
@@ -375,6 +385,7 @@ format = { cmd = "ruff format .", help = "Format code with ruff" }
 format-check = { cmd = "ruff format . --check", help = "Check formatting" }
 check-dependency-imports = { cmd = "python scripts/check_dependency_imports.py", help = "Check first-party dependency import boundaries" }
 check-internal-imports = { cmd = "python scripts/check_internal_imports.py", help = "Reject new cross-subpackage private imports inside chirp" }
+check-desktop-imports = { cmd = "python scripts/check_desktop_public_imports.py", help = "Desktop package imports only the public Chirp surface" }
 
 # Pre-commit
 hooks = { cmd = "prek run --all-files", help = "Run all pre-commit hooks" }
@@ -397,6 +408,7 @@ preflight = { sequence = [
     "format-check",
     "check-dependency-imports",
     "check-internal-imports",
+    "check-desktop-imports",
     "ty",
     "test-invariants",
 ], help = "Fast pre-push: cheap whole-repo invariants (no full suite)" }
@@ -408,7 +420,7 @@ install-smoke = { cmd = "python scripts/install_smoke.py", help = "Fresh-env ins
 install-smoke-list = { cmd = "python scripts/install_smoke.py --list", help = "List supported dependency resolution profiles" }
 
 # Build & Release
-dist = { shell = "rm -rf dist/ && uv build --out-dir dist/ && ls -la dist/", help = "Build distribution" }
+dist = { shell = "rm -rf dist/ dist-desktop/ && uv build --out-dir dist/ && uv build desktop --out-dir dist-desktop/ && ls -la dist/ dist-desktop/", help = "Build Chirp and desktop distributions" }
 
 # Docs site (always uses project venv Bengal, not a global `bengal` install).
 # env/python.env sets PYTHON_GIL=0; .python-version pins 3.14t (see config/python.env).

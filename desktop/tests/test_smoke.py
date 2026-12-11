@@ -28,7 +28,7 @@ from chirp_desktop.smoke import (
     zip_bytes,
 )
 
-REPO = Path(__file__).resolve().parents[3]
+REPO = Path(__file__).resolve().parents[2]
 FIXTURE = REPO / "prototypes" / "desktop_fixture"
 INSPECTOR = REPO / "prototypes" / "csv_inspector"
 
@@ -231,7 +231,7 @@ def _service_env() -> dict[str, str]:
     roots = [
         str(FIXTURE),
         str(REPO / "src"),
-        str(REPO / "prototypes" / "chirp_desktop"),
+        str(REPO / "desktop"),
     ]
     existing = env.get("PYTHONPATH")
     if existing:

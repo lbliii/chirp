@@ -13,7 +13,7 @@ does not require it.
 
 ## What the code does now
 
-`prototypes/chirp_desktop/chirp_desktop/session.py` `serve_window` starts
+`desktop/chirp_desktop/session.py` `serve_window` starts
 one Pounce `Server` on a daemon thread inside the window process and stops
 it when the window context ends. `host.py` `open_window` can attach to an
 existing HTTP loopback URL. [chirp#1110](https://github.com/lbliii/chirp/issues/1110)

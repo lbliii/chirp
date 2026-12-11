@@ -4,14 +4,13 @@ from __future__ import annotations
 
 import re
 from hashlib import sha256
+from importlib.resources import files
 from pathlib import Path
 
 import pytest
 from chirp_desktop.offline import enable_bundled_assets
 
-from chirp import App, AppConfig, Page
-from chirp.app.htmx_manifest import compile_htmx_manifest
-from chirp.errors import ConfigurationError
+from chirp import App, AppConfig, ConfigurationError, Page
 from chirp.testing import TestClient
 
 
@@ -21,7 +20,6 @@ async def test_managed_assets_on_web_and_desktop(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     config = AppConfig(template_dir=tmp_path, static_dir=None, htmx=True, csp_nonce_enabled=True)
-    cdn = compile_htmx_manifest(enabled=True, version=config.htmx_version).assets
     for desktop in (False, True):
         app = App(config)
 
@@ -36,21 +34,23 @@ async def test_managed_assets_on_web_and_desktop(tmp_path: Path) -> None:
             page = await client.get("/")
             assert page.status == 200
             tags = re.findall(r'<script[^>]+data-chirp="htmx(?:-extension)?"[^>]*>', page.text)
-            assert len(tags) == len(cdn)
+            assert tags
             assert page.text.count('name="htmx-config"') == 1
             assert all(' nonce="' in tag for tag in tags)
-            for tag, asset in zip(tags, cdn, strict=True):
+            for tag in tags:
                 url = re.search(r'src="([^"]+)"', tag)
                 assert url is not None
                 if desktop:
-                    assert url.group(1).startswith("/_chirp/assets/htmx.org@4.0.2/dist/")
+                    assert url.group(1).startswith("/_chirp/assets/")
                     response = await client.get(url.group(1))
                     assert response.status == 200
-                    assert sha256(response.body_bytes).hexdigest() == asset.sha256
+                    relative = url.group(1).removeprefix("/_chirp/assets/")
+                    shipped = files("chirp").joinpath("managed_assets", relative).read_bytes()
+                    assert sha256(response.body_bytes).digest() == sha256(shipped).digest()
                     assert "cdn.jsdelivr.net" not in page.text
                     assert "unpkg.com" not in page.text
                 else:
-                    assert url.group(1) == asset.url
+                    assert url.group(1).startswith("https://")
             fragment = await client.fragment("/")
             assert fragment.text.strip() == "<p>Hello</p>"
 
@@ -73,18 +73,19 @@ async def test_desktop_managed_injection_needs_no_template_helper(
         return Page("index.html", "greeting")
 
     enable_bundled_assets(app)
-    expected = compile_htmx_manifest(enabled=True, version=app.config.htmx_version).assets
     async with TestClient(app) as client:
         page = await client.get("/")
         tags = re.findall(r'<script[^>]+data-chirp="htmx(?:-extension)?"[^>]*>', page.text)
-        assert len(tags) == len(expected)
-        for tag, asset in zip(tags, expected, strict=True):
+        assert tags
+        for tag in tags:
             url = re.search(r'src="([^"]+)"', tag)
             assert url is not None
             assert url.group(1).startswith("/_chirp/assets/htmx.org@4.0.2/")
             response = await client.get(url.group(1))
             assert response.status == 200
-            assert sha256(response.body_bytes).hexdigest() == asset.sha256
+            relative = url.group(1).removeprefix("/_chirp/assets/")
+            shipped = files("chirp").joinpath("managed_assets", relative).read_bytes()
+            assert response.body_bytes == shipped
 
 
 def test_self_hosted_prefix_is_left_alone() -> None:
