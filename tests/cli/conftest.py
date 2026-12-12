@@ -25,7 +25,8 @@ from typing import Any
 
 import pytest
 
-SCAFFOLD_MODES = ["minimal", "sse", "shell", "v2", "v2_chirpui"]
+DESKTOP_SCAFFOLD_MODES = ["desktop", "desktop_ai", "desktop_stream"]
+SCAFFOLD_MODES = ["minimal", "sse", "shell", "v2", "v2_chirpui", *DESKTOP_SCAFFOLD_MODES]
 DEPLOYABLE_SCAFFOLD_MODES = [*SCAFFOLD_MODES, "stream", "ai"]
 
 
@@ -46,6 +47,16 @@ def _mode_args(mode: str) -> list[str]:
         return ["--shell", "--with-chirpui"]
     if mode == "skill":
         return ["--skill"]
+    if mode == "desktop":
+        return ["--desktop"]
+    if mode == "desktop_ai":
+        return ["--desktop", "--ai"]
+    if mode == "desktop_stream":
+        return ["--desktop", "--stream"]
+    if mode == "ui":
+        return ["--with-chirpui"]
+    if mode == "shell_ui":
+        return ["--shell", "--with-chirpui"]
     return []
 
 

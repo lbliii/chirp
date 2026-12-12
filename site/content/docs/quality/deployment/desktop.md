@@ -11,7 +11,10 @@ category: guide
 ---
 
 Perch is a supported way to open a Chirp app in a macOS window and to
-package that window as a `.app`. The distribution is `chirp-perch`,
+package that window as a `.app`. To generate a project that is ready for
+that window, see
+[[docs/quality/deployment/build-desktop-app|Build a desktop app with Chirp]].
+The distribution is `chirp-perch`,
 the Python import is `chirp_desktop`, and the command is `perch`.
 `chirp desktop` runs the same subcommands. `chirp-desktop` still runs them
 and prints a deprecation warning; it will be removed in the next minor

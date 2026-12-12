@@ -165,3 +165,37 @@ def test_release_tags_use_perch() -> None:
     assert "git tag perch-v" in notes
     assert "perch-v*" in notes
     assert "ChirpDesktopHost" in notes
+
+
+@pytest.mark.issue(1105)
+def test_user_data_dir_follows_the_platform_and_does_not_create_it(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from chirp.packaging import user_data_dir
+
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.delenv("XDG_DATA_HOME", raising=False)
+    monkeypatch.delenv("LOCALAPPDATA", raising=False)
+
+    monkeypatch.setattr(sys, "platform", "darwin")
+    mac = user_data_dir("com.example.notes")
+    assert mac == home / "Library" / "Application Support" / "com.example.notes"
+    assert not mac.exists()
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "xdg"))
+    assert user_data_dir("com.example.notes") == mac
+
+    monkeypatch.setattr(sys, "platform", "linux")
+    assert user_data_dir("com.example.notes") == tmp_path / "xdg" / "com.example.notes"
+    monkeypatch.delenv("XDG_DATA_HOME")
+    assert user_data_dir("com.example.notes") == home / ".local" / "share" / "com.example.notes"
+
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
+    assert user_data_dir("com.example.notes") == tmp_path / "local" / "com.example.notes"
+
+    with pytest.raises(ValueError, match="bundle_id"):
+        user_data_dir("../secrets")
+    with pytest.raises(ValueError, match="bundle_id"):
+        user_data_dir("notes")

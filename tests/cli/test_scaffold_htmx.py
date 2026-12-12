@@ -42,11 +42,28 @@ _MANAGED_SCRIPTS = [
     f"https://cdn.jsdelivr.net/npm/htmx.org@4.0.2/dist/{path}"
     for path in ("htmx.min.js", "ext/htmx-2-compat.min.js", "ext/hx-sse.min.js")
 ]
+_BUNDLE_SCRIPTS = [
+    f"/_chirp/assets/htmx.org@4.0.2/dist/{path}"
+    for path in ("htmx.min.js", "ext/htmx-2-compat.min.js", "ext/hx-sse.min.js")
+]
 
 
 @pytest.mark.parametrize(
     "profile",
-    ["minimal", "skill", "v2", "v2_chirpui", "shell", "shell_chirpui", "sse", "stream", "ai"],
+    [
+        "minimal",
+        "skill",
+        "v2",
+        "v2_chirpui",
+        "shell",
+        "shell_chirpui",
+        "sse",
+        "stream",
+        "ai",
+        "desktop",
+        "desktop_ai",
+        "desktop_stream",
+    ],
 )
 def test_generated_page_provisions_one_ordered_bundle(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, profile: str
@@ -60,5 +77,10 @@ def test_generated_page_provisions_one_ordered_bundle(
     project = scaffold(tmp_path, monkeypatch, mode=profile)
     result = run_and_parse(project, _RENDER_INDEX, extra_env={"CHIRP_DEBUG": "0"})
     assert result.returncode == 0, result.stdout + result.stderr
-    expected = [] if profile in {"minimal", "skill"} else _MANAGED_SCRIPTS
+    if profile in {"minimal", "skill"}:
+        expected = []
+    elif profile.startswith("desktop"):
+        expected = _BUNDLE_SCRIPTS
+    else:
+        expected = _MANAGED_SCRIPTS
     assert result.payload == {"status": 200, "htmx": expected}, result.stderr
