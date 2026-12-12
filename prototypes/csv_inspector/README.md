@@ -8,7 +8,9 @@ accepts files up to 2 MiB and 5,000 data rows.
 The window, the private loopback server, and the `.app` build come from
 [Perch](../../desktop/README.md). This directory owns the document
 routes and the native save dialog, which is why `pyproject.toml` sets
-`entry = "main:main"` instead of a plain `app` object.
+`entry = "main:main"` instead of a plain `app` object. A second launch
+focuses the open inspector. Closing the window is refused while a row edit
+has not been exported. SIGTERM still quits.
 
 ## Run the routes
 
@@ -61,7 +63,7 @@ the Perch README.
 | --- | --- |
 | Import, validate, edit, export | `inspector.py`, `templates/index.html`, Chirp's offline htmx bundle |
 | Save dialog and atomic replace | `desktop.py` |
-| Window lifetime and launch cookie | `chirp_desktop.session.serve_window`, called from `main.py` |
+| Window lifetime, close veto, and launch cookie | `main.py`, `chirp_desktop.session.serve_window` |
 | Bundle plan | `[tool.perch]` in `pyproject.toml` |
 
 Windows WebView2 and PyShip are not part of this command. `main.py` still

@@ -88,6 +88,53 @@ worker, and opens the page in a pywebview window. The launch URL is a one-time
 ticket. It sets an HttpOnly `SameSite=Strict` cookie and redirects to `/`.
 Other hosts, a second use of the ticket, and cross-origin writes get 403.
 
+## Window lifecycle
+
+`perch run` and a built `app` bundle use one shutdown path for the close
+button, Cmd-Q, SIGTERM, and SIGINT.
+
+1. Pounce becomes ready. `@app.on_startup` runs then, before the window is shown.
+2. The window is created and shown.
+3. A close button or Cmd-Q runs `@desktop.on_close_requested` hooks on the GUI
+   thread. Return `False` to keep the window open. SIGTERM and SIGINT skip the
+   veto and continue at the next step.
+4. The host emits `pounce.worker.draining` with reason `window-closed`. Open
+   SSE streams receive `http.disconnect` and end. New connections are refused.
+5. `@app.on_shutdown` runs. `chirp_desktop.lifecycle.closing_reason()` is
+   `window-closed`, `sigterm`, or `sigint`.
+6. The server thread joins and the port is closed. Streams have 5 seconds to
+   finish. The host then waits 2 more seconds for the thread. If it is still
+   alive, the host logs the reason and raises
+   `RuntimeError: Pounce did not stop after closing the window.`
+
+```python
+from chirp_desktop.lifecycle import CloseRequest, Desktop, closing_reason
+
+desktop = Desktop()
+
+@desktop.on_close_requested
+def keep_unsaved(request: CloseRequest) -> bool:
+    return not editor.dirty
+
+@app.on_shutdown
+def stopped() -> None:
+    reason = closing_reason()
+```
+
+Pass `desktop=desktop` to `chirp_desktop.host.run_app`. `on_close_requested=`
+registers one hook without a `Desktop` object. Hooks are synchronous.
+
+`[tool.perch]` `single-instance` defaults to true. The owner holds an advisory
+lock and a mode `0600` socket under `~/Library/Application Support/<bundle-id>/`
+on macOS, or `$XDG_DATA_HOME/<bundle-id>/` elsewhere. A second launch asks that
+socket to focus the window and exits. A lock left by a killed process is
+replaced on the next launch. After a normal exit the socket and the lock file
+are gone. Set `single-instance = false` for an app that wants more than one
+window. `run_app(..., single_instance=False)` is the same switch.
+
+`connect` is separate. A second `connect` on a `single_window` service still
+returns `should_open_window` false and does not focus the window.
+
 `build --dry-run` prints the PyInstaller arguments and the generated entry
 script. It does not write a bundle and it does not require macOS. The plan
 comes from the app's routes, template directories, and static directory, plus
@@ -163,16 +210,18 @@ foreign `Host`, a foreign `Origin`, or `Sec-Fetch-Site: cross-site` are
 rejected.
 
 The default policy is `single_window` and `quit_with_last_window`. A second
-`connect` on a single-window service returns `should_open_window` false; this
-package does not focus the existing window. Releasing the last window stops a
+`connect` on a single-window service returns `should_open_window` false and
+does not focus the existing window. `perch run` focuses that window; see
+Window lifecycle above. Releasing the last window stops a
 `quit_with_last_window` service. `until_stop` keeps it until `close()`.
 
 `perch run` still opens one window and stops its server when that
 window closes. Call `connect` from an entry point when several windows and a
 CLI share one process.
 
-Still separate: focusing the existing window, a frozen `--service` re-exec,
-idle shutdown, and Unix-socket peer credentials.
+Still separate from `connect`: focusing its window, a frozen `--service`
+re-exec, idle shutdown, and Unix-socket peer credentials. `perch run` does
+focus the existing `run_app` window.
 
 ## macOS: build and open Chirp Ollama Chat
 

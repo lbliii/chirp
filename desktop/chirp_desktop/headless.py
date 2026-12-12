@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import json
 import os
-import signal
 import sys
 import threading
 import time
@@ -19,6 +18,7 @@ from typing import Any
 from chirp import App
 from chirp.packaging import IDENTITY
 
+from .lifecycle import CloseState, ShutdownPath, install_shutdown_signals
 from .offline import enable_bundled_assets
 from .session import serve_window
 
@@ -34,31 +34,41 @@ def serve_headless(app: App, *, started: float | None = None) -> None:
     import_s = time.perf_counter() - origin
     enable_bundled_assets(app)
     stop = threading.Event()
+    state = CloseState()
+    path = ShutdownPath(state, None, None, lambda: None)
 
-    def request_stop(_signum: int, _frame: object) -> None:
+    def on_signal(reason: str) -> None:
+        path.on_signal(reason)
         stop.set()
 
-    signal.signal(signal.SIGTERM, request_stop)
-    signal.signal(signal.SIGINT, request_stop)
-    with serve_window(app, max_request_size=app.config.max_request_body_size) as url:
-        listen_s = time.perf_counter() - origin
-        gil = _gil_enabled()
-        frozen = getattr(sys, "frozen", False) is True
-        _publish_ready(
-            {
-                "event": "ready",
-                "url": url,
-                "pid": os.getpid(),
-                "frozen": frozen,
-                "gil_enabled": gil,
-                "import_s": round(import_s, 6),
-                "listen_s": round(listen_s, 6),
-            }
-        )
-        _write_stderr(
-            f"{IDENTITY.command} service ready pid={os.getpid()} frozen={frozen} gil_enabled={gil}\n"
-        )
-        stop.wait()
+    restore_signals = install_shutdown_signals(on_signal)
+    try:
+        with serve_window(
+            app,
+            max_request_size=app.config.max_request_body_size,
+            close_state=state,
+        ) as url:
+            listen_s = time.perf_counter() - origin
+            gil = _gil_enabled()
+            frozen = getattr(sys, "frozen", False) is True
+            _publish_ready(
+                {
+                    "event": "ready",
+                    "url": url,
+                    "pid": os.getpid(),
+                    "frozen": frozen,
+                    "gil_enabled": gil,
+                    "import_s": round(import_s, 6),
+                    "listen_s": round(listen_s, 6),
+                }
+            )
+            _write_stderr(
+                f"{IDENTITY.command} service ready pid={os.getpid()} "
+                f"frozen={frozen} gil_enabled={gil}\n"
+            )
+            stop.wait()
+    finally:
+        restore_signals()
 
 
 def _gil_enabled() -> bool | None:

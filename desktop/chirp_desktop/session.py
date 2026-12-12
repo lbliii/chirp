@@ -9,15 +9,21 @@ process: the GUI loads the launch URL directly and does not print it.
 from __future__ import annotations
 
 import contextlib
+import logging
 import secrets
-import threading
-import time
 from collections.abc import Iterator
-from http.client import HTTPConnection
 from http.cookies import CookieError, SimpleCookie
 
-from pounce import ASGIApp, Receive, Scope, Send, ServerConfig
-from pounce.server import Server
+from pounce import ASGIApp, Receive, Scope, Send
+from pounce.embedded import EmbeddedServer, embedded
+
+from .lifecycle import (
+    JOIN_GRACE,
+    SHUTDOWN_DEADLINE,
+    WINDOW_CLOSED,
+    CloseState,
+    DrainBridge,
+)
 
 
 class WindowSession:
@@ -79,66 +85,70 @@ class WindowSession:
         await send({"type": "http.response.body", "body": b""})
 
 
-@contextlib.contextmanager
-def serve_window(app: ASGIApp, *, max_request_size: int) -> Iterator[str]:
-    """Start one Pounce worker, yield its launch URL, and stop it on the way out.
+logger = logging.getLogger(__name__)
 
-    HTTP/1.1 only: the window and this probe are the only clients, and the probe
-    speaks ``http.client``. The async worker is explicit so SSE still streams
-    when the GUI thread is also in the process.
+
+@contextlib.contextmanager
+def serve_window(
+    app: ASGIApp,
+    *,
+    max_request_size: int,
+    close_state: CloseState | None = None,
+) -> Iterator[str]:
+    """Start one Pounce worker, yield its launch URL, and drain it on the way out.
+
+    HTTP/1.1 only: the window is the client. The async worker keeps SSE streaming
+    while the GUI thread runs. Leaving the context emits ``pounce.worker.draining``
+    with reason ``window-closed``, ends open streams, runs ``on_shutdown``, and
+    joins the server thread. ``close_state.reason`` is what ``closing_reason``
+    reports to ``on_shutdown`` (``window-closed``, ``sigterm``, or ``sigint``).
     """
+    state = close_state if close_state is not None else CloseState()
     session = WindowSession(app)
-    config = ServerConfig(
+    server = embedded(
+        DrainBridge(session, state),
         host="127.0.0.1",
         port=0,
         workers=1,
         worker_mode="async",
         worker_startup_failure="shutdown",
+        shutdown_timeout=SHUTDOWN_DEADLINE,
+        shutdown_reason=WINDOW_CLOSED,
         max_request_size=max_request_size,
         access_log=False,
         log_level="warning",
         http2_enabled=False,
     )
-    server = Server(config, session)
-    stopped = threading.Event()
-    failures: list[Exception] = []
-
-    def run() -> None:
-        try:
-            server.run()
-        except Exception as exc:  # the worker thread reports every startup failure to the caller
-            failures.append(exc)
-        finally:
-            stopped.set()
-
-    worker = threading.Thread(target=run, name="Pounce desktop", daemon=True)
-    worker.start()
+    _start_window_server(server)
+    session.authority = f"127.0.0.1:{server.port}"
     try:
-        deadline = time.monotonic() + config.startup_timeout
-        while time.monotonic() < deadline:
-            if stopped.wait(0.025):
-                cause = failures[0] if failures else None
-                raise RuntimeError("Pounce stopped before opening the window.") from cause
-            addr = server.bound_addr
-            if addr is None:
-                continue
-            session.authority = f"{addr[0]}:{addr[1]}"
-            ready = False
-            with contextlib.closing(HTTPConnection(*addr, timeout=0.25)) as probe:
-                try:
-                    probe.request("GET", "/")
-                    ready = probe.getresponse().status == 403
-                except ConnectionError, TimeoutError:
-                    ready = False
-            if ready:
-                break
-        else:
-            raise TimeoutError("Pounce did not accept connections before the startup deadline.")
         yield f"http://{session.authority}{session.launch_path}"
     finally:
-        server.shutdown()
-        worker.join(config.shutdown_timeout + 1)
-        if worker.is_alive():
-            raise RuntimeError("Pounce did not stop after closing the window.")
-    if failures:
-        raise RuntimeError("Pounce exited with an error.") from failures[0]
+        _stop_window_server(server, state)
+
+
+def _start_window_server(server: EmbeddedServer) -> None:
+    try:
+        server.start()
+    except TimeoutError as exc:
+        raise TimeoutError(
+            "Pounce did not accept connections before the startup deadline."
+        ) from exc
+    except Exception as exc:
+        raise RuntimeError("Pounce stopped before opening the window.") from exc
+
+
+def _stop_window_server(server: EmbeddedServer, state: CloseState) -> None:
+    try:
+        server.stop(timeout=SHUTDOWN_DEADLINE + JOIN_GRACE)
+    except TimeoutError as exc:
+        logger.exception(
+            "Desktop shutdown deadline exceeded after %.1fs (%s). "
+            "The server thread was still running, so the window process is stopping.",
+            SHUTDOWN_DEADLINE,
+            state.reason,
+        )
+        raise RuntimeError("Pounce did not stop after closing the window.") from exc
+    failure = server._failure
+    if failure is not None:
+        raise RuntimeError("Pounce exited with an error.") from failure
