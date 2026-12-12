@@ -38,7 +38,7 @@ dependencies = [
     "kida-templates>=0.12.0", # Typed literal block modifiers for enhancement metadata (#347)
     "anyio>=4.0",            # Async runtime (backend-agnostic, structured concurrency)
     "bengal-pounce>=0.9.3",  # Preserve HTTP/1.1 requests during ASGI cleanup (#328 in Pounce).
-    "milo-cli>=0.4.1,<0.5",  # Typed CLI registration and deny-by-default agent surfaces (#572)
+    "milo-cli>=0.4.1,<0.6",  # Typed CLI registration and deny-by-default agent surfaces (#572)
 ]
 
 [project.optional-dependencies]
