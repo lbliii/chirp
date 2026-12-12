@@ -463,7 +463,13 @@ def _validate_view_ref(adapter: TemplateAdapter, view: ViewRef) -> None:
     blocks = getattr(meta, "blocks", None)
     if blocks is None:
         return
-    if view.block not in blocks:
+    if view.block in blocks:
+        return
+    # Newer Kida reports only the template's own blocks in metadata; ask for
+    # the inherited ones explicitly so a block from a parent layout counts.
+    list_blocks = getattr(adapter, "list_blocks", None)
+    inherited = list_blocks(view.template) if callable(list_blocks) else None
+    if not inherited or view.block not in inherited:
         from chirp.errors import BlockNotFoundError
 
         raise BlockNotFoundError(template=view.template, block=view.block)
