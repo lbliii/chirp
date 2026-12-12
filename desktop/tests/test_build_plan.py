@@ -439,3 +439,44 @@ bundle-id = "com.example.notes"
     assert f"{templates.resolve()}:templates" in rendered
     assert f"{static.resolve()}:static" in rendered
     assert "desktop managed_assets: bundle" in plan.format()
+
+
+def test_plan_carries_folders_that_plugin_loaders_read(tmp_path: Path) -> None:
+    pages = tmp_path / "pages"
+    pages.mkdir()
+    (pages / "player.plume").write_text("@plume 1\n", encoding="utf-8")
+    (pages / "albums.json").write_text("[]", encoding="utf-8")
+    (tmp_path / "templates").mkdir()
+    (tmp_path / "pyproject.toml").write_text(
+        '[tool.perch]\napp = "loader_app:app"\nname = "Loader App"\nbundle-id = "dev.chirp.loader-app"\n',
+        encoding="utf-8",
+    )
+    (tmp_path / "loader_app.py").write_text(
+        "from pathlib import Path\n"
+        "from chirp import App, AppConfig\n"
+        "HERE = Path(__file__).parent\n"
+        "class PagesLoader:\n"
+        "    def get_source(self, name):\n"
+        "        raise LookupError(name)\n"
+        "    def list_templates(self):\n"
+        "        return []\n"
+        "    def bundle_dirs(self):\n"
+        "        return (HERE / 'pages',)\n"
+        "class Plain:\n"
+        "    def get_source(self, name):\n"
+        "        raise LookupError(name)\n"
+        "    def list_templates(self):\n"
+        "        return []\n"
+        "app = App(AppConfig(template_dir=HERE / 'templates', static_dir=None))\n"
+        "app.add_loader(PagesLoader())\n"
+        "app.add_loader(Plain())\n"
+        "@app.route('/')\n"
+        "def index():\n"
+        "    return 'ok'\n",
+        encoding="utf-8",
+    )
+    plan = plan_bundle(read_project(tmp_path))
+    assert plan.derived.resource_dirs == (pages,)
+    assert f"{pages.resolve()}:pages" in plan.args
+    assert sum(arg.startswith(f"{pages.resolve()}:") for arg in plan.args) == 1
+    assert "loader resources:" in plan.format()

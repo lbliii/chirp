@@ -73,6 +73,7 @@ class DerivedApp:
     managed_assets: str
     desktop_managed_assets: str
     entry_called: bool
+    resource_dirs: tuple[Path, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -270,6 +271,11 @@ def _derive(project: Project) -> tuple[DerivedApp, tuple]:
         static = _resolve_project_path(project.root, bundle.static_dir)
         if static.exists():
             static_dirs = (static,)
+    resource_dirs = tuple(
+        path
+        for path in (_resolve_project_path(project.root, item) for item in bundle.resource_dirs)
+        if path.is_dir()
+    )
     derived = DerivedApp(
         kind="app",
         routes=tuple((",".join(route.methods), route.path) for route in bundle.routes),
@@ -278,6 +284,7 @@ def _derive(project: Project) -> tuple[DerivedApp, tuple]:
         managed_assets=bundle.managed_assets,
         desktop_managed_assets=bundled_assets_mode(app),
         entry_called=False,
+        resource_dirs=resource_dirs,
     )
     return derived, _extra_resources(project, derived, Resource)
 
@@ -333,10 +340,11 @@ def _resolve_project_path(root: Path, path: Path) -> Path:
 def _extra_resources(project: Project, derived: DerivedApp, resource_type: type) -> tuple:
     existing = {resource.source.resolve() for resource in project.resources}
     extra = []
-    for path in (*derived.template_dirs, *derived.static_dirs):
+    for path in (*derived.template_dirs, *derived.static_dirs, *derived.resource_dirs):
         resolved = path.resolve()
         if resolved in existing or not resolved.exists():
             continue
+        existing.add(resolved)
         try:
             dest = resolved.relative_to(project.root).as_posix()
         except ValueError:
@@ -362,6 +370,7 @@ def _derived_lines(derived: DerivedApp) -> list[str]:
         lines.extend(f"  static: {path}" for path in derived.static_dirs)
     else:
         lines.append("  static: absent")
+    lines.extend(f"  loader resources: {path}" for path in derived.resource_dirs)
     lines.append(f"  managed_assets: {derived.managed_assets}")
     lines.append(f"  desktop managed_assets: {derived.desktop_managed_assets}")
     return lines
