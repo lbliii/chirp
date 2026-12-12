@@ -93,6 +93,20 @@ def _reachable_template_names(
     return tuple(sorted(inferred))
 
 
+def _available_block_names(template: object, metadata: object) -> set[str]:
+    """Own blocks from metadata plus inherited blocks from list_blocks().
+
+    Newer Kida no longer folds parent-layout blocks into
+    template_metadata().blocks; list_blocks() includes them on every
+    supported Kida version.
+    """
+    names = set(getattr(metadata, "blocks", {}))
+    list_blocks = getattr(template, "list_blocks", None)
+    if callable(list_blocks):
+        names.update(list_blocks())
+    return names
+
+
 def _compile_templates(
     names: tuple[str, ...],
     kida_env: Any,
@@ -116,13 +130,15 @@ def _compile_templates(
         try:
             template = kida_env.get_template(name)
             metadata = template.template_metadata()
-            block_names = tuple(sorted(metadata.blocks))
+            block_names = tuple(sorted(_available_block_names(template, metadata)))
             extended = getattr(metadata, "extends", None)
             extends = extended if isinstance(extended, str) else None
 
             block_ids = {stable_identity("block", name, block) for block in block_names}
             for block_name in block_names:
-                block_metadata = metadata.blocks[block_name]
+                block_metadata = metadata.blocks.get(block_name)
+                if block_metadata is None:
+                    continue
                 enhancement = block_metadata.get_modifier("enhancement")
                 if enhancement is None:
                     continue
