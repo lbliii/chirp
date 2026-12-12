@@ -45,6 +45,14 @@ jobs:
           # Publishing for this workflow is registered for bengal-chirp only.
           python -m build desktop --outdir dist-desktop
 
+      - name: Check live recovery against the built wheel
+        run: |
+          python -m venv "$RUNNER_TEMP/recovery"
+          runner="$RUNNER_TEMP/recovery/bin/python"
+          "$runner" -m pip install dist/*.whl itsdangerous python-multipart plume-pages==0.1.0 bengal-pounce==0.11.0 kida-templates==0.15.0
+          "$runner" -m pip check
+          "$runner" tests/check_stack_recovery.py
+
       - name: Upload distributions
         uses: actions/upload-artifact@v7
         with:
