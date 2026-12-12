@@ -35,6 +35,8 @@ _DESKTOP_HIDDEN_IMPORTS = (
     "chirp_desktop.offline",
     "chirp_desktop.headless",
     "chirp_desktop.host",
+    "chirp_desktop.native",
+    "chirp_desktop.plume_app",
     "chirp_desktop.session",
 )
 _DESKTOP_EXCLUDES = (

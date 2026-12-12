@@ -1,0 +1,6 @@
+@plume 1
+title = "Desk"
+
+@layout
+<header><a href="/">Desk</a></header>
+<main>{% block content %}{% end %}</main>
