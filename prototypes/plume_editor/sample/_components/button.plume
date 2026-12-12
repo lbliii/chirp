@@ -1,0 +1,5 @@
+@plume 1
+title = "Button link"
+
+@layout
+<a class="btn" href="/cart">Go to cart</a>

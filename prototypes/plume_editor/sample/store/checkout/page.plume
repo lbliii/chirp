@@ -1,0 +1,18 @@
+@plume 1
+title = "Checkout · Opaline"
+
+@data
+[total]
+type = "str"
+value = "$122"
+
+@layout
+<section class="glass opal" style="padding:26px;max-width:560px">
+  <h1>Checkout</h1>
+  <form method="post" action="/checkout" style="display:grid;gap:12px">
+    <input name="email" placeholder="Email" style="padding:12px;border-radius:12px;border:1px solid var(--edge);background:rgba(255,255,255,.7)">
+    <input name="address" placeholder="Shipping address" style="padding:12px;border-radius:12px;border:1px solid var(--edge);background:rgba(255,255,255,.7)">
+    <div style="display:flex;justify-content:space-between;align-items:center"><span class="muted">Total {{ total }}</span><button class="btn" type="submit">Place order</button></div>
+  </form>
+  <p class="muted" style="margin-top:14px;font-size:13px"><a href="/cart">Back to cart</a></p>
+</section>
