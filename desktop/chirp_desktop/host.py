@@ -16,12 +16,14 @@ from chirp import App
 from .instance import InstanceGuard, application_support_dir
 from .lifecycle import (
     CloseHook,
+    CloseRequest,
     CloseState,
     Desktop,
     ShutdownPath,
     bind_closing,
     install_shutdown_signals,
 )
+from .native import native_for
 from .offline import enable_bundled_assets
 from .session import serve_window
 
@@ -157,11 +159,25 @@ def run_app(
 
     windows: list[Any] = []
     window_lock = threading.Lock()
+    native = native_for(app)
 
     def remember(window: Any) -> None:
         with window_lock:
             windows.clear()
             windows.append(window)
+        if native is not None:
+            native.bind_window(window)
+
+    if native is not None and native.flush_names:
+        # The app's own close hooks run first; the draft flush runs only once they allow.
+        outer = desktop
+        desktop = Desktop()
+
+        @desktop.on_close_requested
+        def _flush_last(request: CloseRequest) -> bool:
+            if outer is not None and not outer.allow(request):
+                return False
+            return native.on_close_requested(request)
 
     def current_window() -> Any:
         with window_lock:
