@@ -24,6 +24,12 @@ if TYPE_CHECKING:
     from chirp.realtime.signals import SignalRegistry
 
 
+def _automatic_hsts(config: AppConfig) -> str | None:
+    if config.env == "production" and config.ssl_certfile and not config.strict_transport_security:
+        return "max-age=63072000; includeSubDomains"
+    return None
+
+
 def _collect_builtin_middleware(
     config: AppConfig,
     middleware_list: list,
@@ -81,7 +87,7 @@ def _collect_builtin_middleware(
         )
 
     # HSTS auto-enable in production with TLS
-    if config.env == "production" and config.ssl_certfile and not config.strict_transport_security:
+    if hsts := _automatic_hsts(config):
         # Auto-set HSTS — mutating config is not possible (frozen),
         # so we add SecurityHeadersMiddleware with HSTS manually
         from chirp.middleware.security_headers import (
@@ -96,7 +102,7 @@ def _collect_builtin_middleware(
             unsafe_eval=needs_eval,
         )
         sec_config = SecurityHeadersConfig(
-            strict_transport_security="max-age=63072000; includeSubDomains",
+            strict_transport_security=hsts,
             content_security_policy=csp,
         )
         middleware_list.append(SecurityHeadersMiddleware(sec_config))
@@ -736,6 +742,8 @@ class AppCompiler:
             debug_wiring=debug_wiring,
             htmx_manifest=self._runtime.htmx_manifest,
         )
+        if self._mutable.production is not None:
+            self._mutable.production.validate(middleware_list, self._mutable.providers, router)
         # Resolve SessionConfig.secure="auto" -> concrete bool using config.env
         # (production/staging -> Secure cookies, local dev -> off). Must run
         # before publication so no request ever sees the "auto" sentinel.

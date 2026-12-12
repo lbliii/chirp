@@ -137,6 +137,13 @@ that `chirpui-*` classes resolve to backing styles.
 
 ## Production and deployment
 
+For multi-tenant apps, the [production profile](site/content/docs/quality/deployment/production-profile.md)
+combines signed sessions, authentication, CSRF, tenant authorization and
+database lifecycle in one opt-in configuration. Mounted routes inherit the
+root policy. Allow guest readers on selected routes or serve stateless
+documentation with tenant checks and no session cookie. Existing `App()`
+applications keep their current behavior.
+
 Chirp apps run on [Pounce](https://github.com/lbliii/pounce), an ASGI server with
 HTTP/2, graceful shutdown, Prometheus metrics, rate limiting, and multi-worker
 scaling. Validate both layers before deployment:

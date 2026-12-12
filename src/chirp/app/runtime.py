@@ -44,6 +44,7 @@ class ASGIRuntime:
             self._compiled_handler = create_request_handler(
                 router=self._runtime.router,
                 middleware=self._runtime.middleware,
+                production=self._mutable.production,
                 tool_registry=self._runtime.tool_registry,
                 mcp_path=self._config.mcp_path,
                 mcp_connect_default=self._config.mcp_connect_default,
