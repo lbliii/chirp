@@ -40,6 +40,7 @@
   </style>
 </head>
 <body>
+  {% from "chirp/status.html" import pending_region %}
   <h1>{{ title }}</h1>
 
   <main class="grid">
@@ -82,6 +83,7 @@
     <div id="orders" class="card orders-card">
       <h2>Recent Orders</h2>
       {% if orders is deferred %}
+        {{ pending_region("Loading recent orders") }}
         {% for _ in range(4) %}
         <div class="skeleton skeleton-line"></div>
         {% endfor %}

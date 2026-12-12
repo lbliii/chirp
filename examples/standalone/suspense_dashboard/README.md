@@ -4,6 +4,9 @@ The initial response paints the dashboard and its loading placeholders. Revenue,
 orders, and visitors load concurrently. Each card replaces its placeholder as
 its loader finishes.
 
+The orders card also shows pending_region from chirp/status.html, a status
+line that names what the card is waiting for. It needs no JavaScript of its own.
+
 Chirp provisions htmx 4.0.2 through `AppConfig(htmx=True)`. The initial document
 streams each resolved card as a template and script pair, so its update can
 run while the browser is still reading the response.
