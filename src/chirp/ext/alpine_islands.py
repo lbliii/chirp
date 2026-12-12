@@ -470,7 +470,8 @@ class AlpineIslands:
     # -- Chirp plugin protocol -------------------------------------------
 
     def register(self, app: Any, prefix: str) -> None:
-        from chirp import Request, Response
+        from chirp.http.request import Request
+        from chirp.http.response import Response
         from chirp.middleware.inject import HTMLInject
 
         body = self.script()

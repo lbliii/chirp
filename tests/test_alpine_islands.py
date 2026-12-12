@@ -250,7 +250,11 @@ process.stdout.write(JSON.stringify(out));
 def test_runtime_persists_across_a_full_reload() -> None:
     script = AlpineIslands([counter()]).script()
     proc = subprocess.run(
-        [shutil.which("node") or "", "-e", _NODE_HARNESS], input=script, capture_output=True, text=True, timeout=30
+        [shutil.which("node") or "", "-e", _NODE_HARNESS],
+        input=script,
+        capture_output=True,
+        text=True,
+        timeout=30,
     )
     assert proc.returncode == 0, proc.stderr
     out = json.loads(proc.stdout)
