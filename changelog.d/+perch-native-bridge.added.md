@@ -1,0 +1,1 @@
+Perch adds a native bridge: desktop pages can call a small set of named, typed operations under /_perch/bridge/, including agent.send for local agent messages. Calls pass the window cookie, Host and Origin checks first and never exist on a web deployment.
