@@ -104,6 +104,7 @@ class BundleInputs:
     template_dirs: tuple[Path, ...]
     static_dir: Path | None
     managed_assets: str
+    resource_dirs: tuple[Path, ...] = ()
 
 
 def collect_bundle(app: App) -> BundleInputs:
@@ -125,7 +126,28 @@ def collect_bundle(app: App) -> BundleInputs:
         template_dirs=templates,
         static_dir=_as_path(config.static_dir),
         managed_assets=str(config.managed_assets),
+        resource_dirs=_loader_bundle_dirs(app),
     )
+
+
+def _loader_bundle_dirs(app: App) -> tuple[Path, ...]:
+    """Directories that plugin loaders say a frozen app must carry.
+
+    A loader added with App.add_loader may define bundle_dirs(). It returns
+    the folders its templates and data files are read from at request time,
+    for example a Plume pages folder with its .plume and JSON files. Loaders
+    without the method contribute nothing.
+    """
+    found: list[Path] = []
+    for loader in app._mutable_state.plugin_loaders:
+        method = getattr(loader, "bundle_dirs", None)
+        if not callable(method):
+            continue
+        for item in method():
+            path = _as_path(item)
+            if path is not None and path not in found:
+                found.append(path)
+    return tuple(found)
 
 
 def _as_path(value: str | Path | None) -> Path | None:

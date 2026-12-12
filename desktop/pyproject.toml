@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "chirp-perch"
-version = "0.13.0"
+version = "0.13.1"
 description = "Perch opens and packages a Chirp app as a macOS window"
 readme = "README.md"
 requires-python = ">=3.14"

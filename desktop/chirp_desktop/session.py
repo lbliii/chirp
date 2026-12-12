@@ -17,6 +17,8 @@ from http.cookies import CookieError, SimpleCookie
 from pounce import ASGIApp, Receive, Scope, Send
 from pounce.embedded import EmbeddedServer, embedded
 
+from .bridge import PREFIX as BRIDGE_PREFIX
+from .bridge import NativeBridge, bridge_for
 from .lifecycle import (
     JOIN_GRACE,
     SHUTDOWN_DEADLINE,
@@ -29,8 +31,9 @@ from .lifecycle import (
 class WindowSession:
     """Exchange one launch URL for a private, in-memory browser session."""
 
-    def __init__(self, app: ASGIApp) -> None:
+    def __init__(self, app: ASGIApp, bridge: NativeBridge | None = None) -> None:
         self.app = app
+        self.bridge = bridge
         self.launch_path = f"/_desktop/{secrets.token_urlsafe(32)}"
         self.authority = ""
         self._ticket_used = False
@@ -74,6 +77,13 @@ class WindowSession:
                 or headers.get(b"origin") == f"http://{self.authority}".encode()
             )
         ):
+            if scope["path"].startswith(BRIDGE_PREFIX):
+                # Named desktop operations. Only reachable past the checks above.
+                if self.bridge is None:
+                    await self._reply(send, 404, [])
+                else:
+                    await self.bridge.handle(scope, receive, send)
+                return
             await self.app(scope, receive, send)
         else:
             await self._reply(send, 403, [])
@@ -104,7 +114,7 @@ def serve_window(
     reports to ``on_shutdown`` (``window-closed``, ``sigterm``, or ``sigint``).
     """
     state = close_state if close_state is not None else CloseState()
-    session = WindowSession(app)
+    session = WindowSession(app, bridge_for(app))
     server = embedded(
         DrainBridge(session, state),
         host="127.0.0.1",
