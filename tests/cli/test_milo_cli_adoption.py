@@ -25,7 +25,7 @@ _ROOT = Path(__file__).resolve().parents[2]
 def test_milo_is_a_direct_bounded_runtime_dependency() -> None:
     project = tomllib.loads((_ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
 
-    assert "milo-cli>=0.4.1,<0.5" in project["dependencies"]
+    assert "milo-cli>=0.4.1,<0.6" in project["dependencies"]
 
 
 def test_packaged_entrypoint_uses_milo_without_argparse_registration() -> None:
