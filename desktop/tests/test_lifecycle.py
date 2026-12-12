@@ -90,7 +90,7 @@ def test_shutdown_deadline_logs_the_reason_and_stops_waiting(
     state.reason = "sigterm"
     with caplog.at_level(logging.ERROR), pytest.raises(RuntimeError, match="did not stop"):
         _stop_window_server(_StuckServer(), state)  # type: ignore[arg-type]
-    assert "5.0" in caplog.text
+    assert "7.0" in caplog.text
     assert "sigterm" in caplog.text
 
 

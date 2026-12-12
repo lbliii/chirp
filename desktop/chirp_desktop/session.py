@@ -139,13 +139,14 @@ def _start_window_server(server: EmbeddedServer) -> None:
 
 
 def _stop_window_server(server: EmbeddedServer, state: CloseState) -> None:
+    join_timeout = SHUTDOWN_DEADLINE + JOIN_GRACE
     try:
-        server.stop(timeout=SHUTDOWN_DEADLINE + JOIN_GRACE)
+        server.stop(timeout=join_timeout)
     except TimeoutError as exc:
         logger.exception(
             "Desktop shutdown deadline exceeded after %.1fs (%s). "
             "The server thread was still running, so the window process is stopping.",
-            SHUTDOWN_DEADLINE,
+            join_timeout,
             state.reason,
         )
         raise RuntimeError("Pounce did not stop after closing the window.") from exc
