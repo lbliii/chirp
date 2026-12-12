@@ -1,0 +1,31 @@
+@plume 1
+title = "Product · Opaline"
+
+@data
+[types.Product]
+id = "str"
+name = "str"
+price = "str"
+blurb = "str"
+hue = "str"
+
+[id]
+type = "str"
+input = true
+
+[product]
+type = "Product"
+file = "products.json"
+pick = "id"
+
+@layout
+<section class="grid" style="grid-template-columns:1.1fr 1fr;align-items:start" data-product="{{ id }}">
+  <div class="glass opal tilt" style="height:380px;background:radial-gradient(circle at 35% 30%,#fff,{{ product.hue }} 55%,#bdb6ff)"></div>
+  <div class="glass" style="padding:26px">
+    <a class="muted" href="/" style="font-size:13px">Back to the shop</a>
+    <h1 style="margin-top:8px">{{ product.name }}</h1>
+    <p style="font-size:22px;font-weight:700">{{ product.price }}</p>
+    <p class="muted">{{ product.blurb }}</p>
+    <a class="btn" href="/cart">Add to cart</a>
+  </div>
+</section>

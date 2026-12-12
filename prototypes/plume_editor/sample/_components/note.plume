@@ -1,0 +1,8 @@
+@plume 1
+title = "Note card"
+
+@layout
+<aside class="glass opal plume-note" style="padding:18px 20px;margin:18px 0">
+  <strong>A quiet note</strong>
+  <p class="muted">Write something short here.</p>
+</aside>
