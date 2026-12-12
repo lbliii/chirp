@@ -231,7 +231,8 @@ def test_insert_component_from_library(tree: Path, worker: RenderWorker) -> None
 def test_worker_stops_a_runaway_render_and_recovers() -> None:
     w = RenderWorker(timeout=1.5)
     try:
-        spin = '@plume 1\ntitle = "x"\n\n@layout\n{% for a in range(9000) %}{% for b in range(9000) %}{% if a == -1 %}x{% end %}{% end %}{% end %}\n'
+        # Keep the worker busy even on fast machines without accumulating output.
+        spin = '@plume 1\ntitle = "x"\n\n@layout\n{% for a in range(9000) %}{% for b in range(9000) %}{% for c in range(9000) %}{% if c == -1 %}x{% end %}{% end %}{% end %}{% end %}\n'
         with pytest.raises(RenderStoppedError, match="stopped after"):
             w.request({"kind": "fragment", "text": spin})
         ok = w.request(
