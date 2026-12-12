@@ -448,12 +448,20 @@ def _validate_middleware_ordering(middleware_list: list) -> None:
     mis-ordering early at freeze time rather than waiting for a request to
     fail.
     """
+    import sys
+
     from chirp.middleware.csrf import CSRFMiddleware
-    from chirp.middleware.sessions import SessionMiddleware
+
+    # Sessions need the optional itsdangerous extra. An app that never imported
+    # the sessions module cannot hold a SessionMiddleware, so look it up instead
+    # of importing it; importing it here broke every app installed without the
+    # sessions extra.
+    sessions_module = sys.modules.get("chirp.middleware.sessions")
+    session_cls = getattr(sessions_module, "SessionMiddleware", None)
 
     seen_session = False
     for mw in middleware_list:
-        if isinstance(mw, SessionMiddleware):
+        if session_cls is not None and isinstance(mw, session_cls):
             seen_session = True
         elif isinstance(mw, CSRFMiddleware) and not seen_session:
             from chirp.errors import ConfigurationError
