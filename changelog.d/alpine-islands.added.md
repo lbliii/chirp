@@ -1,0 +1,1 @@
+Declared Alpine islands (chirp.ext.alpine_islands): register islands as JSON declarations with a closed action vocabulary and hard limits, serve them as one same-origin script with an ETag, inject it into full pages, keep island state across full reloads in the same tab (sessionStorage, re-checked on restore), and report problems through app.check().
