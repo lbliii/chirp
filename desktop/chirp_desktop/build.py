@@ -31,6 +31,7 @@ from chirp_desktop.offline import bundled_assets_mode
 # package, not Chirp, Kida, or Pounce internals. An editable install still
 # needs them named because PyInstaller does not follow a PEP 660 finder.
 _DESKTOP_HIDDEN_IMPORTS = (
+    "chirp_desktop.bridge",
     "chirp_desktop.offline",
     "chirp_desktop.headless",
     "chirp_desktop.host",
