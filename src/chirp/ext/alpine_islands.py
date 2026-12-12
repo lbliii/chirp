@@ -478,7 +478,7 @@ class AlpineIslands:
         size = len(body.encode())
         if size > LIMITS["script_max_bytes"]:
             raise IslandSpecError(
-                f"islands script is {size} bytes, the limit is {LIMITS['script_max_bytes']}"
+                f"islands script is {size} bytes, the limit is {LIMITS['script_max_bytes']}."
             )
         etag = self.etag()
         base = prefix.rstrip("/")
