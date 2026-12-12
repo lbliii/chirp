@@ -27,6 +27,7 @@ if TYPE_CHECKING:
     from chirp.app._signal_graph import _SignalGraph
     from chirp.app._suspense_dag import _SuspenseDeferDAG
     from chirp.app.htmx_manifest import HtmxProvisioningManifest
+    from chirp.app.production import TenantMiddleware
     from chirp.app.skill_manifests import SkillManifestEntry
     from chirp.contracts.template_scan import TemplateSourceInventory
     from chirp.data.database import Database
@@ -194,6 +195,7 @@ class MutableAppState:
     page_templates: set[str] = field(default_factory=set)
     template_declarations: list[TemplateDeclaration] = field(default_factory=list)
     pending_domains: list[object] = field(default_factory=list)
+    production: TenantMiddleware | None = None
     providers: dict[type, Callable[..., Any]] = field(default_factory=dict)
     reload_dirs_extra: list[str] = field(default_factory=list)
     db: Database | None = None

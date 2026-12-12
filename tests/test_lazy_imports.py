@@ -337,3 +337,41 @@ def test_skill_names_are_not_top_level_exports() -> None:
         assert name not in chirp.__all__
         with pytest.raises(AttributeError):
             getattr(chirp, name)
+
+
+def test_production_profile_is_opt_in_and_defers_sessions():
+    modules = _modules_after("from chirp import App; App().freeze()")
+    assert "chirp.production" not in modules
+    assert "chirp.app.production" not in modules
+    assert "itsdangerous" not in _modules_after("import chirp.production")
+
+
+def test_stateless_profile_serves_without_the_sessions_extra():
+    code = """
+import sys
+sys.modules["itsdangerous"] = None
+import asyncio
+from chirp import AppConfig
+from chirp.production import ProductionProfile, Tenant
+from chirp.testing import TestClient
+
+app = ProductionProfile(
+    config=AppConfig(env="production", secret_key="test-secret", allowed_hosts=("docs.example",)),
+    auth=None, resolve_tenant=lambda request: request.path_params["site"],
+    stateless_routes={("GET", "/docs/{site}")},
+).build()
+
+@app.route("/docs/{site}")
+def index(tenant: Tenant):
+    return tenant.id
+
+async def serve():
+    async with TestClient(app) as client:
+        response = await client.get("/docs/open", headers={"host": "docs.example"})
+        assert response.text == "open"
+        assert response.header("set-cookie") is None
+
+asyncio.run(serve())
+assert "chirp.middleware.sessions" not in sys.modules
+"""
+    subprocess.run([sys.executable, "-c", code], check=True)

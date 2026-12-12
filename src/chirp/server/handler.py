@@ -77,6 +77,7 @@ from chirp.tools.registry import ToolRegistry
 if TYPE_CHECKING:
     from chirp.app.htmx_manifest import HtmxProvisioningManifest
     from chirp.app.hypermedia_program import HypermediaProgram
+    from chirp.app.production import TenantMiddleware
     from chirp.app.state import RuntimeDebugWiring
 
 
@@ -239,6 +240,7 @@ def create_request_handler(
     health_path: str | None = None,
     ready_path: str | None = None,
     probe_state: Any | None = None,
+    production: TenantMiddleware | None = None,
     hypermedia_program: HypermediaProgram | None = None,
     htmx_manifest: HtmxProvisioningManifest | None = None,
 ) -> Callable[[Request], Any]:
@@ -447,7 +449,12 @@ def create_request_handler(
             return response.with_vary("HX-Request", "HX-Request-Type")
         return response
 
-    chain = compile_middleware_chain(middleware, dispatch)
+    if production is None:
+        chain = compile_middleware_chain(middleware, dispatch)
+    else:
+        chain = production.compile_chain(
+            router, middleware, dispatch, tool_path=mcp_path if tool_registry else None
+        )
 
     async def dispatch_with_fragment_resolution(req: Request) -> AnyResponse:
         # Ops probes short-circuit BEFORE the middleware chain: /health and
@@ -460,6 +467,10 @@ def create_request_handler(
                 return probe
         if not is_fragment_dispatch_request(req):
             return await chain(req)
+        if production is not None and req.method not in {"GET", "HEAD"}:
+            # Fragment resolution turns the target into a GET. Never convert
+            # an unsafe method into a guest read.
+            return Response("Method Not Allowed", status=405, content_type="text/plain")
         target = resolve_fragment_dispatch_target(router, req)
         target.request._cache[FRAGMENT_DISPATCH_CACHE_KEY] = target
         g.chirp_fragment_block = target.block_name

@@ -226,3 +226,14 @@ def test_public_api_changes_include_changelog_fragment() -> None:
         "Changing src/chirp/__init__.py changes the top-level public API surface. "
         "Add a changelog fragment under changelog.d/+<slug>.<type>.md."
     )
+
+
+def test_production_api_is_provisional_and_module_only():
+    from chirp import production
+
+    section = _section_body(_PUBLIC_API_DOC.read_text(), "Provisional Submodule APIs")
+    assert "`chirp.production`" in section
+    assert set(production.__all__) == {"ProductionProfile", "RequestResource", "Tenant"}
+    for name in production.__all__:
+        assert f"`{name}`" in section
+        assert name not in chirp.__all__

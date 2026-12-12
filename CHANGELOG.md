@@ -1,3 +1,16 @@
+## [0.14.0] — 2026-12-12
+
+### Added
+
+- **Opt-in production profile** — `chirp.production.ProductionProfile` builds a Chirp app with signed sessions, authentication, CSRF, security headers, a required tenant resolver and optional database lifecycle. Guest reads recognize signed-in users, while stateless reads remain anonymous without issuing session cookies. Both require tenant approval. Typed request resources stay open through streaming and close on disconnect. Existing apps keep their current behavior.
+- Perch adds a native bridge: desktop pages can call a small set of named, typed operations under /_perch/bridge/, including agent.send for local agent messages. Calls pass the window cookie, Host and Origin checks first and never exist on a web deployment.
+- Perch bundles the folders a plugin loader names through bundle_dirs(), so a desktop app carries its Plume pages and their JSON data without listing them in resources.
+
+### Fixed
+
+- Apps installed without the sessions extra start again: the freeze-time middleware ordering check no longer imports itsdangerous.
+
+
 ## [0.13.1] — 2026-12-12
 
 ### Changed
