@@ -35,3 +35,16 @@ class TestSuspenseDashboard:
         async with TestClient(example_app) as client:
             response = await client.get("/")
             assert "Peak today" in response.text
+
+    async def test_pending_region_names_the_slow_card_until_it_resolves(self, example_app) -> None:
+        """The orders card says what it is waiting for, then the result replaces it."""
+        async with TestClient(example_app) as client:
+            response = await client.get("/")
+        shell, marker, swaps = response.text.partition('<template id="_chirp_d_orders">')
+        assert marker
+        assert "Loading recent orders" in shell
+        assert 'aria-live="polite"' in shell
+        assert "htmx-indicator" in shell
+        assert "#100" not in shell
+        assert "#100" in swaps
+        assert "Loading recent orders" not in swaps
