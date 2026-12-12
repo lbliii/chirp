@@ -8,24 +8,48 @@ from pathlib import Path
 import pytest
 
 from chirp.cli import main
-from tests.cli.conftest import run_in_scaffold
+from tests.cli.conftest import _mode_args, run_in_scaffold
 
 
 @pytest.mark.issue(1060)
 @pytest.mark.parametrize(
-    "profile", ["minimal", "sse", "shell", "stream", "ai", "skill", "v2", "ui", "shell_ui"]
+    "profile",
+    [
+        "minimal",
+        "sse",
+        "shell",
+        "stream",
+        "ai",
+        "skill",
+        "v2",
+        "ui",
+        "shell_ui",
+        "desktop",
+        "desktop_ai",
+        "desktop_stream",
+    ],
 )
 def test_generated_metadata_declares_existing_files(tmp_path: Path, monkeypatch, profile: str):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr("chirp.cli._new._has_chirpui", lambda: True)
-    flags = {"v2": [], "ui": ["--with-chirpui"], "shell_ui": ["--shell", "--with-chirpui"]}.get(
-        profile, ["--" + profile]
-    )
-    main(["new", "project", *flags])
+    main(["new", "project", *_mode_args(profile)])
     project = tmp_path / "project"
     metadata = tomllib.loads((project / "pyproject.toml").read_text())
     assert (project / metadata["project"]["readme"]).is_file()
-    assert (project / ".python-version").read_text().strip() == platform.python_version()
+    if profile.startswith("desktop"):
+        assert (project / ".python-version").read_text().strip() == "3.14t"
+        perch = metadata["tool"]["perch"]
+        assert perch["app"] == "app:app"
+        assert perch["bundle-id"] == "dev.chirp.project"
+        assert perch["resources"] == ["templates", "icons"]
+        assert "icon" not in perch
+        assert metadata["tool"]["uv"]["python-preference"] == "only-managed"
+        assert 'managed_assets="bundle"' in (project / "app.py").read_text()
+        assert "user_data_dir" in (project / "app.py").read_text()
+        assert "def verify(" in (project / "smoke.py").read_text()
+        assert (project / "icons" / "README.md").is_file()
+    else:
+        assert (project / ".python-version").read_text().strip() == platform.python_version()
     assert metadata["project"]["requires-python"] == ">=3.14,<3.15"
     dependency = metadata["project"]["dependencies"][0]
     assert dependency.endswith(">=0.12.0,<0.13")
@@ -72,24 +96,27 @@ def test_generated_demo_identity_is_development_only(tmp_path: Path, monkeypatch
 
 
 @pytest.mark.issue(1060)
-@pytest.mark.parametrize("profile", ["minimal", "shell", "v2"])
+@pytest.mark.parametrize("profile", ["minimal", "shell", "v2", "desktop"])
 def test_generated_app_uses_canonical_stack(tmp_path: Path, monkeypatch, profile: str):
     monkeypatch.chdir(tmp_path)
-    main(["new", "project", *([] if profile == "v2" else ["--" + profile])])
+    main(["new", "project", *_mode_args(profile)])
     source = (tmp_path / "project" / "app.py").read_text()
     assert "for middleware in secure_stack(config" in source
     assert "SessionMiddleware(" not in source
 
 
 @pytest.mark.issue(1060)
-@pytest.mark.parametrize("profile", ["sse", "stream", "ai", "skill", "v2"])
+@pytest.mark.parametrize(
+    "profile",
+    ["sse", "stream", "ai", "skill", "v2", "desktop", "desktop_ai", "desktop_stream"],
+)
 def test_generated_smoke_tests_pass(tmp_path: Path, monkeypatch, profile: str):
     import os
     import subprocess
     import sys
 
     monkeypatch.chdir(tmp_path)
-    main(["new", "project", *([] if profile == "v2" else ["--" + profile])])
+    main(["new", "project", *_mode_args(profile)])
     project = tmp_path / "project"
     result = subprocess.run(
         [sys.executable, "-m", "pytest", "tests", "-q"],
@@ -109,7 +136,21 @@ def test_generated_smoke_tests_pass(tmp_path: Path, monkeypatch, profile: str):
 
 
 @pytest.mark.issue(1060)
-@pytest.mark.parametrize("profile", ["minimal", "sse", "shell", "stream", "ai", "skill", "v2"])
+@pytest.mark.parametrize(
+    "profile",
+    [
+        "minimal",
+        "sse",
+        "shell",
+        "stream",
+        "ai",
+        "skill",
+        "v2",
+        "desktop",
+        "desktop_ai",
+        "desktop_stream",
+    ],
+)
 def test_generated_wheel_contains_modules_and_assets(tmp_path: Path, monkeypatch, profile: str):
     import subprocess
     import sys
@@ -117,7 +158,7 @@ def test_generated_wheel_contains_modules_and_assets(tmp_path: Path, monkeypatch
 
     pytest.importorskip("setuptools")
     monkeypatch.chdir(tmp_path)
-    main(["new", "project", *([] if profile == "v2" else ["--" + profile])])
+    main(["new", "project", *_mode_args(profile)])
     project = tmp_path / "project"
     result = subprocess.run(
         [

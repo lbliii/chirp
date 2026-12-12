@@ -1,0 +1,1 @@
+**`chirp new --desktop`** — scaffolds a native-window project with offline assets, a `[tool.perch]` table, an icon placeholder directory, ASGI tests, and a `verify(window)` smoke file. It composes with `--ai` or `--stream`. User files go through `chirp.packaging.user_data_dir`.

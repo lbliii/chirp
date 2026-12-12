@@ -19,8 +19,22 @@ from chirp.cli import main
         ["--stream"],
         ["--ai"],
         ["--skill"],
+        ["--desktop"],
+        ["--desktop", "--ai"],
+        ["--desktop", "--stream"],
     ],
-    ids=["v2", "minimal", "sse", "shell", "stream", "ai", "skill"],
+    ids=[
+        "v2",
+        "minimal",
+        "sse",
+        "shell",
+        "stream",
+        "ai",
+        "skill",
+        "desktop",
+        "desktop_ai",
+        "desktop_stream",
+    ],
 )
 def test_generated_apps_ship_railway_runtime_contract(
     tmp_path: Path,
@@ -458,3 +472,108 @@ class TestChirpNewGuards:
 
         captured = capsys.readouterr()
         assert "already exists" in captured.err
+
+
+@pytest.mark.issue(1105)
+def test_desktop_starter_is_offline_and_plans_a_bundle(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``chirp new --desktop`` renders without a CDN and dry-runs on this host."""
+    import os
+    import subprocess
+    import sys
+
+    monkeypatch.chdir(tmp_path)
+    main(["new", "demo", "--desktop"])
+    project = tmp_path / "demo"
+    html = (project / "templates" / "index.html").read_text(encoding="utf-8")
+    assert "<svg" not in html
+    assert "icon" not in html.lower()
+    root = Path(__file__).resolve().parents[1]
+    env = {
+        **os.environ,
+        "CHIRP_SECRET_KEY": "scaffold-test-secret-at-least-32-characters",
+        "CHIRP_ENV": "development",
+        "PYTHONPATH": os.pathsep.join(
+            [
+                str(project),
+                str(root / "src"),
+                str(root / "desktop"),
+                os.environ.get("PYTHONPATH", ""),
+            ]
+        ),
+    }
+    checked = subprocess.run(
+        [sys.executable, "-m", "chirp.cli", "check", "app:app", "--profile", "desktop"],
+        cwd=project,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    assert checked.returncode == 0, checked.stdout + checked.stderr
+    planned = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "chirp.cli",
+            "desktop",
+            "build",
+            "--project",
+            str(project),
+            "--dry-run",
+            "--smoke",
+            str(project / "smoke.py"),
+        ],
+        cwd=project,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    assert planned.returncode == 0, planned.stdout + planned.stderr
+    assert "dry-run" in planned.stdout
+    assert "GET /" in planned.stdout
+    assert "desktop managed_assets: bundle" in planned.stdout
+    assert "dev.chirp.demo" in planned.stdout
+
+
+@pytest.mark.issue(1105)
+def test_default_scaffold_stays_on_cdn_without_a_perch_table(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``chirp new`` without ``--desktop`` keeps the CDN app and no Perch table."""
+    monkeypatch.chdir(tmp_path)
+    main(["new", "plain"])
+    project = tmp_path / "plain"
+    assert 'managed_assets="bundle"' not in (project / "app.py").read_text(encoding="utf-8")
+    assert "[tool.perch]" not in (project / "pyproject.toml").read_text(encoding="utf-8")
+    assert not (project / ".python-version").read_text(encoding="utf-8").startswith("3.14t")
+
+
+@pytest.mark.issue(1105)
+@pytest.mark.parametrize(
+    "extra",
+    [
+        ["--minimal"],
+        ["--sse"],
+        ["--shell"],
+        ["--skill"],
+        ["--with-chirpui"],
+        ["--ai", "--stream"],
+    ],
+)
+def test_desktop_rejects_unrelated_scaffold_flags(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    extra: list[str],
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(SystemExit) as exc_info:
+        main(["new", "demo", "--desktop", *extra])
+    assert exc_info.value.code == 1
+    assert "does not combine" in capsys.readouterr().err
+    assert not (tmp_path / "demo").exists()

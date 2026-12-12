@@ -68,7 +68,15 @@ _NESTED_POSITIONALS = {
 
 _FLAGS = {
     "global": ("--help", "--version"),
-    "new": ("--minimal", "--stream", "--sse", "--shell", "--ai", "--with-chirpui"),
+    "new": (
+        "--minimal",
+        "--stream",
+        "--sse",
+        "--shell",
+        "--ai",
+        "--desktop",
+        "--with-chirpui",
+    ),
     "run": (
         "--host",
         "--port",

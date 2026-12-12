@@ -3,10 +3,14 @@
 Not re-exported from ``chirp``. Importing ``chirp`` does not load this module.
 
 ``IDENTITY`` is the only name record for that distribution.
+``user_data_dir`` is the per-user directory a desktop app should write.
 """
 
 from __future__ import annotations
 
+import os
+import re
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -48,6 +52,40 @@ class DesktopIdentity:
 
 
 IDENTITY = DesktopIdentity()
+
+_BUNDLE_ID = re.compile(r"[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+")
+
+
+def user_data_dir(bundle_id: str) -> Path:
+    """Return the per-user data directory for a desktop bundle id.
+
+    The directory is not created. Callers create it when they write.
+
+    - macOS: ``~/Library/Application Support/<bundle-id>``
+    - Windows: ``%LOCALAPPDATA%/<bundle-id>``
+    - other: ``$XDG_DATA_HOME/<bundle-id>`` or ``~/.local/share/<bundle-id>``
+
+    This path is outside the project directory and outside a ``.app`` bundle.
+    """
+    if not isinstance(bundle_id, str) or _BUNDLE_ID.fullmatch(bundle_id) is None:
+        raise ValueError(
+            "bundle_id must be a reverse-domain identifier, for example com.example.notes."
+        )
+    return _user_data_root() / bundle_id
+
+
+def _user_data_root() -> Path:
+    if sys.platform == "darwin":
+        return Path.home() / "Library" / "Application Support"
+    if sys.platform == "win32":
+        local = os.environ.get("LOCALAPPDATA")
+        if local:
+            return Path(local)
+        return Path.home() / "AppData" / "Local"
+    xdg = os.environ.get("XDG_DATA_HOME")
+    if xdg:
+        return Path(xdg)
+    return Path.home() / ".local" / "share"
 
 
 @dataclass(frozen=True, slots=True)
@@ -105,4 +143,5 @@ __all__ = [
     "BundleRoute",
     "DesktopIdentity",
     "collect_bundle",
+    "user_data_dir",
 ]

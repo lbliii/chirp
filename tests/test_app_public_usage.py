@@ -30,13 +30,25 @@ def test_copyable_examples_use_public_app_interfaces() -> None:
 
 
 @pytest.mark.parametrize(
-    "mode", ["", "--minimal", "--sse", "--shell", "--stream", "--ai", "--skill"]
+    "mode",
+    [
+        "",
+        "--minimal",
+        "--sse",
+        "--shell",
+        "--stream",
+        "--ai",
+        "--skill",
+        "--desktop",
+        "--desktop --ai",
+        "--desktop --stream",
+    ],
 )
 def test_generated_apps_use_public_app_interfaces(
     mode: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.chdir(tmp_path)
-    main(["new", "demo", *([mode] if mode else [])])
+    main(["new", "demo", *mode.split()])
     project = tmp_path / "demo"
     assert (project / "app.py").is_file()
     _assert_public_app_usage(project)

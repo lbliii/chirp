@@ -19,7 +19,14 @@ PACKAGE = DESKTOP / "chirp_desktop"
 PRODUCTION_MODULES = frozenset({"chirp", "chirp.packaging"})
 TEST_MODULES = PRODUCTION_MODULES | {"chirp.testing"}
 PACKAGING_EXPORTS = frozenset(
-    {"IDENTITY", "DesktopIdentity", "BundleInputs", "BundleRoute", "collect_bundle"}
+    {
+        "IDENTITY",
+        "DesktopIdentity",
+        "BundleInputs",
+        "BundleRoute",
+        "collect_bundle",
+        "user_data_dir",
+    }
 )
 
 

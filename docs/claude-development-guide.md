@@ -406,6 +406,9 @@ Requirements: Python 3.14t and macOS to build or open a `.app`. `build --dry-run
 runs on other hosts. Unsupported: Windows bundles, Linux bundles, and
 auto-update. Signing and notarization stay in `desktop/RELEASING.md` and are
 not part of `perch build`. `python app.py` keeps `managed_assets="cdn"`.
+`chirp new --desktop` is the exception: the generated app sets
+`managed_assets="bundle"` and writes user files with
+`chirp.packaging.user_data_dir`.
 Release tags use `perch-v*`.
 
 Product names are `chirp.packaging.IDENTITY`. Change that object to rename the

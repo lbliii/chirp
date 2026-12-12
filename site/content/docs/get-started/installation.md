@@ -129,6 +129,7 @@ After installation the `chirp` command is available:
 | `chirp new <name> --minimal` | Scaffold a minimal single-file project |
 | `chirp new <name> --shell` | Scaffold with a persistent app shell (topbar + sidebar) |
 | `chirp new <name> --sse` | Scaffold with SSE boilerplate (`EventStream`, `sse_scope`) |
+| `chirp new <name> --desktop` | Scaffold a native-window project with offline assets |
 | `chirp new <name> --with-chirpui` | Require ChirpUI templates (fail if `chirp-ui` is not installed) |
 | `chirp dev <app>` | Development server with browser reload on template/CSS changes |
 | `chirp run <app>` | Start the server (e.g. `chirp run myapp:app`) |

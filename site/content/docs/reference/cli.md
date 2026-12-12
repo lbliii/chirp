@@ -170,6 +170,8 @@ and a dashboard at `/dashboard`. It refuses to overwrite an existing directory.
   - AI chat with tools, an SSE activity feed, and the secure stack.
 * - `--skill`
   - Signed skill app (`skill.tool` + `use_skill`), secure stack, and Railway config.
+* - `--desktop`
+  - A native-window project: offline assets, `[tool.perch]`, an icon placeholder directory, ASGI tests, and a `verify(window)` smoke file. Composes with `--ai` or `--stream`. See [[docs/quality/deployment/build-desktop-app|Build a desktop app with Chirp]].
 * - `--with-chirpui`
   - Require [[docs/build-apps/ui-extensions/chirp-ui|chirp-ui]] templates; fail if it is not installed.
 :::

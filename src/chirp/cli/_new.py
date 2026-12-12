@@ -6,6 +6,7 @@ Creates a new chirp project directory with starter files.  Modes include:
 - **Minimal** (``--minimal``): ``app.py``, ``templates/index.html``
 - **SSE** (``--sse``): SSE boilerplate
 - **Skill** (``--skill``): signed ``skill.tool`` app + secure stack
+- **Desktop** (``--desktop``): native window, offline assets, optional ``--ai`` or ``--stream``
 """
 
 import argparse
@@ -79,6 +80,23 @@ from chirp.cli.templates import (
     V2_PATTERN_ACCOUNT_SUMMARY_HTML,
     V2_STYLE_CHIRPUI_CSS,
     V2_TEST_APP_PY,
+)
+from chirp.cli.templates.desktop import (
+    DESKTOP_AGENTS_APPENDIX,
+    DESKTOP_AI_APP_PY,
+    DESKTOP_AI_CHAT_HTML,
+    DESKTOP_AI_ENV_EXAMPLE,
+    DESKTOP_AI_TEST_APP_PY,
+    DESKTOP_APP_PY,
+    DESKTOP_ICONS_README,
+    DESKTOP_INDEX_HTML,
+    DESKTOP_PYPROJECT_APPENDIX,
+    DESKTOP_README_APPENDIX,
+    DESKTOP_SMOKE_PY,
+    DESKTOP_STREAM_APP_PY,
+    DESKTOP_STREAM_INDEX_HTML,
+    DESKTOP_STREAM_TEST_EXTRA,
+    DESKTOP_TEST_APP_PY,
 )
 from chirp.cli.templates.scaffold import (
     CHIRP_REPO_URL,
@@ -190,12 +208,52 @@ def _finish_project_metadata(
     metadata.write_text(source, encoding="utf-8")
 
 
+def _desktop_conflict(args: argparse.Namespace) -> str | None:
+    """Return an error when ``--desktop`` is combined with a scaffold it cannot use."""
+    if not getattr(args, "desktop", False):
+        return None
+    blocked = [
+        flag
+        for attr, flag in (
+            ("minimal", "--minimal"),
+            ("sse", "--sse"),
+            ("shell", "--shell"),
+            ("skill", "--skill"),
+            ("with_chirpui", "--with-chirpui"),
+        )
+        if getattr(args, attr, False)
+    ]
+    if getattr(args, "ai", False) and getattr(args, "stream", False):
+        blocked.append("--ai --stream")
+    if not blocked:
+        return None
+    return "--desktop does not combine with " + ", ".join(blocked) + "."
+
+
+def _desktop_identity(name: str) -> tuple[str, str]:
+    """Return the window title and reverse-domain bundle id for ``name``."""
+    display = name.strip()
+    if not display or display in {".", ".."} or any(char in display for char in "/\\:"):
+        display = "App"
+    slug = re.sub(r"[^A-Za-z0-9]+", "-", name).strip("-").lower() or "app"
+    return display, "dev.chirp." + slug
+
+
+def _desktop_source(template: str, *, name: str, bundle_id: str) -> str:
+    return template.replace("__NAME__", name).replace("__BUNDLE_ID__", bundle_id)
+
+
 def create_project(args: argparse.Namespace) -> None:
     """Generate a new chirp project directory.
 
     Creates the project at ``./<args.name>/`` relative to cwd.
     Refuses to overwrite an existing directory.
     """
+    conflict = _desktop_conflict(args)
+    if conflict:
+        print(f"Error: {conflict}", file=sys.stderr)
+        raise SystemExit(1)
+
     if getattr(args, "with_chirpui", False) and not _has_chirpui():
         print(
             "Error: --with-chirpui requires chirp-ui (pip install 'chirp[ui]' or chirp-ui)",
@@ -213,7 +271,14 @@ def create_project(args: argparse.Namespace) -> None:
         raise SystemExit(1)
 
     managed_htmx = True
-    if args.minimal:
+    if getattr(args, "desktop", False):
+        _create_desktop(
+            project_dir,
+            args.name,
+            ai=bool(getattr(args, "ai", False)),
+            stream=bool(getattr(args, "stream", False)),
+        )
+    elif args.minimal:
         managed_htmx = False
         _create_minimal(project_dir, args.name)
     elif getattr(args, "ai", False):
@@ -239,6 +304,8 @@ def create_project(args: argparse.Namespace) -> None:
         )
 
     _finish_project_metadata(project_dir, args, managed_htmx=managed_htmx)
+    if getattr(args, "desktop", False):
+        _finish_desktop_project(project_dir, args.name)
 
     print(f"Created project '{args.name}'")
     if getattr(args, "skill", False):
@@ -247,6 +314,13 @@ def create_project(args: argparse.Namespace) -> None:
         print()
         print("  Skill tools: echo (signed Envelope via use_skill)")
         print("  Set CHIRP_SKILL_PRIVATE_KEY for a stable signing key")
+    elif getattr(args, "desktop", False):
+        print()
+        print(f"  cd {args.name} && chirp desktop run")
+        print()
+        print("  Offline assets are on. User files use chirp.packaging.user_data_dir.")
+        if getattr(args, "ai", False):
+            print("  Set CHIRP_LLM to call a provider. The default reply stays on this machine.")
     elif (
         not args.minimal
         and not getattr(args, "sse", False)
@@ -446,3 +520,74 @@ def _create_sse(project_dir: Path, name: str) -> None:
     (tests_dir / "test_app.py").write_text(TEST_APP_PY.format(name=name))
 
     _write_scaffold_extras(project_dir, name)
+
+
+def _create_desktop(project_dir: Path, name: str, *, ai: bool, stream: bool) -> None:
+    """Generate a desktop project: offline assets, perch table, and a window smoke."""
+    bundle_id = _desktop_identity(name)[1]
+    templates_dir = project_dir / "templates"
+    tests_dir = project_dir / "tests"
+    icons_dir = project_dir / "icons"
+    templates_dir.mkdir(parents=True)
+    tests_dir.mkdir()
+    icons_dir.mkdir()
+    (icons_dir / "README.md").write_text(DESKTOP_ICONS_README, encoding="utf-8")
+    (project_dir / "smoke.py").write_text(DESKTOP_SMOKE_PY, encoding="utf-8")
+
+    def fill(template: str) -> str:
+        return _desktop_source(template, name=name, bundle_id=bundle_id)
+
+    if ai:
+        (project_dir / "app.py").write_text(fill(DESKTOP_AI_APP_PY), encoding="utf-8")
+        (templates_dir / "chat.html").write_text(DESKTOP_AI_CHAT_HTML, encoding="utf-8")
+        (project_dir / ".env.example").write_text(DESKTOP_AI_ENV_EXAMPLE, encoding="utf-8")
+        (tests_dir / "test_app.py").write_text(fill(DESKTOP_AI_TEST_APP_PY), encoding="utf-8")
+    elif stream:
+        (project_dir / "app.py").write_text(fill(DESKTOP_STREAM_APP_PY), encoding="utf-8")
+        (templates_dir / "index.html").write_text(DESKTOP_STREAM_INDEX_HTML, encoding="utf-8")
+        (templates_dir / "response.html").write_text(STREAM_RESPONSE_HTML, encoding="utf-8")
+        (templates_dir / "sse_panel.html").write_text(STREAM_SSE_PANEL_HTML, encoding="utf-8")
+        (tests_dir / "conftest.py").write_text(STREAM_CONFTEST_PY, encoding="utf-8")
+        (tests_dir / "test_app.py").write_text(
+            STREAM_TEST_APP_PY.format(name=name) + DESKTOP_STREAM_TEST_EXTRA,
+            encoding="utf-8",
+        )
+    else:
+        (project_dir / "app.py").write_text(fill(DESKTOP_APP_PY), encoding="utf-8")
+        (templates_dir / "index.html").write_text(DESKTOP_INDEX_HTML, encoding="utf-8")
+        (tests_dir / "test_app.py").write_text(fill(DESKTOP_TEST_APP_PY), encoding="utf-8")
+
+    _write_scaffold_extras(project_dir, name)
+
+
+def _finish_desktop_project(project_dir: Path, name: str) -> None:
+    """Pin free-threaded Python and write the ``[tool.perch]`` table."""
+    display, bundle_id = _desktop_identity(name)
+    (project_dir / ".python-version").write_text("3.14t\n", encoding="utf-8")
+    readme = project_dir / "README.md"
+    readme.write_text(
+        readme.read_text(encoding="utf-8") + DESKTOP_README_APPENDIX, encoding="utf-8"
+    )
+    agents = project_dir / "AGENTS.md"
+    agents.write_text(
+        agents.read_text(encoding="utf-8") + DESKTOP_AGENTS_APPENDIX, encoding="utf-8"
+    )
+    metadata = project_dir / "pyproject.toml"
+    source = metadata.read_text(encoding="utf-8")
+    # [tool.uv] must be a header before [tool.uv.sources]. Declaring it after
+    # the dotted table is invalid TOML.
+    preference = (
+        "\n# Free-threaded CPython. uv reads the 3.14t selector from .python-version.\n"
+        "# requires-python cannot include that selector.\n"
+        "[tool.uv]\n"
+        'python-preference = "only-managed"\n\n'
+    )
+    sources = "[tool.uv.sources]\n"
+    if sources in source:
+        source = source.replace(sources, preference + sources, 1)
+    else:
+        source += preference
+    source += DESKTOP_PYPROJECT_APPENDIX.replace("__DISPLAY__", json.dumps(display)).replace(
+        "__BUNDLE__", json.dumps(bundle_id)
+    )
+    metadata.write_text(source, encoding="utf-8")
