@@ -544,6 +544,18 @@ def _require_verify(path: Path) -> None:
         raise ValueError(f"{path} must define a top-level verify(window) function.")
 
 
+def _run_app_call(project: Project, *, ready: bool) -> str:
+    parts = [
+        "application",
+        f"title={project.name!r}",
+        f"bundle_id={project.bundle_id!r}",
+        f"single_instance={project.single_instance!r}",
+    ]
+    if ready:
+        parts.append("on_ready=verify")
+    return f"run_app({', '.join(parts)})"
+
+
 def _entry_source(project: Project, smoke: bool) -> str:
     if project.kind == "entry":
         return "\n".join(
@@ -575,13 +587,13 @@ def _entry_source(project: Project, smoke: bool) -> str:
                 'elif "--smoke-test" in sys.argv:',
                 "    import json",
                 "    from _desktop_verify import verify",
-                f"    result = run_app(application, title={project.name!r}, on_ready=verify)",
+                f"    result = {_run_app_call(project, ready=True)}",
                 '    sys.stdout.write(json.dumps(result) + "\\n")',
                 "else:",
-                f"    run_app(application, title={project.name!r})",
+                f"    {_run_app_call(project, ready=False)}",
             ]
         )
     else:
-        lines.extend(["else:", f"    run_app(application, title={project.name!r})"])
+        lines.extend(["else:", f"    {_run_app_call(project, ready=False)}"])
     lines.append("")
     return "\n".join(lines)

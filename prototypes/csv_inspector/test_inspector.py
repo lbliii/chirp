@@ -3,11 +3,13 @@
 import csv
 import io
 import re
+from pathlib import Path
 
 import pytest
+from chirp_desktop.cli import read_project
 
 from chirp.testing import TestClient
-from prototypes.csv_inspector.inspector import create_app
+from prototypes.csv_inspector.inspector import BUNDLE_ID, Editor, allow_close, create_app
 
 HX = {"HX-Request": "true", "HX-Target": "workspace"}
 
@@ -150,3 +152,51 @@ async def test_edit_preserves_untouched_multiline_cell_as_the_browser_submits_it
         )
         response = await client.post("/export", data={"version": version(updated.text)})
         assert response.body == b'A,B\r\n"\nfirst\rsecond\r\nthird",new\r\n'
+
+
+def test_bundle_id_matches_the_perch_project() -> None:
+    project = read_project(Path(__file__).resolve().parent)
+    assert project.bundle_id == BUNDLE_ID
+    assert project.single_instance is True
+
+
+@pytest.mark.issue(1107)
+async def test_unexported_edit_vetoes_close_until_export() -> None:
+    editor = Editor()
+    async with TestClient(create_app(editor=editor)) as client:
+        loaded = await upload(client, b"Item,Count\r\nTea,1\r\n")
+        assert loaded.status == 200
+        assert editor.dirty is False
+        assert allow_close(editor) is True
+        saved = await client.post(
+            "/rows/2",
+            data={"version": version(loaded.text), "cell": ["Tea", "2"]},
+            headers=HX,
+        )
+        assert saved.status == 200
+        assert editor.dirty is True
+        assert allow_close(editor) is False
+        exported = await client.post("/export", data={"version": version(saved.text)})
+        assert exported.status == 200
+        assert editor.dirty is False
+        assert allow_close(editor) is True
+
+
+async def test_cancelled_native_save_keeps_the_close_veto() -> None:
+    editor = Editor()
+
+    def cancel(_data: bytes) -> bool:
+        return False
+
+    async with TestClient(create_app(save_csv=cancel, editor=editor)) as client:
+        loaded = await upload(client, b"Item,Count\r\nTea,1\r\n")
+        saved = await client.post(
+            "/rows/2",
+            data={"version": version(loaded.text), "cell": ["Tea", "2"]},
+            headers=HX,
+        )
+        assert saved.status == 200
+        canceled = await client.post("/export", data={"version": version(saved.text)})
+        assert "Export canceled." in canceled.text
+        assert editor.dirty is True
+        assert allow_close(editor) is False

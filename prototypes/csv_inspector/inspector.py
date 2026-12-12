@@ -13,11 +13,35 @@ from chirp import App, AppConfig, Page, Request, Response
 from chirp.middleware.security_headers import SecurityHeadersConfig, SecurityHeadersMiddleware
 
 ROOT = Path(__file__).resolve().parent
+BUNDLE_ID = "dev.chirp.csv-inspector"
 MAX_BYTES = 2 * 1024 * 1024
 MAX_ROWS = 5_000
 MAX_FIELDS = 48
 MAX_CELL = 4_096
 PAGE_SIZE = 25
+
+
+class Editor:
+    """Whether the open CSV has row edits that have not been exported."""
+
+    def __init__(self) -> None:
+        self._dirty = False
+        self._lock = Lock()
+
+    @property
+    def dirty(self) -> bool:
+        with self._lock:
+            return self._dirty
+
+    @dirty.setter
+    def dirty(self, value: bool) -> None:
+        with self._lock:
+            self._dirty = value
+
+
+def allow_close(editor: Editor) -> bool:
+    """Return False while an edited CSV has not been exported."""
+    return not editor.dirty
 
 
 @dataclass(frozen=True, slots=True)
@@ -95,8 +119,17 @@ def _integer(value: str, default: int) -> int:
     return int(value) if value.isascii() and value.isdecimal() and len(value) < 8 else default
 
 
-def create_app(save_csv: Callable[[bytes], bool] | None = None) -> App:
-    """Create one window's inspector. The host controls access to its local server."""
+def create_app(
+    save_csv: Callable[[bytes], bool] | None = None,
+    *,
+    editor: Editor | None = None,
+) -> App:
+    """Create one window's inspector. The host controls access to its local server.
+
+    ``editor`` tracks unexported row edits. The desktop host vetoes a user close
+    while :func:`allow_close` is false.
+    """
+    editor = Editor() if editor is None else editor
     app = App(
         config=AppConfig(
             template_dir=ROOT / "templates",
@@ -167,6 +200,7 @@ def create_app(save_csv: Callable[[bytes], bool] | None = None) -> App:
             return view(request, error=str(exc)), 422
         with lock:
             sheet = loaded
+            editor.dirty = False
         return view(request)
 
     @app.route("/import", methods=["POST"])
@@ -225,6 +259,7 @@ def create_app(save_csv: Callable[[bytes], bool] | None = None) -> App:
             stale = sheet is not current
             if not stale:
                 sheet = edited
+                editor.dirty = True
         if stale:
             return view(request, error="The document changed. Reopen the row and try again."), 409
         return view(request, notice=f"Saved row {number}.")
@@ -240,6 +275,7 @@ def create_app(save_csv: Callable[[bytes], bool] | None = None) -> App:
             return view(request, error="Resolve the flagged rows before exporting."), 422
         data = current.encode()
         if save_csv is None:
+            editor.dirty = False
             return Response(data, content_type="text/csv; charset=utf-8").with_header(
                 "Content-Disposition", 'attachment; filename="inspected.csv"'
             )
@@ -247,6 +283,8 @@ def create_app(save_csv: Callable[[bytes], bool] | None = None) -> App:
             saved = await asyncio.to_thread(save_csv, data)
         except OSError as exc:
             return view(request, error=f"Could not write the CSV. {exc}"), 422
+        if saved:
+            editor.dirty = False
         return view(request, notice="Export saved." if saved else "Export canceled.")
 
     return app

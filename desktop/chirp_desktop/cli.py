@@ -17,7 +17,9 @@ from typing import Any, Literal
 from chirp.packaging import IDENTITY
 
 _PACKAGE_RESOURCE = "package:"
-_CONFIG_KEYS = frozenset({"app", "entry", "name", "bundle-id", "resources", "icon"})
+_CONFIG_KEYS = frozenset(
+    {"app", "entry", "name", "bundle-id", "resources", "icon", "single-instance"}
+)
 _PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 
 
@@ -41,6 +43,7 @@ class Project:
     bundle_id: str
     resources: tuple[Resource, ...]
     icon: Path | None = None
+    single_instance: bool = True
 
 
 def read_project(directory: Path) -> Project:
@@ -85,7 +88,20 @@ def read_project(directory: Path) -> Project:
         )
     resources = _resources(root, config.get("resources", []), manifest)
     icon = _icon_from_config(root, config.get("icon"), manifest)
-    return Project(root, kind, module, attribute, name, bundle_id, resources, icon)
+    single_instance = config.get("single-instance", True)
+    if type(single_instance) is not bool:
+        raise ValueError("Set single-instance to true or false.")
+    return Project(
+        root,
+        kind,
+        module,
+        attribute,
+        name,
+        bundle_id,
+        resources,
+        icon,
+        single_instance=single_instance,
+    )
 
 
 def _warn_deprecated(message: str) -> None:
@@ -220,7 +236,12 @@ def _run(project: Project) -> None:
         return
     from chirp_desktop.host import run_app
 
-    run_app(target, title=project.name)
+    run_app(
+        target,
+        title=project.name,
+        bundle_id=project.bundle_id,
+        single_instance=project.single_instance,
+    )
 
 
 def _target(spec: str) -> tuple[str, str]:

@@ -75,6 +75,16 @@ that owns the native window. <code>chirp-desktop</code>,
 work and print a deprecation warning. They will be removed in the next minor
 release. <code>python app.py</code> keeps <code>managed_assets="cdn"</code>.
 
+Closing a Perch window drains open SSE streams through
+<code>pounce.worker.draining</code> (<code>reason</code> <code>window-closed</code>)
+and then runs <code>@app.on_shutdown</code>.
+<code>chirp_desktop.lifecycle.closing_reason()</code> is
+<code>window-closed</code>, <code>sigterm</code>, or <code>sigint</code> during
+that hook. <code>Desktop.on_close_requested</code> can veto the close button
+and Cmd-Q. It is desktop-host API, not an <code>App</code> hook. A second
+<code>perch run</code> focuses the existing window unless
+<code>single-instance = false</code>.
+
 `Response.with_hx_trigger_after_swap()` and
 `Response.with_hx_trigger_after_settle()` remain public htmx 2/generic wire
 builders with unchanged encoding and merge behavior. Managed htmx 4

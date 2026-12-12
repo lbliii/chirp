@@ -93,7 +93,18 @@ perch build --project prototypes/csv_inspector --dry-run
 
 `chirp desktop` is the same command surface. `chirp-desktop` still runs and
 prints a deprecation warning. `run` listens on `127.0.0.1` and
-an OS-assigned port, then opens one window. `build --dry-run` prints the
+an OS-assigned port, then opens one window. `@app.on_startup` runs when that
+listener is ready, before the window is shown. Closing the window, Cmd-Q,
+SIGTERM, and SIGINT all drain open SSE streams (`pounce.worker.draining`,
+reason `window-closed`) and then run `@app.on_shutdown`. Streams have 5
+seconds to finish. `closing_reason()` reports which trigger was accepted.
+`Desktop.on_close_requested` can veto the close button and Cmd-Q by returning
+false. Signals are not vetoed.
+
+`single-instance` defaults to true. A second launch focuses the open window
+and exits. The lock is an owner-only socket under
+`~/Library/Application Support/<bundle-id>/`. Set `single-instance = false`
+to allow another window. `build --dry-run` prints the
 PyInstaller arguments. The plan reads the app's routes, template directories,
 and static directory. Chirp's hook collects the framework. Pounce's hook
 collects the server when that package ships one. Kida does not ship a hook

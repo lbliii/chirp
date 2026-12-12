@@ -33,6 +33,8 @@ def test_ollama_plan_packages_the_example_and_local_assets() -> None:
     assert plan.output == OLLAMA / "dist" / "Chirp Ollama Chat.app"
     assert "from app import app as application" in plan.entry_source
     assert "on_ready=verify" in plan.entry_source
+    assert "bundle_id='dev.chirp.ollama-chat'" in plan.entry_source
+    assert "single_instance=True" in plan.entry_source
     assert "--smoke-test" in plan.entry_source
     assert "--service" in plan.entry_source
     assert "serve_headless" in plan.entry_source
@@ -149,6 +151,36 @@ def test_dry_run_icon_override_replaces_the_project_icon(
     assert f"icon source: {icon.resolve()}" in rendered
     assert "CFBundleIconFile: Custom.icns" in rendered
     assert _arg_follows(rendered, "--icon", str(icon.resolve()))
+
+
+def test_single_instance_defaults_on_and_can_be_disabled(tmp_path: Path) -> None:
+    from chirp_desktop.build import _run_app_call
+
+    (tmp_path / "pyproject.toml").write_text(
+        """
+[tool.perch]
+app = "app:app"
+name = "Notes"
+bundle-id = "com.example.notes"
+single-instance = false
+""".strip(),
+        encoding="utf-8",
+    )
+    project = read_project(tmp_path)
+    assert project.single_instance is False
+    assert "single_instance=False" in _run_app_call(project, ready=False)
+    (tmp_path / "pyproject.toml").write_text(
+        """
+[tool.perch]
+app = "app:app"
+name = "Notes"
+bundle-id = "com.example.notes"
+single-instance = "no"
+""".strip(),
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="single-instance"):
+        read_project(tmp_path)
 
 
 def test_icon_must_be_a_1024_png_inside_the_project(tmp_path: Path) -> None:
