@@ -29,7 +29,7 @@
        {% end %}
 
    The region includes htmx-indicator so a slow request can target it.
-   Opacity stays at 1 so the Suspense shell is visible before htmx marks
+   Override both opacity and visibility so the shell is visible before htmx marks
    a request in flight. htmx's default indicator rule would otherwise
    hide the text.
 -#}
@@ -54,5 +54,5 @@
 {% end %}
 
 {% def pending_region(label="Working") %}
-<div class="chirp-pending htmx-indicator" role="status" aria-live="polite" style="opacity:1">{{ label }}</div>
+<div class="chirp-pending htmx-indicator" role="status" aria-live="polite" style="opacity:1;visibility:visible">{{ label }}</div>
 {% end %}

@@ -6,6 +6,9 @@ its loader finishes.
 
 The orders card also shows pending_region from chirp/status.html, a status
 line that names what the card is waiting for. It needs no JavaScript of its own.
+The app renders that fixed label once. Importing the macro directly inside
+the dashboard would make Chirp wait for all cards before streaming updates,
+because an imported macro can read dependencies the scheduler cannot see.
 
 Chirp provisions htmx 4.0.2 through `AppConfig(htmx=True)`. The initial document
 streams each resolved card as a template and script pair, so its update can
