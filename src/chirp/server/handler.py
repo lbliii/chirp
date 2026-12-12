@@ -495,6 +495,7 @@ async def handle_request(
     sse_heartbeat_interval: float = 15.0,
     sse_retry_ms: int | None = None,
     sse_close_event: str | None = None,
+    worker_drain: Callable[[Scope], asyncio.Future[str] | None] | None = None,
     max_request_body_size: int | None = None,
     max_upload_size: int | None = None,
     upload_spool_threshold: int | None = None,
@@ -658,6 +659,7 @@ async def handle_request(
                     debug=debug,
                     retry_ms=sse_retry_ms,
                     close_event=sse_close_event,
+                    drain=worker_drain(scope) if worker_drain is not None else None,
                     allow_origin=stream.allow_origin,
                     vary_client_dialect=(
                         htmx_manifest is not None and htmx_manifest.tier == "4-preview"

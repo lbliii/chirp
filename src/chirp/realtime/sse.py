@@ -51,6 +51,7 @@ async def handle_sse(
     debug: bool = False,
     retry_ms: int | None = None,
     close_event: str | None = None,
+    drain: asyncio.Future[str] | None = None,
     allow_origin: str | None = None,
     vary_client_dialect: bool = False,
     trace_sink: Callable[[str, dict[str, Any]], None] | None = None,
@@ -301,7 +302,7 @@ async def handle_sse(
                             trace_sink("send_failed", {"during": "event"})
                         break  # Response already closed (client disconnected)
         except asyncio.CancelledError:
-            if trace_sink is not None:
+            if trace_sink is not None and (drain is None or not drain.done()):
                 trace_sink("cancelled", {})
         except Exception as exc:
             # Log with structured formatting for kida errors
@@ -410,9 +411,17 @@ async def handle_sse(
     tasks = {producer_task, monitor_task}
     try:
         try:
-            # Wait for either the producer to finish or disconnect.
-            _done, pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
-            if trace_sink is not None and monitor_task.done() and not producer_task.done():
+            # The worker owns the shared signal. Never cancel it on a client disconnect.
+            waiting: set[asyncio.Future[Any]] = {producer_task, monitor_task}
+            if drain is not None:
+                waiting.add(drain)
+            _, pending = await asyncio.wait(waiting, return_when=asyncio.FIRST_COMPLETED)
+            if drain is not None and drain.done():
+                # A deployment is not application completion. Let EventSource reconnect.
+                close_event = None
+                if trace_sink is not None:
+                    trace_sink("drain", {"during": drain.result()})
+            elif trace_sink is not None and monitor_task.done() and not producer_task.done():
                 trace_sink("disconnect", {})
         finally:
             # An ASGI server can cancel the request before the disconnect monitor wins.
@@ -420,7 +429,7 @@ async def handle_sse(
                 if not task.done():
                     task.cancel()
             await asyncio.gather(*tasks, return_exceptions=True)
-        for task in pending:
+        for task in pending & tasks:
             if not task.cancelled():
                 task.result()
     finally:

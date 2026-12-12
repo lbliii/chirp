@@ -4,6 +4,11 @@ Chirp DevTools is the debug-mode browser overlay for htmx and hypermedia
 behavior. It is intentionally opt-in: enable it while developing, and keep it
 off in production.
 
+In the SSE event history, a `drain` followed by `closed` indicates a worker
+retiring. The `during` field distinguishes a reload from a shutdown. Other
+reasons appear as `worker drain`. Check the next connection for a replay
+if the page uses a durable event log.
+
 DevTools is native Chirp runtime wiring. Debug assets, browser reload, internal
 debug endpoints, and framework-owned routes are published during app freeze as
 internal wiring and validated by `app.check()`. The first request for the debug
