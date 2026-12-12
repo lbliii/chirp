@@ -36,7 +36,7 @@ from chirp_desktop.session import _stop_window_server, serve_window
 
 from chirp import App, AppConfig, EventStream
 
-_REPO = Path(__file__).resolve().parents[2]
+_REPO = Path(__file__).resolve().parents[1]
 
 
 class _StuckServer:
@@ -94,6 +94,7 @@ def test_shutdown_deadline_logs_the_reason_and_stops_waiting(
     assert "sigterm" in caplog.text
 
 
+@pytest.mark.issue(1107)
 def test_user_close_and_signals_use_one_shutdown_path() -> None:
     destroyed: list[object] = []
 
@@ -169,6 +170,7 @@ def test_open_window_registers_a_closing_veto(monkeypatch: pytest.MonkeyPatch) -
     assert module.results == [False]
 
 
+@pytest.mark.issue(1107)
 def test_second_launch_focuses_without_starting_a_server(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
@@ -260,6 +262,7 @@ def test_stale_socket_file_is_replaced() -> None:
         _remove(directory)
 
 
+@pytest.mark.issue(1107)
 def test_killed_owner_is_replaced() -> None:
     directory = _instance_dir()
     process = _hold(directory)
@@ -293,6 +296,7 @@ def test_locked_instance_without_a_socket_reports_the_failure() -> None:
         _remove(directory)
 
 
+@pytest.mark.issue(1107)
 def test_open_sse_stream_releases_the_port_and_joins_the_thread(tmp_path: Path) -> None:
     app = App(AppConfig(template_dir=tmp_path, htmx=False))
     drained: list[object] = []

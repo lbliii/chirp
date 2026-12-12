@@ -160,6 +160,7 @@ def test_bundle_id_matches_the_perch_project() -> None:
     assert project.single_instance is True
 
 
+@pytest.mark.issue(1107)
 async def test_unexported_edit_vetoes_close_until_export() -> None:
     editor = Editor()
     async with TestClient(create_app(editor=editor)) as client:
