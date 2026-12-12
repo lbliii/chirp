@@ -1,1 +1,0 @@
-**Perch window lifecycle** — Closing the window, quitting, or sending SIGTERM or SIGINT drains open SSE streams, runs `@app.on_shutdown`, and releases the port. A second launch focuses the existing window. `single-instance = false` opts out. `Desktop.on_close_requested` can keep the window open, which the CSV inspector uses while a row edit has not been exported.

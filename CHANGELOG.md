@@ -1,3 +1,18 @@
+## [0.13.0] — 2026-12-11
+
+### Added
+
+- **Offline htmx and Alpine** — `AppConfig.managed_assets="bundle"` serves the pinned htmx, SSE, and Alpine files from Chirp at `/_chirp/assets/`, checks their sha256 at startup, and drops jsDelivr and unpkg from CSP. The default stays `"cdn"`. `chirp check --profile desktop` flags literal external script URLs.
+- **Perch window lifecycle** — Closing the window, quitting, or sending SIGTERM or SIGINT drains open SSE streams, runs `@app.on_shutdown`, and releases the port. A second launch focuses the existing window. `single-instance = false` opts out. `Desktop.on_close_requested` can keep the window open, which the CSV inspector uses while a row edit has not been exported.
+- **Perch** — `perch run`, `perch build`, and `perch smoke` open and package a Chirp app on macOS. `chirp desktop` runs the same commands. The `chirp-perch` distribution in `desktop/` is versioned with Chirp. Configure `[tool.perch]` (`entry` remains the native-window escape hatch). The PyInstaller plan comes from the app and from each layer's hook. Windows bundles, Linux bundles, and auto-update are not supported. `python app.py` still uses the CDN unless the app sets `managed_assets`.
+- **`chirp new --desktop`** — scaffolds a native-window project with offline assets, a `[tool.perch]` table, an icon placeholder directory, ASGI tests, and a `verify(window)` smoke file. It composes with `--ai` or `--stream`. User files go through `chirp.packaging.user_data_dir`.
+- Dependency migration warnings in the test run now require an expiring allowance with a source, rationale, owner, and expiry. New warnings fail that run, expired allowances fail until renewed, and optional compatibility warnings stay out of the default summary.
+
+### Deprecated
+
+- **`chirp-desktop`, `[tool.chirp-desktop]`, and `[tool.chirp.desktop]`** — these names still run or load and print a deprecation warning. They will be removed in the next minor release. Use `perch` and `[tool.perch]`.
+
+
 ## [0.12.0] — 2026-12-11
 
 ### Added

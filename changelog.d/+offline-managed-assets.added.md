@@ -1,1 +1,0 @@
-**Offline htmx and Alpine** — `AppConfig.managed_assets="bundle"` serves the pinned htmx, SSE, and Alpine files from Chirp at `/_chirp/assets/`, checks their sha256 at startup, and drops jsDelivr and unpkg from CSP. The default stays `"cdn"`. `chirp check --profile desktop` flags literal external script URLs.
