@@ -93,7 +93,6 @@ def _reachable_template_names(
     return tuple(sorted(inferred))
 
 
-
 def _available_block_names(template: object, metadata: object) -> set[str]:
     """Own blocks from metadata plus inherited blocks from list_blocks().
 
@@ -106,6 +105,7 @@ def _available_block_names(template: object, metadata: object) -> set[str]:
     if callable(list_blocks):
         names.update(list_blocks())
     return names
+
 
 def _compile_templates(
     names: tuple[str, ...],
