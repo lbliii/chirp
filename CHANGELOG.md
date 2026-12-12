@@ -1,3 +1,10 @@
+## [0.13.1] — 2026-12-12
+
+### Changed
+
+- Allow Milo 0.5. Chirp now accepts milo-cli from 0.4.1 up to (not including) 0.6, so apps can use the Milo 0.5 line together with Kida 0.14.
+
+
 ## [0.13.0] — 2026-12-11
 
 ### Added
