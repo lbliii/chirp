@@ -12,6 +12,7 @@ import json
 import logging
 
 from chirp.http.request import Request
+from chirp.http.response import SSEResponse
 from chirp.middleware.protocol import AnyResponse, Next
 from chirp.realtime.signal_trace import encode_signal_emit_trace, get_signal_emit_trace
 from chirp.server.debug.render_plan_snapshot import (
@@ -106,6 +107,10 @@ class LayoutDebugMiddleware:
 
     async def __call__(self, request: Request, next: Next) -> AnyResponse:
         response = await next(request)
+        if isinstance(response, SSEResponse):
+            # The SSE handler owns the headers and bypasses normal HTTP response mutation.
+            return response
+
         metadata = request._cache.pop(_CACHE_KEY, None)
         if metadata is not None:
             for name, value in metadata.items():
