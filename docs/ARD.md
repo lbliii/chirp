@@ -2,7 +2,7 @@
 
 **Version**: 0.3.0
 **Date**: 2026-02-07
-**Status**: Active architecture baseline (Phases 0-7 implemented; docs site is ongoing)
+**Status**: Historical baseline. Start with [the current request path](architecture-guide.md) and [package metadata](../pyproject.toml).
 
 ---
 

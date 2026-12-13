@@ -92,7 +92,7 @@ Before combining all five in one app, learn each mechanism in isolation:
 4. [[docs/examples/lucky-cat|Lucky Cat]] — capstone that composes everything
 
 :::{related}
-- [[docs/build-apps/streaming-updates/_index|Streaming and updates]]
+- [[docs/build-apps/streaming-updates|Streaming and updates]]
 - [[docs/build-apps/streaming-updates/signals|Signals]]
 - [[docs/build-apps/html-fragments/fragments|Fragments and OOB]]
 :::

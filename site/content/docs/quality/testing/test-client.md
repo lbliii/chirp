@@ -255,5 +255,5 @@ coverage for DOM swaps, history, focus, and View Transition behavior.
 - [[docs/quality/testing/assertions|Assertions]] -- fragment, OOB, and SSE assertion helpers
 - [[docs/build-apps/html-fragments/fragments|Fragments]] -- how fragment rendering works
 - [[docs/build-apps/streaming-updates/server-sent-events|Server-Sent Events]] -- testing SSE endpoints with `client.sse()`
-- [[docs/quality/testing/_index|Testing overview]] -- the full testing toolkit
+- [[docs/quality/testing|Testing overview]] -- the full testing toolkit
 :::

@@ -25,55 +25,31 @@ jobs:
         with:
           python-version: "3.14t"
 
-      - name: Cache uv dependencies
-        uses: actions/cache@v6
+      - name: Check out the Furatena publisher
+        uses: actions/checkout@v4
         with:
-          path: ~/.cache/uv
-          key: uv-${{ runner.os }}-${{ hashFiles('uv.lock') }}
-          restore-keys: |
-            uv-${{ runner.os }}-
+          repository: lbliii/furatena
+          ref: 997df9da28d7d1a9ecdd2da175551753bc0786dc
+          path: .publisher
+          persist-credentials: false
 
-      - name: Checkout sibling editable dependencies
-        uses: ./.github/actions/checkout-editable-deps
-        with:
-          repository-owner: ${{ github.repository_owner }}
-
-      - name: Install docs dependencies
-        run: uv sync --no-sources --group docs
+      - name: Check and export the public guide
         env:
           PYTHON_GIL: "0"
-
-      # Use bengal cache hash for accurate cache invalidation
-      # This includes all build inputs: content, config, autodoc sources, templates, etc.
-      - name: Get cache hash
-        id: cache
-        working-directory: site
-        run: echo "hash=$(uv run bengal cache hash)" >> $GITHUB_OUTPUT
-        env:
-          PYTHON_GIL: "0"
-
-      - name: Cache Bengal build state
-        uses: actions/cache@v6
-        with:
-          path: site/.bengal
-          key: bengal-${{ runner.os }}-${{ steps.cache.outputs.hash }}
-          # No restore-keys - we want exact match for correctness
-
-      - name: Build documentation site
-        working-directory: site
-        run: uv run bengal build --environment production
-        env:
-          PYTHON_GIL: "0"
-
-      - name: Prepare for upload
         run: |
+          uv sync --project .publisher --python 3.14t --locked --no-dev
+          fura=.publisher/.venv/bin/fura
+          "$fura" --app-root site check --content-only --warnings-as-errors
+          "$fura" --app-root site export --fresh --base-path /chirp --base-url https://lbliii.github.io/chirp
           touch site/public/.nojekyll
-          echo "" > site/public/.gitignore
+
+      - name: Verify and stage Pages
+        run: .publisher/.venv/bin/python site/verify_pages.py
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v5
         with:
-          path: site/public
+          path: site/pages
 
   deploy:
     environment:

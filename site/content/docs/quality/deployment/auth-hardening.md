@@ -285,5 +285,5 @@ it — SMTP, a provider API, or a queue.
 - [[docs/quality/deployment/production|Production deployment]] — the rest of the ship-to-prod checklist
 - [[docs/quality/contracts-debugging/categories|Contract categories]] — the env-aware severity model these items map to
 - [[docs/quality/contracts-debugging/route-contract|The route and security-stack contract]] — how `app.check()` enforces the secure-by-default stack
-- [[docs/quality/testing/_index|Testing]] — verify your hardened stack before you ship
+- [[docs/quality/testing|Testing]] — verify your hardened stack before you ship
 :::

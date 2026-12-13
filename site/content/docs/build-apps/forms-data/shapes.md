@@ -610,7 +610,7 @@ ignored.
 - [[docs/build-apps/forms-data/database|Database]] — the SQL-in, frozen-out layer Shapes build on
 - [[docs/build-apps/forms-data/forms-validation|Forms and validation]] — validating the data on the way in
 - [[docs/quality/contracts-debugging/categories|Contract categories]] — `shapecheck` severity and overrides
-- [[docs/build-apps/forms-data/_index|Forms & data]] — the section overview
+- [[docs/build-apps/forms-data|Forms & data]] — the section overview
 :::
 
 :::{related}

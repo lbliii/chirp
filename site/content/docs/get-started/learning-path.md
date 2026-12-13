@@ -97,10 +97,10 @@ When you deploy:
 
 | I want to… | Go to… |
 |------------|--------|
-| Implement a feature | [[docs/build-apps/_index|Build Apps]] |
+| Implement a feature | [[docs/build-apps|Build Apps]] |
 | Migrate from Flask | [[docs/tutorials/coming-from-flask|Coming from Flask]] |
 | Add auth | [[docs/tutorials/auth-login-walkthrough|Login walkthrough]] |
-| Look up a symbol | [[docs/reference/_index|Reference]] · [[docs/reference/glossary|Glossary]] |
+| Look up a symbol | [[docs/reference|Reference]] · [[docs/reference/glossary|Glossary]] |
 
 :::{related}
 :limit: 3

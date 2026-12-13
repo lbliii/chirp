@@ -283,7 +283,7 @@ that makes it lovable — `app.check()` verifies the whole posture at startup.
 
 ### The loop, end to end
 
-Driven with [[docs/quality/testing/_index|`TestClient`]] (carrying the session
+Driven with [[docs/quality/testing|`TestClient`]] (carrying the session
 cookie and scraping the CSRF token from each form), the observed flow:
 
 ```text

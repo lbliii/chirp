@@ -22,7 +22,7 @@ swaps into the page.
 :::{tip} Updates after load, or slow data on first paint?
 Reach for SSE when updates arrive *after* the initial render — notifications, a
 ticker, a chat tail. For slow data on the *first* paint, use Suspense instead.
-See [[docs/build-apps/streaming-updates/_index|the streaming decision table]].
+See [[docs/build-apps/streaming-updates|the streaming decision table]].
 :::
 
 ## Minimal example
@@ -132,7 +132,7 @@ See [[docs/about/core-concepts/contracts|how contract checks work]].
 :::{note} See also
 - [[docs/build-apps/streaming-updates/server-sent-events|Server-Sent Events guide]] — the full `EventStream` and `SSEEvent` API.
 - [[docs/build-apps/streaming-updates/sse-patterns|SSE patterns]] — reconnects, channels, and reactive templates.
-- [[docs/build-apps/streaming-updates/_index|Streaming overview]] — Suspense vs SSE vs Stream.
+- [[docs/build-apps/streaming-updates|Streaming overview]] — Suspense vs SSE vs Stream.
 - [[docs/about/core-concepts/return-values|Return values]] — how each return type maps to an intent.
 - [[docs/quality/testing/assertions|Testing assertions]] — assert against streamed HTML.
 :::

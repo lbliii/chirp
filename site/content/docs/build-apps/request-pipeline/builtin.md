@@ -756,7 +756,7 @@ only by their dedicated injectors.
 
 ::::{note} See also
 - [[docs/build-apps/request-pipeline/custom|Write your own middleware]]
-- [[docs/build-apps/request-pipeline/_index|How the middleware pipeline orders requests]]
+- [[docs/build-apps/request-pipeline|How the middleware pipeline orders requests]]
 - [[docs/about/core-concepts/configuration|secret_key and AppConfig]]
 ::::
 

@@ -16,7 +16,7 @@ A Chirp app deploys as a single [ASGI](https://asgi.readthedocs.io/) app served 
 
 In development you run one auto-reloading worker. In production you turn on multiple workers, metrics, and rate limiting, wire the secure-by-default stack, and gate the deploy on a contract preflight. This page is the operator's path from a working app to a hardened launch.
 
-Reach for it when you are shipping. For what the contract checks actually enforce, see the [[docs/quality/contracts-debugging/categories|contract category reference]]; for the full server-flag and freeze map, see the [[docs/quality/deployment/_index|deployment overview]].
+Reach for it when you are shipping. For what the contract checks actually enforce, see the [[docs/quality/contracts-debugging/categories|contract category reference]]; for the full server-flag and freeze map, see the [[docs/quality/deployment|deployment overview]].
 
 ## Configure the app
 
@@ -454,5 +454,5 @@ def is_port_in_use(host: str, port: int) -> bool:
 - [[docs/quality/deployment/auth-hardening|Auth Hardening]] — wire the secure-by-default stack before launch
 - [[docs/quality/contracts-debugging/categories|Contract categories]] — what each `chirp check` rule enforces
 - [[docs/about/core-concepts/configuration|Configuration]] — every `AppConfig` field
-- [[docs/quality/deployment/_index|Deployment overview]] — server flags and freeze-vs-serve map
+- [[docs/quality/deployment|Deployment overview]] — server flags and freeze-vs-serve map
 :::

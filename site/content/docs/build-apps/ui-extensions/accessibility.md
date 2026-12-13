@@ -18,7 +18,7 @@ This page shows what each check catches, how to promote it to a hard build failu
 
 ## Accessibility contract checks
 
-Five checks run wherever [[docs/quality/contracts-debugging/_index|`app.check()` validates contracts]] — at startup in debug mode, and in CI via `chirp check myapp:app`. The contract message names the offending template and the concrete fix. All five emit at `WARNING` severity, so they surface regressions without blocking an app mid-migration.
+Five checks run wherever [[docs/quality/contracts-debugging|`app.check()` validates contracts]] — at startup in debug mode, and in CI via `chirp check myapp:app`. The contract message names the offending template and the concrete fix. All five emit at `WARNING` severity, so they surface regressions without blocking an app mid-migration.
 
 :::{list-table}
 :header-rows: 1

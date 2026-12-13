@@ -14,6 +14,9 @@ cascade:
   type: doc
 ---
 
+[[docs/get-started/search|Build the search page]] · A visitor opening a URL gets the full page. Typing a query updates only the results. Both responses come from the same template.
+
+
 New to Chirp? Start here. This section takes you from zero to a running,
 server-rendered app that swaps HTML fragments over the wire — no SPA, no JSON
 API. Coming from Flask or Django, you already know routes and templates; the new

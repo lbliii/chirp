@@ -97,5 +97,5 @@ each check enforces.
 :::{note} See also
 - [[docs/about/core-concepts/return-values|Return Values]] — the decision tree and the *why*
 - [[docs/build-apps/html-fragments/fragment-blocks|Fragment Blocks]] — named-block mechanics
-- [[docs/build-apps/streaming-updates/_index|Streaming Updates]] — `Stream`, `Suspense`, `EventStream`
+- [[docs/build-apps/streaming-updates|Streaming Updates]] — `Stream`, `Suspense`, `EventStream`
 :::
