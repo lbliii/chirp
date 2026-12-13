@@ -4,6 +4,8 @@ Stress test of directive syntax using only extensions to existing markdown
 constructs. No new top-level syntax. Every example must degrade readably in a
 standard GitHub/VS Code markdown renderer.
 
+Links on `example.org` illustrate routes for a fictional documentation site.
+
 ---
 
 ## Tier 1: Inline — Link Syntax Extensions
@@ -26,7 +28,7 @@ Mixed: This feature is [^beta]() and requires [^Python 3.14+]().
 
 ### Inline icons with links (icon IS the link)
 
-[*github](https://github.com/chirp) [*discord](https://discord.gg/chirp) [*docs](/docs)
+[*github](https://github.com/chirp) [*discord](https://discord.gg/chirp) [*docs](https://example.org/docs)
 
 ### Keyboard shortcuts
 
@@ -87,17 +89,17 @@ Chirp [=version]() was released on [=release_date]().
 > [!card Getting Started]
 > Learn the fundamentals of Chirp in under 5 minutes.
 > Build your first hypermedia app with htmx.
-> [Get started](/docs/intro) [*arrow-right]()
+> [Get started](https://example.org/docs/intro) [*arrow-right]()
 >
 > [!card Templates]
 > Kida templates power everything — pages, fragments,
 > SSE payloads, and suspense shells from a single file.
-> [Learn more](/docs/templates) [*arrow-right]()
+> [Learn more](https://example.org/docs/templates) [*arrow-right]()
 >
 > [!card Deployment]
 > Freeze your app to static files, deploy to any CDN,
 > or run as a live server with streaming.
-> [Deploy now](/docs/deploy) [*arrow-right]()
+> [Deploy now](https://example.org/docs/deploy) [*arrow-right]()
 
 ### Cards with badges and multiple CTAs
 
@@ -113,7 +115,7 @@ Chirp [=version]() was released on [=release_date]().
 > pip install chirp
 > ```
 >
-> [Documentation](/docs) [GitHub](https://github.com/chirp) [Changelog](/changelog)
+> [Documentation](https://example.org/docs) [GitHub](https://github.com/chirp) [Changelog](https://example.org/changelog)
 >
 > [!card Kida Templates]
 > [^stable]() [^v1.8]()
@@ -125,7 +127,7 @@ Chirp [=version]() was released on [=release_date]().
 > pip install kida-templates
 > ```
 >
-> [Documentation](/docs/kida) [GitHub](https://github.com/kida) [Playground](/play)
+> [Documentation](https://example.org/docs/kida) [GitHub](https://github.com/kida) [Playground](https://example.org/play)
 >
 > [!card Patitas Markdown]
 > [^beta]() [^v0.4]()
@@ -137,7 +139,7 @@ Chirp [=version]() was released on [=release_date]().
 > pip install patitas
 > ```
 >
-> [Documentation](/docs/patitas) [GitHub](https://github.com/patitas)
+> [Documentation](https://example.org/docs/patitas) [GitHub](https://github.com/patitas)
 
 ### Tabs
 
@@ -455,7 +457,7 @@ group_by: metadata.category
 > > render_block(template, block_name, context=ctx)
 > > ```
 > >
-> > See [full migration guide](/docs/migration/v2).
+> > See [full migration guide](https://example.org/docs/migration/v2).
 
 ### Tutorial page (steps + tabs + alerts + code + FAQ)
 
@@ -580,7 +582,7 @@ group_by: metadata.category
 > > ```api source=src/chirp/ext/tables.py class=DataTable
 > > ```
 >
-> [Documentation](/docs/components/datatable)
+> [Documentation](https://example.org/docs/components/datatable)
 >
 > [!card CommandPalette Component]
 > [^+new]() [^v2.1]() [*search]()
@@ -590,7 +592,7 @@ group_by: metadata.category
 >
 > > [!WARNING]
 > > Requires `alpine=True` in AppConfig. See
-> > [Alpine.js guide](/docs/guides/alpine) for setup.
+> > [Alpine.js guide](https://example.org/docs/guides/alpine) for setup.
 >
 > ```python
 > app.config.alpine = True
@@ -612,7 +614,7 @@ group_by: metadata.category
 > > palette.register("New contact", action="/contacts/new")
 > > ```
 >
-> [Documentation](/docs/components/command-palette)
+> [Documentation](https://example.org/docs/components/command-palette)
 
 ---
 

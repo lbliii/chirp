@@ -171,5 +171,5 @@ Chirp treats fragment blocks identically to regular blocks everywhere — block 
 - [[docs/quality/contracts-debugging/oob-registry|OOB Registry & Fail-Loud Rendering]]
 - [[docs/build-apps/ui-extensions/app-shell|App Shells]]
 - [[docs/build-apps/streaming-updates/server-sent-events|Server-Sent Events]] — each yielded `Fragment` targets a swap-only block
-- [kida `{% fragment %}` directive docs](https://lbliii.github.io/kida/docs/directives/fragment/)
+- [kida `{% fragment %}` directive docs](https://lbliii.github.io/kida/docs/syntax/inheritance/#block-and-fragment-modifiers)
 :::

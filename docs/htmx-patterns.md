@@ -132,7 +132,7 @@ empty the outlet; htmx 4 explicit partial requests keep their normal response.
 **With OOB/SSE (live updates on the same page):** Do NOT put `transition:true`
 on the container — it causes flicker when OOB swaps arrive. Put
 `hx-swap="innerHTML transition:true"` on each nav link instead. See
-[[docs/tutorials/view-transitions-oob|View Transitions + OOB]] for the full pattern.
+[View Transitions + OOB](../site/content/docs/tutorials/view-transitions-oob.md) for the full pattern.
 Keep long-lived `sse-connect` listeners in stable shell/layout regions, not
 inside the boosted content that navigation replaces; see
 [Realtime Product Patterns](realtime-production.md).
@@ -377,7 +377,7 @@ fragments, multi-fragment form responses), do NOT put `transition:true` or
 `view-transition-name` on the container — it causes flicker and content
 disappearing. Put `transition:true` on nav links and scope
 `view-transition-name` to elements that change only on full navigation.
-See [[docs/tutorials/view-transitions-oob|View Transitions + OOB]] for the
+See [View Transitions + OOB](../site/content/docs/tutorials/view-transitions-oob.md) for the
 stable pattern.
 
 ```html
