@@ -46,6 +46,7 @@ import anyio.to_thread
 from kida import Environment
 
 from chirp.realtime.signal_globals import reset_referenced, restore_referenced
+from chirp.templating.analysis import rendered_blocks
 from chirp.templating.oob_registry import OOBRegistry
 from chirp.templating.returns import Suspense
 
@@ -299,7 +300,7 @@ def _find_deferred_blocks_with_pruning(
 ) -> tuple[dict[str, list[str]], tuple[str, ...]]:
     """Like ``_find_deferred_blocks``, also returning pruned ancestor names."""
     template = env.get_template(template_name)
-    metadata = template.block_metadata()
+    metadata = rendered_blocks(template)
 
     raw_by_key: dict[str, list[str]] = {}
     for block_name, block_meta in metadata.items():
@@ -774,7 +775,7 @@ async def render_suspense(
             {**layout_ctx, **shell_ctx},
         )
         # The shell has been delivered. Plan when to emit each deferred block.
-        block_metadata = template.block_metadata()
+        block_metadata = rendered_blocks(template)
         block_keys: dict[str, frozenset[str]] = {}
         dependencies: dict[str, frozenset[str]] = {}
         all_keys = frozenset(pending)

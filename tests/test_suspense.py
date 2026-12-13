@@ -2005,3 +2005,25 @@ async def test_suspense_waits_for_ambient_dependencies_in_include(include_path):
         assert "chirp-suspense-error" not in panel
         with pytest.raises(StopAsyncIteration):
             await anext(stream)
+
+
+async def test_inherited_deferred_panel_replaces_shell_and_indexes_dependencies():
+    from chirp.pages.reactive.index import DependencyIndex
+
+    env = Environment(
+        loader=DictLoader(
+            {
+                "parent.html": _DASHBOARD_TEMPLATE,
+                "page.html": '{% extends "parent.html" %}{% block stats %}fixed{% end %}',
+            }
+        )
+    )
+    _register_deferred_test(env)
+    page = Suspense("page.html", title="Home", feed=_delayed_value(["delivered"]))
+    chunks = await _collect_chunks(env, page, is_htmx=True)
+    assert "Loading feed" in chunks[0]
+    assert "<li>delivered</li>" in "".join(chunks[1:])
+    index = DependencyIndex()
+    index.register_template(env, "page.html")
+    assert "feed" in index.block_dependencies("page.html", "feed")
+    assert "stats" not in index.block_dependencies("page.html", "stats")

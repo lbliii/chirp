@@ -506,3 +506,100 @@ def test_profile_passes_deploy_checks_and_identifies_the_tenant_gate(capsys):
     app.check(deploy=True)
     captured = capsys.readouterr()
     assert "TenantMiddleware" in captured.out + captured.err
+
+
+async def test_drain_releases_only_retiring_streams_and_allows_reconnect():
+    closed = []
+    released = []
+
+    @asynccontextmanager
+    async def store(request, tenant):
+        try:
+            yield Store(tenant)
+        finally:
+            released.append(tenant.id)
+
+    base = profile(resources=(RequestResource(Store, store),))
+    app = replace(base, config=replace(base.config, sse_close_event="complete")).build()
+
+    @app.route("/events")
+    async def events(store: Store):
+        async def chunks():
+            try:
+                yield store.tenant.id
+                await asyncio.Event().wait()
+            finally:
+                closed.append(store.tenant.id)
+
+        return EventStream(chunks())
+
+    async def receive():
+        await asyncio.Event().wait()
+
+    async def lifecycle(event, generation):
+        async def unexpected(message):
+            pytest.fail(f"Unexpected lifecycle output {message}")
+
+        await app(
+            {"type": "pounce.worker." + event, "worker_id": 0, "generation": generation},
+            receive,
+            unexpected,
+        )
+
+    async def open_stream(generation, token, *, backpressure=False):
+        ready = asyncio.Event()
+        frames = []
+
+        async def send(message):
+            if message["type"] == "http.response.body":
+                frames.append(message)
+                ready.set()
+                if backpressure and message.get("more_body"):
+                    await asyncio.Event().wait()
+
+        scope = {
+            "type": "http",
+            "path": "/events",
+            "method": "GET",
+            "headers": [(b"host", b"app.example"), (b"authorization", b"Bearer " + token)],
+            "extensions": {"pounce.worker": {"worker_id": 0, "generation": generation}},
+        }
+        task = asyncio.create_task(app(scope, receive, send))
+        await asyncio.wait_for(ready.wait(), 2)
+        return task, frames
+
+    await lifecycle("startup", 1)
+    await lifecycle("startup", 2)
+    # A cancelled client must not cancel the shared drain signal for its peers.
+    cancelled, _ = await open_stream(1, b"bob")
+    cancelled.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await cancelled
+    assert closed == released == ["west"]
+    closed.clear()
+    released.clear()
+
+    first, outgoing = await open_stream(1, b"alice")
+    slow, blocked = await open_stream(1, b"alice", backpressure=True)
+    second, incoming = await open_stream(2, b"bob")
+    try:
+        await lifecycle("draining", 1)
+        await lifecycle("draining", 1)
+        await asyncio.wait_for(asyncio.gather(first, slow), 1)
+        assert not second.done()
+        assert closed == released == ["east", "east"]
+        assert blocked[-1]["more_body"] is False
+        assert b"east" in outgoing[0]["body"]
+        assert b"west" in incoming[0]["body"]
+        assert outgoing[-1]["more_body"] is False
+        assert not any(b"event: complete" in frame["body"] for frame in outgoing)
+        await lifecycle("shutdown", 1)
+        await lifecycle("draining", 2)
+        await asyncio.wait_for(second, 1)
+        await lifecycle("shutdown", 2)
+        assert closed == released == ["east", "east", "west"]
+    finally:
+        first.cancel()
+        slow.cancel()
+        second.cancel()
+        await asyncio.gather(first, slow, second, return_exceptions=True)

@@ -143,3 +143,26 @@ def test_compiled_tree_diagnostics_across_cache_and_preservation(tmp_path):
             else:
                 assert issues == []
             assert result.component_calls_validated == (2 if preserve else 0)
+
+
+def test_inherited_context_reports_missing_parent_read_but_not_overridden_block(tmp_path):
+    (tmp_path / "base.html").write_text(
+        "{% block heading %}{{ headline }}{% end %}{% block body %}{{ obsolete }}{% end %}"
+    )
+    (tmp_path / "page.html").write_text(
+        '{% extends "base.html" %}{% block body %}{{ article }}{% end %}'
+    )
+    app = App(AppConfig(template_dir=str(tmp_path)))
+    app.set_contract_check_data(
+        "template_context_contracts", {"page.html": {"provided": {"article"}}}
+    )
+
+    @app.route("/")
+    async def home():
+        return "ok"
+
+    result = check_hypermedia_surface(app)
+    issues = [i for i in result.issues if i.category == "template_context"]
+    assert len(issues) == 1
+    assert "'headline'" in issues[0].message
+    assert issues[0].template == "page.html"

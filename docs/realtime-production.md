@@ -5,6 +5,22 @@ tails, status panels, and dashboards. Use `Suspense` or `Stream` for initial
 page load. If the user should see the first page without opening a second
 connection, it is not an SSE job yet.
 
+## Rolling deployments
+
+On Pounce 0.11.0 async workers, Chirp listens for the worker drain signal.
+For HTTP/1.1 streams carrying the worker identity, Chirp stops the retiring
+generation’s SSE producers, finishes their responses and releases request
+resources. A deployment omits the configured completion event so the browser
+can reconnect. Finite Suspense responses can finish within the drain budget.
+
+Recheck authorization on every connection. Recovery of missed updates requires
+a retained log and a cursor. The integration check uses Plume’s SQLiteLiveHub
+on one host, with two worker generations sharing a local file. A fresh
+in-memory hub cannot replay the previous worker’s events.
+
+Run `uv run --locked --no-sources --with plume-pages==0.1.0 python tests/check_stack_recovery.py`
+to exercise replay, tenant denial, in-flight rendering and cleanup on loopback sockets.
+
 ## Shell Placement
 
 Place long-lived SSE listeners in stable shell or layout regions, not inside

@@ -5,6 +5,7 @@ from typing import Any
 from kida import Environment
 
 from chirp.pages.reactive.events import BlockRef, _extract_sse_swap_elements
+from chirp.templating.analysis import rendered_blocks
 
 
 class DependencyIndex:
@@ -114,7 +115,7 @@ class DependencyIndex:
                 If a block isn't in this map, block_name is used.
         """
         template = env.get_template(template_name)
-        metadata = template.block_metadata()
+        metadata = rendered_blocks(template)
         dom_ids = dom_id_map or {}
 
         for name, block_meta in metadata.items():

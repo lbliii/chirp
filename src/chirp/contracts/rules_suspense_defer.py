@@ -29,6 +29,8 @@ import re
 from collections.abc import Mapping
 from typing import TYPE_CHECKING
 
+from chirp.templating.analysis import discoverable_roots
+
 from .rules_defer_falsy import _DEFER_PENDING_DECL, _DEFERRED_TEST
 from .types import ContractIssue, Severity
 
@@ -54,26 +56,6 @@ def _declared_defer_keys(source: str) -> set[str]:
     keys.update(_DEFER_PENDING_DECL.findall(source))
     keys.update(_DEFERRED_TEST.findall(source))
     return keys
-
-
-def _discoverable_root_keys(env: Environment, template_name: str) -> set[str] | None:
-    """Return the set of context-key roots any block depends on.
-
-    Mirrors ``_find_deferred_blocks`` in ``templating/suspense.py``: a deferred
-    key is auto-discoverable when some block's ``depends_on`` path has it as the
-    root (``dep_path.split(".")[0]``). Returns ``None`` when the template cannot
-    be loaded/analyzed so the caller skips silently rather than false-positive.
-    """
-    try:
-        template = env.get_template(template_name)
-        metadata = template.block_metadata()
-    except Exception:
-        return None
-    roots: set[str] = set()
-    for block_meta in metadata.values():
-        for dep_path in getattr(block_meta, "depends_on", ()):
-            roots.add(dep_path.split(".")[0])
-    return roots
 
 
 def check_suspense_undiscoverable(
@@ -104,7 +86,7 @@ def check_suspense_undiscoverable(
         declared = _declared_defer_keys(template_sources[template_name])
         if not declared:
             continue
-        discoverable = _discoverable_root_keys(kida_env, template_name)
+        discoverable = discoverable_roots(kida_env, template_name)
         if discoverable is None:
             continue
         issues.extend(

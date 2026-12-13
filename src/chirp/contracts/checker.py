@@ -14,6 +14,7 @@ from kida import Environment
 from chirp.app.hypermedia_program import TargetBlockIndex
 from chirp.errors import ConfigurationError, ConsumedAppError
 from chirp.routing.router import _route_path_has_flask_syntax
+from chirp.templating.analysis import RenderedContext, rendered_blocks
 
 from .declarations import FormContract, FragmentContract, SSEContract
 from .routes import (
@@ -283,7 +284,7 @@ def _route_prepass(
             if kida_env is not None:
                 try:
                     tmpl = kida_env.get_template(returns.template)
-                    blocks = tmpl.block_metadata()
+                    blocks = tmpl.list_blocks()
                     if returns.block not in blocks:
                         result.issues.append(
                             ContractIssue(
@@ -325,7 +326,7 @@ def _route_prepass(
                 result.sse_fragments_validated += 1
                 try:
                     tmpl = kida_env.get_template(frag.template)
-                    blocks = tmpl.block_metadata()
+                    blocks = tmpl.list_blocks()
                     if frag.block not in blocks:
                         result.issues.append(
                             ContractIssue(
@@ -972,11 +973,11 @@ def check_with_fragment_targets(
             fragment_contract = route_contract.returns
             try:
                 template = kida_env.get_template(fragment_contract.template)
-                blocks = template.block_metadata()
+                blocks = rendered_blocks(template)
                 if fragment_contract.block not in blocks:
                     continue
                 block_deps = blocks[fragment_contract.block].depends_on
-                full_deps = template.depends_on()
+                full_deps = RenderedContext(template).depends_on()
                 block_vars = {path.split(".")[0] for path in block_deps}
                 full_vars = {path.split(".")[0] for path in full_deps}
                 extra = sorted(full_vars - block_vars)

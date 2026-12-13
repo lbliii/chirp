@@ -83,7 +83,7 @@ def check_live_blocks(
 
         try:
             tmpl = kida_env.get_template(template)
-            blocks = tmpl.block_metadata()
+            blocks = tmpl.list_blocks()
         except Exception:
             issues.append(
                 ContractIssue(
