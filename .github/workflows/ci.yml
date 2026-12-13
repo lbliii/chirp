@@ -106,14 +106,14 @@ jobs:
       - name: Tests
         env:
           PYTHON_GIL: "0"
-        run: uv run pytest -q --tb=short --timeout=60 -m "not slow" --ignore=examples/chirpui/lucky_cat/test_browser_smoke.py -n 4 --dist loadgroup --cov --cov-report=term
+        run: uv run pytest -q --tb=short --timeout=60 -m "not slow" -n 4 --dist loadgroup --cov --cov-report=term
 
       - name: Exercise rolling stream recovery with Plume and Pounce
         env:
           PYTHON_GIL: "0"
         run: uv run --locked --no-sources --with plume-pages==0.1.0 python tests/check_stack_recovery.py
 
-  # Real-browser smoke for the Lucky Cat shell (issue #286). Playwright needs
+  # Browser checks for WebMCP, query tools, CORS and accessibility. Playwright needs
   # Chromium system deps that we install via `playwright install --with-deps`;
   # isolated here so the main free-threaded test job stays lean.
   browser-smoke:
@@ -174,11 +174,6 @@ jobs:
           examples/standalone/search/test_browser_smoke.py
           examples/standalone/returns_gallery/test_browser_smoke.py
           examples/standalone/islands_swap/test_browser_smoke.py
-          examples/chirpui/islands_shell/test_browser_smoke.py
-          examples/chirpui/contacts_shell/test_browser_smoke.py
-          examples/chirpui/llm_playground/test_browser_smoke.py
-          examples/chirpui/sortable_reorder/test_browser_smoke.py
-          examples/chirpui/forum_shell/test_browser_smoke.py
           examples/standalone/optimistic_apply/test_browser_smoke.py
           examples/standalone/orrery/test_browser_smoke.py
           examples/standalone/sse_reconnect/test_browser_smoke.py
@@ -194,19 +189,12 @@ jobs:
           examples/standalone/ollama/test_browser.py
           -q --tb=short --timeout=120 -m "not slow"
 
-      # Pin after the last syncing uv command so the browser smoke cannot
-      # silently restore a newer chirp-ui release from project resolution.
-      # The separate compatibility matrix still exercises the latest release.
-      - name: Pin Lucky Cat browser compatibility floor
-        run: uv pip install "chirp-ui==0.10.0"
-
       - name: Browser smoke
         env:
           # Fail closed on unexpected Playwright/Chromium skips (#917).
           CHIRP_CAPABILITY_LANE: "browser-smoke"
         run: >-
           uv run --no-sync pytest
-          examples/chirpui/lucky_cat/test_browser_smoke.py
           examples/standalone/webmcp_form/test_browser_smoke.py
           tests/contracts/test_query_devtools_browser.py
           tests/contracts/test_query_cors_browser.py
@@ -621,58 +609,3 @@ jobs:
           tests/test_pelt/test_concurrency_stress.py
           tests/test_jobs_postgres.py
           -q --tb=short --timeout=60
-
-  # Cross-version compatibility between Chirp and chirp-ui (issue #157).
-  # Catches same-author upstream breaks before they ship as a release regression.
-  chirp-ui-compat:
-    needs: ruff
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - chirp-ui-version: "0.10.0"
-          - chirp-ui-version: latest
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Install uv
-        uses: astral-sh/setup-uv@v7
-        with:
-          python-version: "3.14t"
-
-      - name: Cache uv dependencies
-        uses: actions/cache@v6
-        with:
-          path: ~/.cache/uv
-          key: uv-${{ runner.os }}-chirpui-${{ matrix.chirp-ui-version }}-${{ hashFiles('pyproject.toml', 'uv.lock') }}
-          restore-keys: |
-            uv-${{ runner.os }}-chirpui-
-            uv-${{ runner.os }}-
-
-      - name: Install dependencies (ChirpUI extra)
-        run: uv sync --no-sources --group dev --extra ui
-
-      - name: Pin chirp-ui version
-        run: |
-          if [ "${{ matrix.chirp-ui-version }}" = "latest" ]; then
-            uv pip install --upgrade chirp-ui
-          else
-            uv pip install "chirp-ui==${{ matrix.chirp-ui-version }}"
-          fi
-
-      - name: Cross-version boundary and contract tests
-        env:
-          PYTHON_GIL: "0"
-          # Fail closed if chirp-ui soft-skips in the compat matrix (#917).
-          CHIRP_CAPABILITY_LANE: "chirp-ui-compat"
-        run: |
-          uv run pytest tests/test_chirpui_boundary.py tests/contracts/test_custom_checks_integration.py tests/test_chirpui_compat_ci.py -q --tb=short --timeout=60
-
-      - name: Cross-version shell example smoke
-        env:
-          PYTHON_GIL: "0"
-          CHIRP_CAPABILITY_LANE: "chirp-ui-compat-shells"
-        run: |
-          uv run pytest examples/chirpui/contacts_shell examples/chirpui/forum_shell examples/chirpui/pages_shell --ignore=examples/chirpui/contacts_shell/test_browser_smoke.py --ignore=examples/chirpui/forum_shell/test_browser_smoke.py -q --tb=short --timeout=60 -m "not slow"

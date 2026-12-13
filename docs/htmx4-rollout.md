@@ -56,33 +56,9 @@ unavailable offline. The migrated Gallery smoke checks the completed Stream and
 Suspense content. The separate Suspense Dashboard check above measures when
 content appears.
 
-## ChirpUI shell pilot
+## Shell verification
 
-Islands Shell previously loaded a new document after every boosted sidebar
-request. Declaring the shared shell domain and outlet lets Chirp serve the next
-page in the same frame. The example uses managed htmx 4.0.2 and the Alpine
-scripts supplied by `use_chirp_ui()`.
-
-Chromium follows Overview → Watchlist → About → Overview. All three clicks
-update the URL, active sidebar link, breadcrumb and document title. The browser
-loads one document, cancels the old ticker timers and increments the remounted
-counter once per click. A direct visit with JavaScript disabled renders the
-shell and page content. Shell OOB and Pages Shell exercise the existing htmx 2
-layout and SSE controls. [Islands Shell browser test](../examples/chirpui/islands_shell/test_browser_smoke.py)
-
-In Contacts Shell on htmx 2.0.10, deleting a contact replaced the directory
-and discarded a different contact’s open editor. With managed 4.0.2, deleting
-Bob from the Engineering view updates the counts while Alice’s original input
-keeps its draft and text selection. Previously, clicking Save with JavaScript
-disabled sent no request. A native Save now displays validation errors or
-persists the edit and redirects to the filtered directory.
-[Contacts Shell browser test](../examples/chirpui/contacts_shell/test_browser_smoke.py)
-
-On htmx 2.0.10, opening a board and then its thread loaded two more documents. Forum Shell on managed 4.0.2 keeps its original shell for both clicks. One reply mentioning two characters creates one post and raises the shell unread count from seven to eight. Both mentions persist on a fresh visit. Posting also works with JavaScript disabled. [Chromium test](../examples/chirpui/forum_shell/test_browser_smoke.py)
-
-On htmx 2.0.10, dragging a step changed the recipe order but discarded text being typed in the Add form. On managed 4.0.2, the same drop sends one CSRF-protected POST and keeps the original input and its draft. The step list and preview agree after reload, and adding or removing a step updates the count. [Chromium test](../examples/chirpui/sortable_reorder/test_browser_smoke.py)
-
-LLM Playground on htmx 2.0.10 initialized two Alpine versions and left both cards showing “Generating…” after their streams completed. With managed 4.0.2 each card displays its own model’s output, even when the responses overlap, and closes its connection on completion. The theme toggle runs with one Alpine instance. Submitting a blank prompt starts no streams. [Chromium test](../examples/chirpui/llm_playground/test_browser_smoke.py)
+Run `uv run pytest tests/cli/test_scaffold_htmx_browser.py` with Playwright and Chromium installed. Check boosted navigation and the form fallback in the generated shell.
 
 ## Pounce dependency
 
@@ -106,8 +82,6 @@ python scripts/htmx4_upgrade_check.py . --check docs/audits/htmx4-default-invent
 
 | Matches | Scope and disposition |
 | ---: | --- |
-| 58 | ChirpUI examples using their existing shell and client integration. The layout-owned pins and their legacy wiring remain compatibility examples. |
-| 1 | Contacts, Forum, and Sortable Reorder share a packaged adapter for the chirp-ui 0.11.4 CSRF listener. It passes the htmx 4 request headers to the compatibility event. |
 | 2 | Contacts Shell scopes directory requests inside the boosted shell. Its filters and inline editing controls select the directory fragment explicitly. |
 | 2 | Contacts and Contacts Shell use native 4.0.2 `hx-disable` to disable their Add controls during submission. |
 | 7 | Kanban uses native 4.0.2 `hx-disable` to disable Add and move controls during requests. |

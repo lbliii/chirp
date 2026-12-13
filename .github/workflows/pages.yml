@@ -26,10 +26,10 @@ jobs:
           python-version: "3.14t"
 
       - name: Check out the Furatena publisher
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: lbliii/furatena
-          ref: 997df9da28d7d1a9ecdd2da175551753bc0786dc
+          ref: faac009c8b26e36430a5088f0b94fa3d2df12e26
           path: .publisher
           persist-credentials: false
 

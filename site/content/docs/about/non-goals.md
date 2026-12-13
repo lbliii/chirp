@@ -41,7 +41,7 @@ you would reach for in its place.
   - [[docs/build-apps/forms-data/shapes|Shapes]] (SQL in, frozen dataclasses out), or SQLAlchemy / SQLModel / raw SQL.
 * - **Generate an admin / CRUD UI**
   - Core's job is content negotiation and rendering, not a generated UI most apps outgrow.
-  - Compose [[docs/about/core-concepts/return-values|return types]] and chirp-ui components into list/detail/edit flows you own.
+  - Compose [[docs/about/core-concepts/return-values|return types]] and local components into list/detail/edit flows you own.
 * - **Embed email / SMTP**
   - Delivery is a separate operational concern with its own retries and providers.
   - Render the body as a Kida template, hand the HTML to a bring-your-own mailer (SES, Postmark, Resend, SMTP).

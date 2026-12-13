@@ -194,7 +194,7 @@ def _collect_builtin_middleware(
         from chirp.server.htmx import htmx_manifest_snippet
 
         # Mirror the Alpine path: dedup on ``data-chirp="htmx"`` so a template
-        # that already ships its own htmx <script> (chirp-ui shell/boost, the v2
+        # that already ships its own htmx <script> (the v2
         # scaffold) is left untouched, and rewrite StreamingResponse chunks
         # (Suspense shells) via the same async_stream_inject_before_body path.
         # The external htmx core tag carries the live per-request nonce so it
@@ -755,10 +755,7 @@ class AppCompiler:
             if mw_globals and isinstance(mw_globals, dict):
                 for name, func in mw_globals.items():
                     existing = self._mutable.template_globals.get(name)
-                    if (
-                        existing is None
-                        or getattr(existing, "__name__", None) == "_chirpui_empty_csrf_token"
-                    ):
+                    if existing is None:
                         self._mutable.template_globals[name] = func
 
         # Register i18n template global if enabled

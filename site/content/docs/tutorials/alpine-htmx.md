@@ -30,7 +30,6 @@ app = App(config=config)
 The htmx attributes below (`hx-get`, `hx-post`) assume htmx is on the page. Either keep your own htmx `<script>` in the layout, or set `AppConfig(htmx=True)` to have Chirp inject it the same way it injects Alpine. Both flags default to off — Chirp never injects a script you didn't ask for. For the fragment-swap model these attributes drive, see [[docs/build-apps/html-fragments/fragments|fragments and swaps]].
 
 :::{note}
-On [[docs/build-apps/ui-extensions/chirp-ui|chirp-ui]], `use_chirp_ui(app)` sets `alpine=True` for you, so you skip the flag entirely. The full enable-it walkthrough lives in the [[docs/build-apps/ui-extensions/alpine|Alpine guide]].
 :::
 
 ## Build it

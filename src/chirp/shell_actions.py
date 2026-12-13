@@ -11,9 +11,6 @@ SHELL_ACTIONS_TARGET = "chirp-shell-actions"
 SHELL_ACTIONS_TEMPLATE = "chirp/shell_actions.html"
 SHELL_ACTIONS_BLOCK = "content"
 
-#: Chirp-ui compatibility renderer — activated only by ``use_chirp_ui``.
-SHELL_ACTIONS_CHIRPUI_TEMPLATE = "chirp/compat/shell_actions_chirpui.html"
-
 
 @dataclass(frozen=True, slots=True)
 class ShellActionsRenderer:

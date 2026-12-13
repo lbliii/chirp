@@ -50,8 +50,8 @@ invoke = "uv run pytest tests/docs tests/test_search_index_v2.py tests/test_sear
 location = "tests/docs/test_tools.py"
 
 [check.extension-suite]
-invoke = "uv run pytest tests/test_chirpui_boundary.py tests/test_chirpui_compat_ci.py tests/test_chirpui_scaffold_default.py -q"
-location = "tests/test_chirpui_boundary.py"
+invoke = "uv run pytest tests/test_ui_retirement.py tests/test_app_boundary.py -q"
+location = "tests/test_ui_retirement.py"
 
 [check.http-suite]
 invoke = "uv run pytest tests/test_request.py tests/test_response.py tests/test_headers.py tests/test_cookies.py tests/test_forms.py tests/test_sync_request.py -q"
@@ -441,10 +441,10 @@ edges = [{ to = "middleware", type = "detects-through", what = "cookies, headers
 [[steward]]
 id = "ext"
 path = "src/chirp/ext/AGENTS.md"
-point_of_view = "Keep optional extension adapters useful without making chirp-ui or another integration redefine core Chirp."
-guardrails = ["Extension imports remain lazy or guarded.", "The UI extra and generated scaffold currently require chirp-ui>=0.11.2; future floor changes need changelog and scaffold/example proof.", "use_chirp_ui owns its Alpine and nonce-CSP wiring; changing it is a security-default change."]
+point_of_view = "Keep optional adapters separate from core Chirp."
+guardrails = ["Extension imports remain lazy or guarded.", "Applications own styles, scripts and template registration."]
 owns.code = ["src/chirp/ext/"]
-owns.tests = ["tests/test_chirpui_boundary.py", "tests/test_chirpui_compat_ci.py", "tests/test_chirpui_scaffold_default.py"]
+owns.tests = ["tests/test_ui_retirement.py", "tests/test_app_boundary.py"]
 owns.docs = ["docs/rfcs/001-component-filter-contract.md"]
 edges = [{ to = "public", type = "exported-by", what = "optional bridge" }, { to = "security", type = "changes", what = "CSP defaults" }]
 
@@ -520,7 +520,7 @@ edges = [{ to = "docs", type = "publishes", what = "canonical prose" }, { to = "
 id = "examples"
 path = "examples/AGENTS.md"
 point_of_view = "Keep examples executable, offline-testable, dependency-complete, safe to copy, and aligned with scaffolds and public return types."
-guardrails = ["Standalone examples do not require chirp-ui shell delegation.", "Flagship examples teach through running code and keep comments within the documented budget.", "Good-first-issue work remains reserved for external contributors.", "Do not hide optional dependencies or commit secrets and private endpoints."]
+guardrails = ["Standalone examples own their templates and static assets.", "Flagship examples teach through running code and keep comments within the documented budget.", "Good-first-issue work remains reserved for external contributors.", "Do not hide optional dependencies or commit secrets and private endpoints."]
 owns.code = ["examples/"]
 owns.tests = ["examples/"]
 owns.docs = ["examples/**/README.md"]
@@ -920,7 +920,7 @@ enforced_by = "i18n-suite"
 [[invariant]]
 id = "extension-boundary"
 steward = "ext"
-statement = "chirp-ui remains an optional, versioned bridge with tested runtime and import boundaries."
+statement = "Scaffolds and imports stay independent of installed UI packages."
 severity = "P0"
 verification = "machine"
 enforced_by = "extension-suite"

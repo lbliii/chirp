@@ -54,9 +54,7 @@ _BUNDLE_SCRIPTS = [
         "minimal",
         "skill",
         "v2",
-        "v2_chirpui",
         "shell",
-        "shell_chirpui",
         "sse",
         "stream",
         "ai",
@@ -68,8 +66,6 @@ _BUNDLE_SCRIPTS = [
 def test_generated_page_provisions_one_ordered_bundle(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, profile: str
 ) -> None:
-    if profile.endswith("_chirpui"):
-        pytest.importorskip("chirp_ui")
     if profile == "skill":
         pytest.importorskip("cryptography")
     if profile == "ai":

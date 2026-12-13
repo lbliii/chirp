@@ -124,10 +124,7 @@ def test_example_has_no_sse_token_swap_warnings(app_path: Path) -> None:
 
 @pytest.mark.parametrize(
     ("example", "page", "owns_legacy_sse"),
-    [
-        ("chirpui/shell_oob", "/", False),
-        ("chirpui/pages_shell", "/projects", True),
-    ],
+    [],
 )
 async def test_example_owned_htmx_pin_is_preserved(
     example: str, page: str, owns_legacy_sse: bool

@@ -93,7 +93,7 @@ def check_boundary_coverage(
     issues: list[ContractIssue] = []
 
     for template_name, source in template_sources.items():
-        if template_name.startswith(("chirp/", "chirpui/")):
+        if template_name.startswith("chirp/"):
             continue
 
         for oob_inner in _extract_oob_regions(source):

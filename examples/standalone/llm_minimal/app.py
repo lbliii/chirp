@@ -1,8 +1,6 @@
 """LLM Minimal — the smallest streaming-LLM example (no Ollama required).
 
-The 5-minute path between the ChirpUI ``llm_playground`` and the heavier
-``ollama`` example. Streams tokens to the browser two ways so you can feel
-the difference:
+Compare two ways to stream tokens to the browser:
 
 - ``/ask``    — ``TemplateStream`` + ``{% async for %}``: full-page chunked HTML.
 - ``/stream`` — ``EventStream`` + ``Fragment``-per-token: SSE after form submit.

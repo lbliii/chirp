@@ -1,29 +1,14 @@
 # Chirp Examples
 
-Examples are organized by runtime layer so the support matrix is obvious:
-
-- [`examples/standalone`](examples/standalone/README.md): baseline Chirp without `chirp_ui`
-- [`examples/chirpui`](examples/chirpui/README.md): app-shell and component-driven examples using ChirpUI
-
-For the maintained app-owned template architecture, generate the executable
-example directly with `chirp new modular_app`. Its `pages/` tree owns layouts
-and named full/fragment response blocks, while the explicit `templates/` root
-separates typed Kida components, product patterns, and rare private partials.
-Generation does not change when chirp-ui is installed; request the compatibility
-example deliberately with `--with-chirpui`.
+Start with [standalone examples](standalone/README.md). Each example owns its templates. Use `chirp new project --shell` to generate a persistent layout.
 
 ## Learning path
 
 | Tier | Example | Teaches |
 |------|---------|---------|
 | **1** | [`standalone/hello`](standalone/hello/), [`standalone/contacts`](standalone/contacts/) | Routes, forms, `Page` / `Fragment` |
-| **2** | [`chirpui/contacts_shell`](chirpui/contacts_shell/) | App shell, `_actions.py`, `_context.py` |
-| **3** | [`chirpui/lucky_cat`](chirpui/lucky_cat/) | Signals, Suspense, SSE, OOB capstone |
-
-> **Featured:** [`chirpui/lucky_cat`](chirpui/lucky_cat/README.md) — flagship ChirpUI demo (tier 3). Not your first Chirp app — complete tiers 1–2 first.
-
-For a database-backed path across the maintained examples, follow the
-[full-application journey](../site/content/docs/tutorials/full-application-journey.md).
+| **2** | [Contacts](standalone/contacts/) | Editable records and fragments |
+| **3** | [Kanban](standalone/kanban/) | Forms, authentication, OOB swaps and SSE |
 
 ### AI curious
 
@@ -33,7 +18,6 @@ Branch off after tier 1 if you want to stream LLM tokens to the browser:
 |------|---------|---------|
 | **Start** | [`standalone/llm_minimal`](standalone/llm_minimal/) | Simulated token streaming, `TemplateStream` vs `EventStream`, optional Ollama (`chirp[ai]`) |
 | **Next** | [`standalone/ollama`](standalone/ollama/) | Real local LLM, `AgentRun`, `@app.tool()`, live tool-call activity over SSE |
-| **In a shell** | [`chirpui/llm_playground`](chirpui/llm_playground/) | The same streaming inside a ChirpUI app shell |
 
 Streaming good-first issues (#454 and similar) should also:
 
@@ -42,22 +26,6 @@ Streaming good-first issues (#454 and similar) should also:
 - pair `EventStream` with `Fragment` scaffolding and parametric `sse-connect`
 - test htmx paths with `HX-Request` when forms use `hx-*`
 - add `@pytest.mark.issue(N)` acceptance coverage when closing an issue
-
-## Which Bucket To Use
-
-Use `examples/standalone` when you want to learn or validate:
-
-- raw `Template` / `Fragment` / `EventStream`
-- plain HTMX forms, fragments, and SSE
-- standalone Chirp behavior without `delegation=True`
-- data, auth, middleware, and API examples without ChirpUI dependencies
-
-Use `examples/chirpui` when you want to learn or validate:
-
-- `use_chirp_ui(app)`
-- app-shell layouts and boosted navigation
-- `delegation=True` and shell-aware swaps
-- richer component-driven examples built on the newer UI layer
 
 ## htmx versions in the examples
 
@@ -78,12 +46,7 @@ more managed examples.
 [DevTools](standalone/devtools_htmx4/) checks the managed default alongside
 explicit htmx 2.0.10 and beta5 fixtures. The
 [managed counter](standalone/htmx_managed/) also ships a runnable 2.0.10
-rollback app. [Islands Shell](chirpui/islands_shell/) uses managed 4.0.2 for
-sidebar navigation and island lifecycles. [Contacts Shell](chirpui/contacts_shell/)
-keeps an inline draft during a sibling deletion and supports native Save with
-JavaScript disabled. [Shell OOB](chirpui/shell_oob/) and
-[Pages Shell](chirpui/pages_shell/) exercise layouts that load htmx 2.0.10.
-[Lucky Cat](chirpui/lucky_cat/) exercises legacy signal wiring.
+rollback app.
 
 ## Running Examples
 
@@ -95,28 +58,10 @@ source .venv/bin/activate
 PYTHONPATH=src python examples/standalone/hello/app.py
 ```
 
-For ChirpUI examples:
-
-```bash
-# From the repo root:
-source .venv/bin/activate
-PYTHONPATH=src python examples/chirpui/pages_shell/app.py
-```
-
-If you also need the local `pounce` checkout rather than an installed package:
 
 ```bash
 PYTHONPATH=src:../pounce/src python examples/standalone/ollama/app.py
 ```
-
-## Pairings
-
-Some examples intentionally come in pairs so you can compare the baseline and app-shell lanes:
-
-- `examples/standalone/contacts` and `examples/chirpui/contacts_shell`
-- `examples/chirpui/forum_shell` for a compact product-shaped ChirpUI shell with mounted pages, form contracts, OOB shell state, and JSON data islands; it is a regression fixture, not a full forum product
-- `examples/standalone/kanban` and `examples/chirpui/kanban_shell`
-- `examples/standalone/islands` and `examples/chirpui/islands_shell`
 
 ## Notes
 
@@ -173,10 +118,7 @@ This also matters for View Transitions — `view-transition-name` must be unique
 per page. Applying it to a class that matches multiple elements triggers a
 browser warning and breaks the transition animation.
 
-When using `app_shell_layout.html`, `chirpui-transitions.css` automatically
-applies `view-transition-name: page-content` to `#main` and suppresses the
-root transition so the shell stays frozen. No custom VT CSS needed for the
-common case.
+Set `view-transition-name` in your application stylesheet on the one element that changes during navigation.
 
 **OOB + View Transitions**: If `#main` (or similar) is a parent of elements
 that receive OOB swaps (e.g. `hx-swap-oob`), three things can go wrong:
@@ -211,8 +153,6 @@ pytest examples/
 # One standalone example
 pytest examples/standalone/hello/
 
-# One chirpui example
-pytest examples/chirpui/pages_shell/
 ```
 
 ## What Each Example Exercises
@@ -238,16 +178,6 @@ cannot disappear from the catalog while its documentation debt remains visible.
 <!-- example-inventory:catalog:start -->
 | Example | Lane | Status | Tier | Extras | Network | Capabilities | README | Tests |
 | --- | --- | --- | :---: | --- | --- | --- | :---: | --- |
-| [`chirpui/contacts_shell`](chirpui/contacts_shell/) | chirpui | canonical | 2 | `sessions`, `ui` | none | `app-shell`, `chirpui`, `csrf`, `forms`, `fragments`, `pages`, `sessions` | yes | [`contacts_shell`](../examples/chirpui/contacts_shell) |
-| [`chirpui/forum_shell`](chirpui/forum_shell/) | chirpui | canonical | 3 | `ui` | none | `app-shell`, `chirpui`, `contracts`, `forms`, `oob`, `pages` | yes | [`forum_shell`](../examples/chirpui/forum_shell) |
-| [`chirpui/islands_shell`](chirpui/islands_shell/) | chirpui | supporting | 2 | `ui` | none | `app-shell`, `chirpui`, `islands` | yes | [`islands_shell`](../examples/chirpui/islands_shell) |
-| [`chirpui/kanban_shell`](chirpui/kanban_shell/) | chirpui | canonical | 3 | `auth`, `sessions`, `ui` | none | `app-shell`, `auth`, `chirpui`, `csrf`, `forms`, `fragments`, `oob`, `sessions`, `sse`, `validation` | yes | [`kanban_shell`](../examples/chirpui/kanban_shell) |
-| [`chirpui/llm_playground`](chirpui/llm_playground/) | chirpui | supporting | 3 | `ai`, `markdown`, `ui` | required | `ai`, `app-shell`, `chirpui`, `fragments`, `sse`, `streaming` | yes | [`llm_playground`](../examples/chirpui/llm_playground) |
-| [`chirpui/lucky_cat`](chirpui/lucky_cat/) | chirpui | canonical | 3 | `auth`, `passkeys`, `sessions`, `ui` | none | `app-shell`, `auth`, `chirpui`, `csrf`, `data`, `forms`, `fragments`, `mutations`, `oob`, `pages`, `passkeys`, `reactive`, `sessions`, `sse`, `suspense`, `validation` | yes | [`lucky_cat`](../examples/chirpui/lucky_cat) |
-| [`chirpui/pages_shell`](chirpui/pages_shell/) | chirpui | canonical | 2 | `ui` | none | `app-shell`, `chirpui`, `pages`, `routing` | yes | [`pages_shell`](../examples/chirpui/pages_shell) |
-| [`chirpui/rag_demo`](chirpui/rag_demo/) | chirpui | canonical | 3 | `ai`, `markdown`, `sessions`, `ui` | required | `ai`, `app-shell`, `chirpui`, `data`, `fragments`, `sessions`, `sse`, `streaming` | yes | [`rag_demo`](../examples/chirpui/rag_demo) |
-| [`chirpui/shell_oob`](chirpui/shell_oob/) | chirpui | canonical | 2 | `ui` | none | `app-shell`, `chirpui`, `oob`, `pages` | missing | [`shell_oob`](../examples/chirpui/shell_oob) |
-| [`chirpui/sortable_reorder`](chirpui/sortable_reorder/) | chirpui | supporting | 2 | `sessions`, `ui` | none | `app-shell`, `chirpui`, `csrf`, `fragments`, `mutations`, `sessions` | yes | [`sortable_reorder`](../examples/chirpui/sortable_reorder) |
 | [`standalone/accessibility`](standalone/accessibility/) | standalone | supporting | 2 | — | none | `accessibility`, `forms`, `validation` | yes | [`accessibility`](../examples/standalone/accessibility) |
 | [`standalone/api`](standalone/api/) | standalone | supporting | 1 | — | none | `api`, `middleware`, `routing` | yes | [`api`](../examples/standalone/api) |
 | [`standalone/auth`](standalone/auth/) | standalone | canonical | 2 | `auth`, `sessions` | none | `auth`, `forms`, `pages`, `security`, `sessions` | yes | [`auth`](../examples/standalone/auth) |

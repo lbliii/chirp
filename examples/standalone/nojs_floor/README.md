@@ -50,4 +50,4 @@ the managed client.
 
 ## Dependencies
 
-Standalone — Chirp core only. No `chirp-ui`, no app shell, no optional extras.
+Standalone — Chirp core only. No app shell, no optional extras.

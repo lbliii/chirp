@@ -118,24 +118,6 @@ SHELL_LAYOUT_HTML = """\
 {% end %}
 """
 
-SHELL_LAYOUT_CHIRPUI_HTML = """\
-{# target: body #}
-{# outlet: main #}
-{% extends "chirpui/app_shell_layout.html" %}
-{% block head_extra %}
-<link rel="stylesheet" href="/static/theme.css">
-{% end %}
-{% block brand %}{{ current_path or "App" }}{% end %}
-{% block sidebar %}
-{% from "chirpui/sidebar.html" import sidebar, sidebar_link, sidebar_section %}
-{% call sidebar() %}
-{% call sidebar_section("Main") %}
-{{ sidebar_link("/", "Home") }}
-{{ sidebar_link("/items", "Items") }}
-{% end %}
-{% end %}
-{% end %}
-"""
 
 SHELL_PAGE_PY = """\
 from chirp import Page
@@ -155,8 +137,8 @@ SHELL_PAGE_HTML = """\
 SHELL_ITEMS_LAYOUT_HTML = """\
 {# target: items-content #}
 {% from "chirp/macros/shell.html" import shell_section %}
-<div class="chirpui-shell-section">
-    <nav class="chirpui-shell-section__nav">
+<div class="shell-section">
+    <nav class="shell-section__nav">
         <a href="/items">Items</a>
     </nav>
     {% call shell_section("items-content") %}
@@ -179,28 +161,3 @@ SHELL_ITEMS_PAGE_HTML = """\
 <p>Inner shell with shell_section macro.</p>
 {% end %}
 """
-
-SHELL_APP_CHIRPUI_PY = SHELL_APP_PY.replace(
-    "app.mount_pages(ROOT",
-    "from chirp import use_chirp_ui\n\nuse_chirp_ui(app)\n\napp.mount_pages(ROOT",
-)
-
-SHELL_PAGE_CHIRPUI_PY = SHELL_PAGE_PY.replace(
-    '"content", page_block_name="content"',
-    '"page_content", page_block_name="page_root"',
-)
-SHELL_ITEMS_PAGE_CHIRPUI_PY = SHELL_PAGE_CHIRPUI_PY.replace('"page.html"', '"items/page.html"')
-
-_SHELL_UI_BLOCKS = (
-    '{% block page_root %}<div id="page-root">{% block page_root_inner %}'
-    '<div id="page-content-inner">{% block page_content %}'
-)
-SHELL_PAGE_CHIRPUI_HTML = (
-    SHELL_PAGE_HTML.replace("{% block content %}", _SHELL_UI_BLOCKS)
-    + "</div>{% end %}</div>{% end %}\n"
-)
-SHELL_ITEMS_PAGE_CHIRPUI_HTML = (
-    SHELL_ITEMS_PAGE_HTML.replace("{% block content %}", _SHELL_UI_BLOCKS)
-    + "</div>{% end %}</div>{% end %}\n"
-)
-SHELL_ITEMS_LAYOUT_CHIRPUI_HTML = "{% block content %}{% end %}\n"

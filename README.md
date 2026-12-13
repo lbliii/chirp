@@ -7,7 +7,7 @@
 
 **One search page, two responses**
 
-A visitor opening a URL gets the full page. Typing a query updates only the results. Both responses come from the same template.
+Chirp is a hypermedia-native Python framework for server-rendered product UIs. A visitor opening a URL gets the full page. Typing a query updates only the results. Both responses come from the same template.
 
 [Build the search page](https://lbliii.github.io/chirp/docs/get-started/search/) · [Explore typed returns](https://lbliii.github.io/chirp/docs/about/core-concepts/return-values/) · [Architecture](docs/architecture-guide.md)
 
@@ -27,6 +27,20 @@ Chirp uses the named block for a narrow update. The application owns its HTML
 and CSS. Existing integrations can keep their explicitly configured components.
 
 ![An active weaverbird weaving named template blocks through browser, fragment, stream, and event paths in a screen-printed jungle workshop.](https://raw.githubusercontent.com/lbliii/chirp/main/site/assets/images/chirp-hypermedia-weaver-hero.webp)
+
+To start a project with forms and authentication, install the optional dependencies.
+
+```bash
+pip install 'bengal-chirp[sessions,forms,auth]'
+chirp new myapp && cd myapp
+python app.py                      # http://127.0.0.1:8000
+chirp check app:app              # validate hypermedia wiring
+chirp inspect app:app --agent-context --json  # versions, dialect, components
+```
+
+`chirp new` writes templates, CSS and scripts you can edit directly. Use `chirp new myapp --shell` for persistent navigation. [Migrating an existing app](docs/ui-migration.md).
+For the smallest complete htmx loop, follow
+[First Fragment App](https://lbliii.github.io/chirp/docs/get-started/first-fragment-app/).
 
 ## The core model
 
@@ -113,8 +127,7 @@ multipart parsing, `[sessions]`, `[auth]`, and `[passkeys]` for identity work,
 `[skill]` for signed skill envelopes (`cryptography`), `[ai]` for LLM
 streaming, `[data-pg]` for PostgreSQL, `[testing]` for an `httpx` transport,
 `[redis]` for Redis-backed sessions and rate limiting, or `[markdown]` for
-Patitas and Rosettes. When chirp-ui is installed, `chirp check` also verifies
-that `chirpui-*` classes resolve to backing styles.
+Patitas and Rosettes.
 
 ## Production and deployment
 

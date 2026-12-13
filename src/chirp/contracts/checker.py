@@ -32,8 +32,6 @@ from .rules_accessibility import (
 )
 from .rules_alpine_cdn import check_alpine_cdn_urls
 from .rules_boundary import check_boundary_coverage
-from .rules_chirpui_css_verify import check_chirpui_css_verify
-from .rules_chirpui_runtime import check_chirpui_runtime_registration
 from .rules_commands import check_command_values, check_commandfor_targets
 from .rules_composition import check_page_extends_layout
 from .rules_context_cascade import check_context_cascade
@@ -223,7 +221,7 @@ def _python_template_references(router: object) -> set[str]:
         if module is None or module in seen_modules:
             continue
         mod_name = getattr(module, "__name__", "")
-        if mod_name.startswith(("chirp.", "chirpui.", "kida.")):
+        if mod_name.startswith(("chirp.", "kida.")):
             continue
         seen_modules.add(module)
         try:
@@ -556,7 +554,6 @@ def check_with_fragment_targets(
     result.issues.extend(check_query_contracts(router, template_sources, middleware_list))
     if kida_env is not None and kida_env.loader is not None:
         result.templates_scanned = len(template_sources)
-        result.issues.extend(check_chirpui_runtime_registration(template_sources, snapshot.extras))
         referenced_paths: set[str] = set()
         static_routes, parametric_routes = build_route_index(route_paths)
         literal_attrs_by_template = collect_literal_attributes(kida_env, template_sources)
@@ -567,8 +564,6 @@ def check_with_fragment_targets(
         referenced_templates_from_sources: set[str] = set()
 
         for template_name, source in template_sources.items():
-            if template_name.startswith("chirpui/"):
-                continue
             literal_attrs = literal_attrs_by_template.get(template_name, ())
             for legacy_action in sorted(extract_legacy_action_contracts(source)):
                 result.issues.append(
@@ -729,7 +724,7 @@ def check_with_fragment_targets(
             for name, src in template_sources.items()
             if ("{% block " in src or "{%block " in src)
             and ("<html" in src.lower() or "<body" in src.lower() or "<!doctype" in src.lower())
-            and not name.startswith(("chirp/", "chirpui/"))
+            and not name.startswith("chirp/")
         }
         result.issues.extend(check_landmarks(layout_sources))
         program = snapshot._hypermedia_program
@@ -795,7 +790,7 @@ def check_with_fragment_targets(
         )
         result.issues.extend(check_vary_coverage(template_sources))
         for template_name, source in template_sources.items():
-            if template_name.startswith(("chirp/", "chirpui/")):
+            if template_name.startswith("chirp/"):
                 continue
             result.issues.extend(check_accessibility(source, template_name))
             result.issues.extend(check_label_association(source, template_name))
@@ -836,24 +831,7 @@ def check_with_fragment_targets(
         result.issues.extend(check_alpine_cdn_urls(template_sources))
         if profile == "desktop":
             result.issues.extend(check_external_asset_urls(template_sources))
-        # #148 child 1: core macro classes (chirp-dropdown/field--error/...) have
-        # no backing CSS without chirp-ui. extras['chirpui_components'] is a non-None
-        # mapping/frozenset when use_chirp_ui(app) ran; falsy/None means inactive.
-        _chirpui_active = bool(snapshot.extras.get("chirpui_components"))
-        result.issues.extend(
-            check_macro_css(
-                template_sources,
-                chirpui_active=_chirpui_active,
-            )
-        )
-        # #157 child 2: when chirp-ui is active, literal chirpui-* class tokens
-        # must resolve to backing CSS in the installed package.
-        result.issues.extend(
-            check_chirpui_css_verify(
-                template_sources,
-                chirpui_active=_chirpui_active,
-            )
-        )
+        result.issues.extend(check_macro_css(template_sources))
         # #185: hx-*/sse-* attributes are inert unless htmx is provisioned via
         # AppConfig(htmx=True) or an htmx <script> marker in the template chain.
         result.issues.extend(
@@ -950,7 +928,7 @@ def check_with_fragment_targets(
             basename = template_name.rsplit("/", 1)[-1]
             if basename.startswith("_"):
                 continue
-            if template_name.startswith(("chirp/", "chirpui/", "themes/")):
+            if template_name.startswith(("chirp/", "themes/")):
                 continue
             result.dead_templates_found += 1
             result.issues.append(
@@ -1187,26 +1165,6 @@ def check_with_fragment_targets(
         )
     )
 
-    # chirp-ui CSP: when chirp-ui is active (extras['chirpui_components']), the
-    # effective CSP must keep Alpine alive — script-src must allow the inline
-    # bootstrap + eval (nonce mechanism, auto-wired by use_chirp_ui, or static
-    # unsafe-inline + unsafe-eval) and style-src must allow inline style (x-show
-    # is un-nonceable). No-op for non-chirp-ui apps. Env-aware like csp_nonce.
-    # Built-in (not a plugin check) because it must read config + middleware_list,
-    # which the plugin ContractCheckSnapshot does not expose. See rules_chirpui_csp.
-    from chirp.contracts.rules_chirpui_csp import check_chirpui_csp
-
-    result.issues.extend(
-        check_chirpui_csp(
-            router,
-            posture_config,
-            middleware_list,
-            snapshot.extras,
-        )
-    )
-    from chirp.contracts.rules_chirpui_alpine_runtime import check_chirpui_alpine_runtime
-
-    result.issues.extend(check_chirpui_alpine_runtime(app, snapshot, posture_config))
     # Static streaming: StaticFiles must keep a sane stream threshold so large
     # files stream from disk rather than buffering into memory (#178).
     from chirp.contracts.rules_static_streaming import check_static_streaming

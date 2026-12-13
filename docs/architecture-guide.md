@@ -19,7 +19,7 @@ revision below matches the Pages workflow. Use the same revision for both.
 
 ```sh
 git clone --no-checkout https://github.com/lbliii/furatena.git .publisher
-git -C .publisher checkout --detach 997df9da28d7d1a9ecdd2da175551753bc0786dc
+git -C .publisher checkout --detach faac009c8b26e36430a5088f0b94fa3d2df12e26
 uv sync --project .publisher --python 3.14t --locked --no-dev
 export PYTHON_GIL=0
 .publisher/.venv/bin/fura --app-root site serve --author

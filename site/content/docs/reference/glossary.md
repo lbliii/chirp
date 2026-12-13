@@ -46,7 +46,7 @@ behavior, see [[docs/about/core-concepts/return-values|Return values]].
 | **`_meta.py`** | Route metadata (title, auth) in filesystem routing. |
 | **`_context.py`** | Shared template context for a route subtree. |
 | **`_actions.py`** | Shell action definitions for filesystem routes. |
-| **App shell** | Persistent chrome (topbar, sidebar) with a main content outlet — often via chirp-ui. |
+| **App shell** | Persistent chrome (topbar, sidebar) with a main content outlet. |
 | **Shape** | `@shape` dataclass: SQL in, frozen row model out; verified by `shapecheck` contracts. |
 | **Freeze** | App transitions from mutable setup (routes, middleware) to immutable runtime. |
 
@@ -73,8 +73,7 @@ behavior, see [[docs/about/core-concepts/return-values|Return values]].
 | Term | Meaning |
 |------|---------|
 | **Tier 1** | Standalone basics — contacts, returns gallery, SSE. |
-| **Tier 2** | ChirpUI app shell — contacts_shell, kanban_shell. |
-| **Tier 3 capstone** | Composed product demo — Lucky Cat, RAG demo. |
+| **Generated shell** | Persistent navigation and a replaceable outlet created by `chirp new project --shell`. |
 
 **See also:** [[docs/about/core-concepts/return-values|Return values]] ·
 [[docs/build-apps/streaming-updates/realtime-decision-tree|Realtime decision tree]] ·

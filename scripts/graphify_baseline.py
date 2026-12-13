@@ -24,7 +24,7 @@ import tempfile
 from collections import Counter, defaultdict
 from pathlib import Path
 
-FIRST_PARTY = ("kida", "chirp", "chirp_ui", "pounce", "milo", "sunwell", "patitas", "rosettes", "bengal")
+FIRST_PARTY = ("kida", "chirp", "pounce", "milo", "sunwell", "patitas", "rosettes", "bengal")
 GRAPHIFY_VERSION = "0.9.112"
 PARSE_ERRORS: list[str] = []
 

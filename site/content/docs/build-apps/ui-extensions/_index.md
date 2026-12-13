@@ -1,6 +1,6 @@
 ---
 title: UI and Extensions
-description: Shells, accessibility, Alpine, ChirpUI, islands, tools, and extension patterns
+description: Shells, accessibility, Alpine, islands, tools, and extension patterns
 draft: false
 weight: 50
 lang: en
@@ -48,7 +48,7 @@ Pick exactly one per app. Includes the decision table, the `hx-select` distincti
 :::{card} App Shells
 :icon: sidebar
 :link: /chirp/docs/build-apps/ui-extensions/app-shell/
-:description: chirp-ui's app_shell_layout — sidebar, topbar, OOB regions
+:description: Persistent navigation, a main outlet and OOB regions
 The shell with persistent chrome. One of three shells.
 :::{/card}
 
@@ -63,7 +63,7 @@ How swaps work, when they redirect, and the tripwires that catch silent failures
 :icon: layers
 :link: /chirp/docs/build-apps/ui-extensions/ui-layers/
 :description: Glossary — app shell, page chrome, surface chrome, OOB ids
-One vocabulary for Chirp + chirp-ui layouts and ``chirp.shell_regions``.
+One vocabulary for Chirp layouts and ``chirp.shell_regions``.
 :::{/card}
 
 :::{card} App-owned tokens and themes
@@ -73,11 +73,11 @@ One vocabulary for Chirp + chirp-ui layouts and ``chirp.shell_regions``.
 Layered CSS and light/dark/system without a UI runtime or Alpine.
 :::{/card}
 
-:::{card} chirp-ui
+:::{card} Migrate from ChirpUI
 :icon: palette
 :link: /chirp/docs/build-apps/ui-extensions/chirp-ui/
-:description: Component library — layout, cards, forms, badges
-Kida macros with CSS and themes. htmx-native, themeable.
+:description: Replace the deprecated integration
+Move an existing screen to local components, HTML and CSS.
 :::{/card}
 
 :::{card} Islands Contract

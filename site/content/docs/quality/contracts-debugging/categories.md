@@ -88,14 +88,13 @@ app would fare in production without changing your config, use `chirp check
 | `inline_template` | WARNING | Replace inline template strings when a named template would be checkable and reusable. |
 | `boundary` | INFO | Keep route, template, and extension boundaries aligned so checks can map diagnostics to the right source. |
 | `islands` | ERROR / WARNING | Register island roots and targets consistently when island strictness is enabled. |
-| `component` | ERROR | Fix Kida/chirp-ui component-call diagnostics; precision depends on available typed component metadata. |
+| `component` | ERROR | Fix Kida component-call diagnostics; precision depends on available typed component metadata. |
 | `template_contract` | WARNING | Replace legacy component action contracts with current declarations. |
 | `template_context` | ERROR / WARNING | Add missing dotted context paths to the provided or optional contract data, or stop reading them. |
 | `template_escape` | WARNING | Review trusted-markup or escaping diagnostics surfaced by Kida. |
 | `template_privacy` | WARNING | Remove private literals or mark non-public template content appropriately. |
 | `i18n_missing_key` | WARNING | Add the `t("…")` key to the locale JSON catalog(s) under the i18n directory, or remove the `t()` call. |
-| `macro_css` | WARNING | Activate chirp-ui (`use_chirp_ui(app)`) or ship your own CSS for the core-macro classes (`chirp-dropdown`, `chirp-modal`, `field--error`, …) when neither is present. |
-| `chirpui_css_verify` | WARNING | Fix typoed or stale `chirpui-*` class tokens in literal `class=` attributes so they resolve to classes in the installed chirp-ui CSS. Only runs when chirp-ui is active. |
+| `macro_css` | WARNING | Supply application styles for classes emitted by core macros. |
 
 `fragment_target_orphan` / `fragment_target_scan`, `template_declaration`, and
 `unreachable_block` are the high-precision structural families retained by
@@ -205,7 +204,6 @@ original origin.
 | `password_extra` | WARNING | Install `chirp[auth]` (argon2id) on a production app with a login/mutating surface — without it password hashing falls back to stdlib scrypt. Advisory only (silent in development); existing scrypt hashes re-derive via `verify_and_upgrade(..., upgrade_algorithm=True)` when you opt in. See the dropdown below. |
 | `passkeys` | ERROR | Install `chirp[passkeys]` when `AppConfig(passkeys=True)` — without `webauthn` every ceremony fails at runtime (env-independent ERROR). Cookie and Redis session stores both preserve the single-use challenge; Redis is optional for scale, not required for passkeys. See the dropdown below. |
 | `csp_nonce` | ERROR / WARNING | Enable a per-request nonce mechanism (`AppConfig(csp_nonce_enabled=True)`) so framework inline scripts carry a nonce under an inline-forbidding CSP. See the dropdown below. |
-| `chirpui_csp` | ERROR / WARNING | **chirp-ui apps only.** Remove a conflicting static CSP so `use_chirp_ui`'s auto-wired nonce CSP can keep Alpine alive. See the dropdown below. |
 | `middleware_signature` | ERROR / WARNING | Make middleware callable as `async __call__(request, next)`. |
 | `static_streaming` | WARNING | Keep `StaticFiles` `static_stream_threshold` sane so large static files stream from disk instead of buffering into memory. Warns when the threshold is `<= 0` or effectively unbounded (`>= 1 GiB`). |
 | `secret_key` | ERROR / WARNING | Set a production `secret_key` and use an adequately long value. |
@@ -245,34 +243,12 @@ feature is enabled. `alpine_csp=True` ships no inline bootstrap and is
 unaffected.
 ::::
 
-::::{dropdown} `chirpui_csp` — why chirp-ui needs unsafe-eval / unsafe-inline
-A no-op for non-chirp-ui apps. When chirp-ui is active, it flags an effective
-CSP that would silently kill Alpine. chirp-ui's shell evaluates Alpine
-expressions as JS (needs `script-src 'unsafe-eval'`) and toggles visibility via
-inline `style="display:none"` attributes that **cannot be nonced** (needs
-`style-src 'unsafe-inline'`).
-
-`use_chirp_ui(app)` flips `csp_nonce_enabled=True`, so the compiler auto-wires
-`CSPNonceMiddleware` with both relaxations and a stock chirp-ui app passes with
-**no hand-written CSP**. This check fires when an app pins a conflicting static
-`SecurityHeadersMiddleware` / app-level CSP that forbids the inline bootstrap /
-eval or inline style (a static header overrides the nonce header), or when no
-nonce mechanism and no Alpine-compatible CSP are in force. Severity is env-aware
-(ERROR in production, WARNING in staging, **silent in development**), mirroring
-`csp_nonce` / `security_stack`.
-
-**Fix:** remove the conflicting static CSP and let `use_chirp_ui`'s auto-wired
-nonce CSP own the header, or relax `script-src` / `style-src` to match Alpine's
-needs. The `style-src 'unsafe-inline'` relaxation is scoped to `style-src` only —
-`script-src` stays nonce-only.
-::::
-
 ### `chirp check --deploy`: production-posture preflight
 
 The env-aware categories above (`secret_key`, `allowed_hosts`, `security_stack`,
 `cookie_secure`, `hsts`, `password_extra`, `passkeys`, `auth_middleware`, `auth_spec`,
 `access_grant_scalar_loop`, `settings_spec`, `sse_auth_gate`, `sse_context`, `csp_nonce`,
-`chirpui_csp`, `deploy_debug`,
+`deploy_debug`,
 `deploy_metrics`, `deploy_health`, `deploy_sentry`) pick their severity from `config.env`. In development most are silent or WARNING,
 so a dev app passes `app.check()` while still carrying production-blocking
 misconfigurations. `chirp check myapp:app --deploy` answers "would this pass in
@@ -678,7 +654,7 @@ as the explicit fallback.
 - opaque shapes (`SELECT *`, expressions, CTE/UNION → `columns == ()`);
 - deeper dotted segments (`v.a.b` checks only `a`, never `b` — so
   `{{ board.title.upper() }}` checks only the `title` column);
-- templates under `chirp/` / `chirpui/`.
+- templates under `chirp/`.
 
 No-op when `kida_env` is `None` (registry drift still runs).
 ::::
@@ -688,8 +664,6 @@ No-op when `kida_env` is `None` (registry drift still runs).
 | Category | Default severity | Fix target |
 |---|---|---|
 | `debug_wiring` | ERROR | Fix debug/DevTools route, asset, or runtime wiring so diagnostics work in debug mode. |
-| `chirpui_runtime` | INFO | Call `use_chirp_ui(app)` (or an equivalent explicit `App.add_loader` + filter registration) — package presence alone does not activate ChirpUI templates, CSS, or Alpine runtime. |
-| `chirpui_alpine_runtime` | ERROR / WARNING | Wire `chirpui-alpine.js` registration in the served HTML when templates use interactive ChirpUI Alpine factories (theme toggle, dialogs, dropdowns). `ERROR` when `debug=True`, `WARNING` otherwise. |
 | `alpine_cdn_url` | ERROR | Replace bare jsDelivr Alpine package URLs with explicit `/dist/cdn.min.js` URLs or Chirp injection helpers. |
 | `external_asset_url` | ERROR | `chirp check --profile desktop` only. Replace a literal external `<script src>` with a same-origin path, or set `managed_assets="bundle"` so Chirp serves the pinned files. |
 | `defer_falsy` | WARNING | Use `{% if key is deferred %}` or `"key" in __chirp_defer_pending__` to distinguish loading from loaded before testing resolved values. See [[docs/build-apps/request-pipeline/render-plan|Suspense deferred keys]]. |
@@ -704,12 +678,3 @@ No-op when `kida_env` is `None` (registry drift still runs).
 | `plugin_quarantine` | ERROR | Fix the plugin whose `register()` raised during `app.mount()`. The plugin was quarantined (skipped) so the app could still boot — leaving it half-configured — and a WARNING was logged at mount time. The message names the prefix, plugin, and original error. |
 | `mcp_legacy` | INFO | Migrate MCP clients from handshake-era `2024-11-05` to `2026-07-28` (`params._meta` + SEP-2243 routing headers). Chirp bridges legacy clients until `2027-07-28`; the INFO surfaces when `@app.tool()` has registered tools and `/mcp` is mounted. |
 | `skill_contract` | ERROR / WARNING | Mounted `chirp.skill` tools must be signable and correctly scoped: missing signing key or incomplete freeze-time manifest → `ERROR`; unknown required scope (when a scope registry exists) and scoped tools without `AuthMiddleware` → env-aware (`ERROR` production / `WARNING` staging / silent development). Registered by `use_skill` via `register_contract_check`. |
-
-If the application has GET handlers that need data or services unavailable during
-startup, set `use_chirp_ui(app, alpine_probe_path="/dashboard")` to probe just
-one representative page during debug startup and `app.check()`. Choose a
-concrete local GET path that is available without credentials, safely returns
-HTTP 200 HTML, and exercises the interactive ChirpUI components you want to check. If that path cannot be
-probed, the check reports an issue for that path. With the default
-`alpine_probe_path=None`, the check tries eligible GET routes until it finds
-a rendered page that uses ChirpUI Alpine factories.

@@ -2,7 +2,7 @@
 # ===================
 
 theme:
-  name: "chirp-theme"
+  name: "default"
 
   # Appearance
   default_appearance: "light"

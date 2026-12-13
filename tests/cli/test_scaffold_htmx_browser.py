@@ -1,6 +1,5 @@
 """Generated app journeys with the actual managed htmx browser bundle."""
 
-import re
 import runpy
 import sys
 from collections.abc import Iterator
@@ -16,7 +15,6 @@ from tests.cli.conftest import scaffold
 from tests.helpers.htmx_browser import (
     HTMX_GA,
     HTMX_ROLLBACK,
-    chirpui_browser_assets,
     htmx_browser_assets,
     route_browser_assets,
 )
@@ -111,47 +109,6 @@ def test_generated_default_navigation_keeps_one_page_root(
             assert not errors
             assert not unexpected
             assert set(loaded) == set(assets)
-        finally:
-            page.close()
-
-
-def test_generated_chirpui_clock_and_csrf_refresh(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, browser
-) -> None:
-    pytest.importorskip("chirp_ui")
-    assets = chirpui_browser_assets()
-    with (
-        _generated_app(tmp_path, monkeypatch, "v2_chirpui") as app,
-        TestServer(app["app"], compression=False) as server,
-    ):
-        page = browser.new_page()
-        try:
-            loaded, unexpected = route_browser_assets(page, server.url, assets)
-            errors = []
-            page.on("pageerror", lambda error: errors.append(str(error)))
-            page.goto(server.url)
-            page.get_by_role("link", name="Login").click()
-            page.get_by_label("Username").fill("admin")
-            page.get_by_label("Password").fill("password")
-            with page.expect_response(server.url + "/time") as connection:
-                page.get_by_role("button", name="Sign in").click()
-            expect(page).to_have_url(server.url + "/dashboard")
-            assert connection.value.headers["content-type"].startswith("text/event-stream")
-            assert connection.value.request.headers["hx-request-type"] == "partial"
-            clock = page.locator("#time_block")
-            expect(clock).to_have_text(re.compile(r"^\d{4}-\d{2}-\d{2}T"))
-            first_tick = clock.inner_text()
-            expect(clock).not_to_have_text(first_tick)
-
-            with page.expect_response(server.url + "/dashboard/refresh") as refreshed:
-                page.get_by_role("button", name="Refresh").click()
-            assert refreshed.value.ok
-            assert "_csrf_token=" in (refreshed.value.request.post_data or "")
-            expect(page.locator("#refresh-counter")).to_have_text("Count: 1")
-            expect(page.locator("#refresh-stamp")).to_contain_text("Refreshed at")
-            assert set(loaded) == set(assets)
-            assert not unexpected
-            assert not errors
         finally:
             page.close()
 

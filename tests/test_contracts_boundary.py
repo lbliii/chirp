@@ -58,7 +58,7 @@ class TestBoundaryCoverage:
         issues = check_boundary_coverage({"chirp/base.html": source})
         assert len(issues) == 0
         issues = check_boundary_coverage({"chirpui/shell.html": source})
-        assert len(issues) == 0
+        assert len(issues) == 1
 
     def test_multiple_blocks_mixed_coverage(self) -> None:
         source = (

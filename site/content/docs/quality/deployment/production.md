@@ -153,12 +153,12 @@ container system start
 container system version --format json
 ```
 
-From the Chirp repository root, build the unchanged Lucky Cat Dockerfile. The
-compatibility receipt pinned an exact commit; this form pins the commit in your
-current checkout while preserving the tested build flags:
+This historical recipe extracts the archived example into a temporary directory. Run it from a full clone of Chirp.
 
 ```bash
-GIT_REF="$(git rev-parse HEAD)"
+DEMO_ROOT="$(mktemp -d)"
+GIT_REF="5f6b934128fd359867d5d0f6fcc10917bc469ef6"
+git archive "$GIT_REF" examples/chirpui/lucky_cat | tar -x -C "$DEMO_ROOT"
 
 container build \
   --platform linux/arm64 \
@@ -166,7 +166,7 @@ container build \
   --memory 4G \
   --build-arg "GIT_REF=${GIT_REF}" \
   --tag lucky-cat:apple-container \
-  examples/chirpui/lucky_cat
+  "$DEMO_ROOT/examples/chirpui/lucky_cat"
 ```
 
 Run it with localhost-only publication and explicit production settings:

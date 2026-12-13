@@ -98,7 +98,7 @@
             :aria-selected="active === '{{ name }}'"
             :aria-controls="$id('tabpanel', '{{ name }}')"
             :id="$id('tab', '{{ name }}')"
-            @click="active = '{{ name }}'; $dispatch('chirpui:tab-changed', { tab: '{{ name }}' })"
+            @click="active = '{{ name }}'; $dispatch('chirp:tab-changed', { tab: '{{ name }}' })"
             class="chirp-tab">
       {{ name }}
     </button>

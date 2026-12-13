@@ -53,7 +53,6 @@ Example::
                     template=name,
                 ))
 
-See ``chirp.ext.chirp_ui`` for a real-world example.
 """
 
 from typing import TYPE_CHECKING, Protocol

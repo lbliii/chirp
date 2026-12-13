@@ -28,7 +28,7 @@ uv run chirp desktop run
 `--desktop --ai` is a streaming chat. The reply is local until you set
 `CHIRP_LLM`. `--desktop --stream` is the simulated token demo in the same
 kind of window. `--desktop` does not combine with `--minimal`, `--sse`,
-`--shell`, `--skill`, or `--with-chirpui`, and it does not combine
+`--shell` or `--skill`, and it does not combine
 `--ai` and `--stream` in one command.
 
 ## What the project contains

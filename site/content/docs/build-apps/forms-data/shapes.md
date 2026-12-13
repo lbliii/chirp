@@ -285,7 +285,7 @@ falls into one of these is intentionally not checked:
   behind an arg name do not.
 - **Opaque Shapes** — `SELECT *` / expression projections / CTE / UNION resolve to
   `columns == ()`, an explicit escape hatch with no field claims.
-- **Framework templates** — anything under `chirp/` or `chirpui/` is skipped.
+- **Framework templates** — anything under `chirp/` is skipped.
 
 Only the *first* attribute of a dotted path is ever checked: `board.meta.created`
 checks `meta`, never `created`. The one-line takeaway: **genuine typos still fire;

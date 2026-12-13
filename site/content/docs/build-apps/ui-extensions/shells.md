@@ -22,9 +22,7 @@ Pick exactly one shell per app. Your page templates,
 [[docs/build-apps/html-fragments/fragments|fragments]], and feature modules
 render *inside* the shell's outlet.
 
-## The three shells
-
-Chirp ships two; chirp-ui adds one more.
+## Choose a built-in shell
 
 :::{list-table}
 :header-rows: 1
@@ -38,15 +36,12 @@ Chirp ships two; chirp-ui adds one more.
 * - `chirp/layouts/shell.html`
   - core
   - Fragment-only apps (LLM/RAG playgrounds, dashboards, form-heavy UIs) — no `hx-select`, fragments flow exactly where `hx-target` says
-* - `chirpui/app_shell_layout.html`
-  - chirp-ui
-  - Sidebar/topbar app chrome with breadcrumbs, shell actions, and OOB regions pre-wired
 :::
 
 The decisive question is whether your app needs **persistent chrome** —
 sidebar, topbar, breadcrumbs that survive boosted navigation:
 
-- **Yes** → `app_shell_layout.html`. See [[docs/build-apps/ui-extensions/app-shell|App Shells]].
+- **Yes** → start with `chirp new project --shell`. See [[docs/build-apps/ui-extensions/app-shell|App shells]].
 - **No, but you want SPA-style nav** → `boost.html`. See [[docs/build-apps/ui-extensions/boosted-navigation|Boosted Navigation]].
 - **No, fragment swaps only** → `shell.html`.
 
@@ -60,7 +55,7 @@ The biggest hidden difference between the three is what the outlet element
   don't contain `#page-content`.
 - **`shell.html`** — no `hx-select`. Forms and fragment swaps land exactly
   where `hx-target` says, with no filtering.
-- **`app_shell_layout.html`** — `hx-select="#page-content"` on its `<main>`
+- **generated shell** — `hx-select="#page-content"` on its `<main>`
   outlet. Same boost contract as `boost.html`, plus persistent chrome.
 
 :::{warning} A fragment-heavy app on `boost.html` updates nothing
@@ -89,9 +84,7 @@ content of a route handler (typically `Page("chirp_docs/doc_page.html",
 "doc_content", doc=doc)`) and compose into the shell's `{% block content %}`
 slot.
 
-Mount `chirp.docs` in an app that extends `app_shell_layout.html` and the docs
-sidebar lives *inside* the chirp-ui main outlet — not as a peer of the chirp-ui
-sidebar. The shell stays in charge of the page frame.
+Mount `chirp.docs` within your layout to keep documentation navigation inside the main outlet.
 
 :::{dropdown} Advanced: roll your own shell
 Most apps extend one of the three shells above. If you need a custom root
@@ -108,11 +101,10 @@ layout, replicate the boost contract on the outlet element:
 
 Sidebar links *outside* `#main` need their own `hx-target="#main"` and
 `hx-select="#page-content"` since they don't inherit from the `#main` element.
-See `examples/chirpui/kanban_shell` for a worked example.
 :::{/dropdown}
 
 :::{note} See also
-- [[docs/build-apps/ui-extensions/app-shell|App Shells]] — building with chirp-ui's `app_shell_layout.html`
+- [[docs/build-apps/ui-extensions/app-shell|App shells]] — generated navigation and OOB regions
 - [[docs/build-apps/ui-extensions/boosted-navigation|Boosted Navigation]] — the boost contract, cross-shell redirects, debug warnings
 - [[docs/build-apps/ui-extensions/ui-layers|UI layers & shell regions]] — vocabulary for app shell vs page chrome vs surface chrome
 - [[docs/build-apps/html-fragments/layout-patterns|Layout Patterns]] — block, include, call constructs inside any shell
@@ -131,9 +123,6 @@ Applications may:
 - call `app.set_shell_actions_renderer("my/shell_actions.html")` to supply an
   explicit renderer without changing the OOB contract.
 
-`use_chirp_ui()` registers the chirp-ui visual adapter so existing chirp-ui
-shells keep their controls during the compatibility window.
-
 ### Hypermedia handoff helpers
 
 Import `HypermediaHandoff`, `FocusHandoff`, `TitleHandoff`, `AnnouncementHandoff`,
@@ -150,4 +139,3 @@ The runtime moves focus after the swap settles. Managed htmx 4 reads the
 focus target and fallback from the returned HTML. With htmx 2, Chirp sends
 the `chirp:focus` event in `HX-Trigger-After-Settle`. Title updates use the
 document-title OOB id, and announcements target `#chirp-announcements`.
-

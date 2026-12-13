@@ -88,5 +88,4 @@ the control exposes text labels (Light / Dark / System).
 ## Related
 
 - [[docs/reference/cli|CLI]] — `chirp new` flags
-- [[docs/build-apps/ui-extensions/chirp-ui|chirp-ui]] — optional compatibility theme path
 - [[docs/build-apps/ui-extensions/accessibility|Accessibility]]

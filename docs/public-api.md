@@ -166,7 +166,6 @@ shape may still evolve before 1.0:
 | Cache | `DeferredCache`, `get_cache`, `cache_view` |
 | Health probes | `HealthCheck` (register via `app.add_health_check`; auto-mounted `/health` + `/ready`) |
 | Secure-by-default stack | `secure_stack` (optional `auth=AuthConfig(...)` and `audit=AuditConfig(...)` legs) |
-| Optional UI bridge | `use_chirp_ui` |
 | Experimental browser-agent forms | `WebMCPForm`; opt in through `FormContract.webmcp`, then render the frozen `webmcp_form_attrs()` and `webmcp_control_attrs()` template globals |
 
 `WebMCPForm` implements only the declarative form vocabulary pinned to WebMCP
@@ -243,12 +242,11 @@ hardens and documents that surface:
 | Dynamic template reachability | Keep provisional | The setup declaration is validated and immutable, but registry patterns may broaden before 1.0. |
 | Experimental HTTP QUERY | Keep provisional | Explicit ASGI routes now have request/response enforcement, discovery, typed-render proof, opt-in body-aware caching, literal-client startup checks, inspection metadata, a canonical complex-search example, and a tested browser/server/proxy matrix. Client/filesystem ergonomics and stable promotion remain gated. |
 | Signals (server reactive values) | Keep provisional | The private memory/Redis data plane ships behind existing `redis_url` (see [`RFC 023`](rfcs/023-private-signal-backplane.md)), with cross-instance and free-threaded proof. No public bus API, custom adapter hook, replay contract, or distributed source leadership is approved. |
-| Shell actions | Keep provisional | They depend on the ChirpUI app-shell contract and should stabilize with that integration. |
+| Shell actions | Keep provisional | Applications can supply a renderer while Chirp owns the OOB target. |
 | Tool registry/events | **Stabilized (2026-06-22)** | Phase 1 (#421/#430): MCP server surface, event bus, OTel spans, and integration tests meet the stable bar. Protocol `2026-07-28` is the shipped Streamable HTTP core: stateless `/mcp` (per-request `params._meta`, no session), optional `server/discover`, and SEP-2243 routing-header validation (`MCP-Protocol-Version` / `Mcp-Method` / `Mcp-Name`; mismatch → JSON-RPC `HeaderMismatch` `-32020`). |
 | LLM + AI errors | **Stabilized (2026-06-22)** | Phase 1 (#421/#430): top-level lazy imports, unit tests, OTel spans; `stream_to_fragments` / `stream_with_sources` remain `chirp.ai` helpers until a follow-up. |
 | Phase 2 AI loop (`AgentRun`, `stream_events`, `ConversationStore`, MCP client) | **Provisional (2026-06-22)** | Shipped in #431–#437; documented under `chirp.ai` / `chirp.tools.client`; promote after example refactors and soak time. |
 | Cache helpers | Keep provisional | Backend behavior and cache-key semantics need a public contract before stabilization. |
-| `use_chirp_ui` bridge | Keep provisional | It couples this package to `chirp-ui` runtime and manifest behavior. |
 
 ## `chirp.ai` Module Surface
 

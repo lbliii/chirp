@@ -25,9 +25,8 @@ a shell.
 
 :::{note}
 New to which root layout to pick? A shell is the outermost template your pages
-`{% extends %}` — `boost.html`, `shell.html`, or chirp-ui's
-`app_shell_layout.html`. Start at [[docs/build-apps/ui-extensions/shells|Shells]]
-for the decision table and the `hx-select` distinction. This page assumes you
+`{% extends %}` with `chirp/layouts/boost.html` or `chirp/layouts/shell.html`.
+See [[docs/build-apps/ui-extensions/shells|Shells]]
 have already chosen one.
 :::
 
@@ -57,7 +56,7 @@ Whatever shell you picked, the extension shape is the same — name the layout,
 then fill its blocks:
 
 ```html
-{% extends "chirp/layouts/boost.html" %}      {# or shell.html, or chirpui/app_shell_layout.html #}
+{% extends "chirp/layouts/boost.html" %}
 {% block title %}My App{% end %}
 {% block content %}
   <p>Page content goes here.</p>
@@ -80,21 +79,11 @@ from one shell to another is not always a no-op.
   - `body_before`, `head_style`
 * - `shell.html`
   - `scripts`, `shell`
-* - chirp-ui `app_shell_layout.html`
-  - `brand`, `sidebar`, `topbar_leading`, `topbar_center`, `topbar_end`, `context_rail`, `head_extra`, `page_scripts`
 :::
 
 If a page fills `body_before` on `boost.html` and you move it to `shell.html`,
 that block silently does nothing — `shell.html` has no `body_before`. Check the
-target shell's blocks before migrating. For the chirp-ui layout blocks
-(`brand`, `sidebar`, and the topbar slots), see
-[[docs/build-apps/ui-extensions/app-shell|App Shells]].
-
-`page_root` and `page_content` are **not** `app_shell_layout.html` blocks. They
-are page-composition blocks your page defines, injected into the layout's
-`content` block — not layout overrides. A template that
-`{% extends "chirpui/app_shell_layout.html" %}` and writes `{% block page_root %}`
-gets a silent no-op, the same trap as `body_before` above.
+target shell's blocks before migrating. See [[docs/build-apps/ui-extensions/app-shell|App shells]].
 
 :::{warning}
 Put `sse_scope` *outside* the `content` block. If it lives inside `content`, it
@@ -166,5 +155,5 @@ with its answer. For the full SSE fragment-structure playbook, see
 - [[docs/build-apps/html-fragments/fragments|Fragments]] — block-level rendering for htmx
 - [[docs/build-apps/ui-extensions/app-shell|App Shells]] — persistent sidebar layout with SPA navigation
 - [[docs/build-apps/streaming-updates/sse-patterns|SSE patterns]] — swap-target structure for live updates
-- [[docs/examples/rag-demo|RAG Demo]] — full layout example with SSE on the chirp-ui `app_shell_layout`
+- [[docs/examples/sse|Server-sent events]] — updates inside a stable layout
 :::

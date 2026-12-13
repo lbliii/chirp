@@ -13,10 +13,11 @@ from typing import Literal
 
 import pytest
 
-from chirp import App
+from chirp import App, Request
 from chirp.app.htmx_manifest import HTMX4_PREVIEW_VERSION
 from chirp.config import AppConfig
 from chirp.middleware.csp_nonce import get_csp_nonce
+from chirp.middleware.layout_debug import set_layout_debug_metadata
 from chirp.realtime.events import EventStream, SSEEvent
 from chirp.templating.returns import Fragment
 from chirp.testing import TestClient
@@ -64,6 +65,38 @@ class TestBasicSSEStreaming:
         assert result.events[0].data == "alpha"
         assert result.events[1].data == "beta"
         assert result.events[2].data == "gamma"
+
+    async def test_debug_metadata_leaves_event_stream_headers_alone(
+        self, tmp_path: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        app = App(AppConfig(template_dir=tmp_path, debug=True))
+
+        @app.route("/events", referenced=True)
+        def events(request: Request):
+            set_layout_debug_metadata(request, "docs", "docs", "full")
+
+            async def gen():
+                yield "updated"
+
+            return EventStream(gen())
+
+        @app.route("/docs")
+        def docs(request: Request):
+            set_layout_debug_metadata(request, "docs", "docs", "full")
+            return "ready"
+
+        async with TestClient(app) as client:
+            for _ in range(2):
+                result = await client.sse("/events", max_events=1)
+                assert result.status == 200
+                assert result.headers["content-type"] == "text/event-stream"
+                assert result.headers["cache-control"] == "no-cache"
+                assert "x-chirp-layout-chain" not in result.headers
+                assert result.events[0].data == "updated"
+            page = await client.get("/docs")
+
+        assert "SSEResponse.with_header" not in caplog.text
+        assert ("x-chirp-layout-chain", "docs") in [(k.lower(), v) for k, v in page.headers]
 
     async def test_finite_generator_closes_cleanly(self) -> None:
         """When the generator is exhausted, the stream closes without error."""
@@ -827,15 +860,6 @@ class TestSSEPerEventErrorBoundary:
 
         @app.route("/submit", methods=["POST"])
         def submit():
-            return "ok"
-
-        # Stub routes to satisfy chirp check scanning boundary/chirpui_index.html
-        @app.route("/chat", methods=["POST"])
-        def chat():
-            return "ok"
-
-        @app.route("/stream")
-        def stream():
             return "ok"
 
         @app.route("/events")

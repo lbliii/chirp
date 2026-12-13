@@ -63,7 +63,6 @@ def test_check_at_git_ref_imports_src_packages_from_baseline(
 
 @pytest.mark.issue(344)
 def test_check_at_git_ref_matches_current_head() -> None:
-    pytest.importorskip("chirp_ui")
     repo_root = find_git_root()
     head = subprocess.check_output(
         ["git", "rev-parse", "HEAD"],  # noqa: S607
@@ -71,7 +70,7 @@ def test_check_at_git_ref_matches_current_head() -> None:
         text=True,
     ).strip()
     payload = check_at_git_ref(
-        "examples.chirpui.forum_shell.app:app",
+        "examples.standalone.contacts.app:app",
         head,
         repo_root=repo_root,
         include_coverage=True,
@@ -83,7 +82,6 @@ def test_check_at_git_ref_matches_current_head() -> None:
 
 @pytest.mark.issue(344)
 def test_diff_self_has_no_changes(capsys: pytest.CaptureFixture[str]) -> None:
-    pytest.importorskip("chirp_ui")
     repo_root = find_git_root()
     head = subprocess.check_output(
         ["git", "rev-parse", "HEAD"],  # noqa: S607
@@ -91,13 +89,13 @@ def test_diff_self_has_no_changes(capsys: pytest.CaptureFixture[str]) -> None:
         text=True,
     ).strip()
     baseline = check_at_git_ref(
-        "examples.chirpui.forum_shell.app:app",
+        "examples.standalone.contacts.app:app",
         head,
         repo_root=repo_root,
         include_coverage=True,
     )
     current = check_at_git_ref(
-        "examples.chirpui.forum_shell.app:app",
+        "examples.standalone.contacts.app:app",
         head,
         repo_root=repo_root,
         include_coverage=True,
@@ -109,7 +107,7 @@ def test_diff_self_has_no_changes(capsys: pytest.CaptureFixture[str]) -> None:
         "Args",
         (),
         {
-            "app": "examples.chirpui.forum_shell.app:app",
+            "app": "examples.standalone.contacts.app:app",
             "base": head,
             "json": False,
             "deploy": False,
@@ -125,7 +123,6 @@ def test_diff_self_has_no_changes(capsys: pytest.CaptureFixture[str]) -> None:
 
 @pytest.mark.issue(344)
 def test_diff_json_output(capsys: pytest.CaptureFixture[str]) -> None:
-    pytest.importorskip("chirp_ui")
     repo_root = find_git_root()
     head = subprocess.check_output(
         ["git", "rev-parse", "HEAD"],  # noqa: S607
@@ -133,7 +130,7 @@ def test_diff_json_output(capsys: pytest.CaptureFixture[str]) -> None:
         text=True,
     ).strip()
     baseline = check_at_git_ref(
-        "examples.chirpui.forum_shell.app:app",
+        "examples.standalone.contacts.app:app",
         head,
         repo_root=repo_root,
         include_coverage=True,
@@ -143,7 +140,7 @@ def test_diff_json_output(capsys: pytest.CaptureFixture[str]) -> None:
         "Args",
         (),
         {
-            "app": "examples.chirpui.forum_shell.app:app",
+            "app": "examples.standalone.contacts.app:app",
             "base": head,
             "json": True,
             "deploy": False,

@@ -41,7 +41,7 @@ def test_resolve_section_context_with_matching_section() -> None:
 
 
 def test_resolve_section_context_tab_item_optional_fields() -> None:
-    """tab_items dicts include icon, badge, and non-default match for chirp-ui."""
+    """tab_items dicts include icon, badge, and non-default match for templates."""
     section = Section(
         id="settings",
         label="Settings",

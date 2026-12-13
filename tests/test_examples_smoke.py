@@ -478,12 +478,12 @@ def _encode_form(form: dict[str, str]) -> bytes:
 
 
 def test_example_cleanup_allows_nested_package_reimport() -> None:
-    # examples is a regular package; chirpui and forum_shell are namespace packages.
-    package = "examples.chirpui.forum_shell"
+    # examples is a regular package; standalone and contacts are namespace packages.
+    package = "examples.standalone.contacts"
     try:
         importlib.import_module(package)
         purge_example_modules()
-        importlib.import_module(f"{package}.forum_store")
+        importlib.import_module(f"{package}.app")
     finally:
         purge_example_modules()
 

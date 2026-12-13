@@ -60,7 +60,7 @@ def test_decision_receipt_covers_every_family_and_false_result_boundary() -> Non
 
 
 @pytest.mark.issue(686)
-@pytest.mark.parametrize("canary", ["lucky_cat", "forum_shell"])
+@pytest.mark.parametrize("canary", ["contacts", "hackernews"])
 def test_canary_candidate_receipt_fails_when_template_inventory_drifts(canary: str) -> None:
     entry = _receipt()["canaries"][canary]
     assert _candidate_counts(_ROOT / entry["root"]) == entry["candidate_counts"]

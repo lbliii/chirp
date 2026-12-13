@@ -178,7 +178,6 @@ class TestCreateEnvironmentNoAmbientChirpUI:
         from chirp.templating.filters import BUILTIN_FILTERS
         from chirp.templating.integration import create_environment
 
-        pytest.importorskip("chirp_ui")
         config = AppConfig(template_dir=str(tmp_path))
         env = create_environment(config, filters={}, globals_={})
         # Built-ins remain; chirp-ui-only globals stay absent until explicit integration.

@@ -284,47 +284,6 @@ def test_example_app_agent_context_hides_paths_and_secrets() -> None:
 
 
 @pytest.mark.issue(1111)
-def test_app_and_chirp_ui_components_keep_distinct_roots(tmp_path: Path) -> None:
-    templates = tmp_path / "templates"
-    templates.mkdir()
-    (templates / "panel.html").write_text(
-        "{% def panel(title) %}{{ title }}{% end %}\n",
-        encoding="utf-8",
-    )
-    (tmp_path / "app.py").write_text(
-        "from pathlib import Path\n"
-        "from chirp import App, AppConfig, use_chirp_ui\n"
-        "ROOT = Path(__file__).resolve().parent\n"
-        "app = App(AppConfig(template_dir=ROOT / 'templates', static_dir=None))\n"
-        "use_chirp_ui(app)\n",
-        encoding="utf-8",
-    )
-    result = _run_cli(
-        "inspect",
-        "app:app",
-        "--agent-context",
-        "--json",
-        cwd=tmp_path,
-        env={"CHIRP_SECRET_KEY": _SECRET},
-    )
-    assert result.returncode == 0, result.stderr
-    payload = json.loads(result.stdout)
-    _assert_public_text(payload, _SECRET)
-    panel = _component(payload, "panel")
-    button = _component(payload, "copy_button", template="chirpui/copy_button.html")
-    assert panel["root"] == "app"
-    assert panel["template"] == "panel.html"
-    assert button["root"] == "chirp-ui"
-    assert button["template"] == "chirpui/copy_button.html"
-    assert ("chirp-ui", "chirp_ui/templates") in {
-        (row["id"], row["path"]) for row in payload["template_roots"]
-    }
-    assert panel["root"] != button["root"]
-    _assert_row_snippets(panel, payload)
-    _assert_row_snippets(button, payload)
-
-
-@pytest.mark.issue(1111)
 def test_catalog_import_and_call_are_copied(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
