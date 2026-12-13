@@ -61,10 +61,7 @@ def test_production_docs_warn_introspection_bypasses_chirp_middleware() -> None:
 
 @pytest.mark.issue(565)
 def test_apple_container_recipe_matches_verified_compatibility_boundary() -> None:
-    paths = (
-        *_PRODUCTION_DOCS,
-        _ROOT / "examples" / "chirpui" / "lucky_cat" / "README.md",
-    )
+    paths = (*_PRODUCTION_DOCS,)
     required = (
         "Apple Container 1.1.0",
         "macOS 26.5.1",

@@ -1,1 +1,1 @@
-"""Chirp extensions — optional integrations (chirp-ui, etc.)."""
+"""Chirp extensions — optional integrations."""

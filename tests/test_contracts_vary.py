@@ -28,9 +28,9 @@ class TestVaryCoverage:
         issues = check_vary_coverage({"chirp/base.html": source})
         assert len(issues) == 0
 
-    def test_ignores_chirpui_templates(self) -> None:
+    def test_ignores_framework_templates(self) -> None:
         source = "{% if is_fragment %}internal{% endif %}"
-        issues = check_vary_coverage({"chirpui/shell.html": source})
+        issues = check_vary_coverage({"chirp/components/shell.html": source})
         assert len(issues) == 0
 
     def test_no_issue_for_normal_templates(self) -> None:

@@ -19,7 +19,7 @@ from chirp.templating.analysis import RenderedContext
 from ._kida_ast import compiled_template_tree
 from .types import ContractIssue, Severity
 
-_SKIPPED_TEMPLATE_PREFIXES = ("chirp/", "chirpui/")
+_SKIPPED_TEMPLATE_PREFIXES = ("chirp/",)
 _ROUTE_HX_ATTRS = frozenset({"hx-get", "hx-post", "hx-put", "hx-patch", "hx-delete"})
 _CONTEXT_CONTRACTS_KEY = "template_context_contracts"
 _HIGH_SIGNAL_PRIVACY_TERMS = frozenset(

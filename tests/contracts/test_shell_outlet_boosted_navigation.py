@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from chirp import App, AppConfig, Template, use_chirp_ui
+from chirp import App, AppConfig, Template
 from chirp.contracts import check_hypermedia_surface
 from chirp.testing import RouteSmokeCase, TestClient, assert_route_smoke
 
@@ -187,47 +187,6 @@ async def test_registry_omitted_outlet_recovers_from_inherited_selection(tmp_pat
     outlet_errors = [issue for issue in check.errors if issue.category == "layout_outlet"]
     assert len(outlet_errors) == 1
     assert "omit_outer_layouts=True" in outlet_errors[0].message
-
-
-@pytest.mark.asyncio
-async def test_chirpui_app_shell_extends_infers_main_outlet_for_boosted_navigation(
-    tmp_path: Path,
-) -> None:
-    pages = tmp_path / "pages"
-    pages.mkdir()
-    (pages / "_layout.html").write_text(
-        '{# target: body #}\n{% extends "chirpui/app_shell_layout.html" %}\n'
-        "{% block brand %}Forum{% end %}\n"
-        "{% block sidebar %}<nav>Boards</nav>{% end %}\n",
-        encoding="utf-8",
-    )
-    (pages / "page.py").write_text(
-        "from chirp import Page\n\n"
-        "def get():\n"
-        '    return Page("page.html", "page_content", page_block_name="page_root", '
-        'message="Ready")\n',
-        encoding="utf-8",
-    )
-    (pages / "page.html").write_text(
-        '{% block page_root %}<div id="page-root">'
-        "{% block page_root_inner %}"
-        "{% block page_content %}<p>{{ message }}</p>{% end %}"
-        "{% end %}"
-        "</div>{% end %}",
-        encoding="utf-8",
-    )
-
-    app = App(AppConfig(template_dir=str(pages), debug=True))
-    use_chirp_ui(app)
-    app.mount_pages(str(pages))
-
-    async with TestClient(app) as client:
-        response = await client.boosted("/", target="main")
-
-    assert response.status == 200
-    assert 'id="page-content"' in response.text
-    assert 'id="page-root"' in response.text
-    assert "Ready" in response.text
 
 
 @pytest.mark.asyncio

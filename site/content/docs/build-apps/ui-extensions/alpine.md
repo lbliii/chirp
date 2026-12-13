@@ -48,21 +48,6 @@ before `</body>` on every full-page HTML response, so your templates can use
 Alpine attributes (`x-data`, `x-show`, `@click`) anywhere.
 
 :::{note}
-If you use [[docs/build-apps/ui-extensions/chirp-ui|chirp-ui]], `use_chirp_ui(app)`
-turns Alpine on for you — its components require it — so you don't set the flag
-yourself.
-
-```python
-from chirp import App, use_chirp_ui
-
-app = App()
-use_chirp_ui(app)  # sets alpine=True automatically
-```
-:::
-
-See [[docs/about/core-concepts/configuration|AppConfig fields]] for the full
-option list.
-
 ## Use the macros
 
 Import Chirp's Alpine macros and call them in your templates:
@@ -191,29 +176,7 @@ An `alpine=True` app runs under a strict **nonce-only** CSP out of the box — a
 bootstrap per request and stamps it with the live CSP nonce, so it survives the
 policy. You do not need `alpine_csp=True` just to satisfy a nonce policy.
 
-:::{danger} Don't pin a static CSP over a chirp-ui app
-[[docs/build-apps/ui-extensions/chirp-ui|chirp-ui]] owns its CSP: `use_chirp_ui(app)`
-wires the per-request nonce policy with everything the shell needs, so you write
-**no CSP at all**.
-
-Adding your own `SecurityHeadersMiddleware(content_security_policy=...)` overrides
-the nonce header and **silently kills the shell** — collapse, dropdowns, theme
-toggle, modals, command palette all die with no console error. The `chirpui_csp`
-contract check fails loud at `app.check()` time (ERROR in production, WARNING in
-staging, silent in development) when a chirp-ui app's effective CSP would break
-Alpine.
-
-Need the other security headers? Pass `content_security_policy=None` so
-`SecurityHeadersMiddleware` emits the clickjacking, MIME, and referrer headers
-without fighting the nonce CSP.
-:::
-
-For the dev-vs-prod severity rules behind the `csp_nonce` and `chirpui_csp`
-checks, see [[docs/quality/contracts-debugging/categories|contract categories]];
-for production CSP wiring, see [[docs/quality/deployment/auth-hardening|auth hardening]].
-
-:::{dropdown} Standalone CSP setup (nonce-only / eval-forbidding)
-For a standalone app (no chirp-ui) on a strict nonce-only CSP:
+For a standalone app on a strict nonce-only CSP:
 
 1. Enable a per-request nonce — `AppConfig(csp_nonce_enabled=True)` auto-wires
    `CSPNonceMiddleware`. This rebuilds every framework inline `<script>` per
@@ -245,18 +208,13 @@ unchanged. If Alpine is already present before `</body>` (detected via
 `data-chirp="alpine"`), injection is skipped to prevent double-loading.
 
 The injected block contains the Alpine core (jsDelivr CDN), the **Mask**,
-**Intersect**, and **Focus** plugins, the `modals` and `trays` stores for
-chirp-ui components, and the `Alpine.safeData()` helper. When `use_chirp_ui(app)`
-is active, full-page HTML also includes the chirp-ui behavior runtime that
-registers its named controllers (dropdown, copy, theme, dialog targets, shell
-and sidebar behavior) through the same helper.
+**Intersect**, and **Focus** plugins and the `Alpine.safeData()` helper. Register any stores used by the application.
 :::
 
 :::{note} See also
 - [[docs/tutorials/alpine-htmx|Alpine + htmx tutorial]] — a guided end-to-end build
-- [[docs/build-apps/ui-extensions/chirp-ui|chirp-ui]] — prebuilt components and shell
 - [[docs/quality/deployment/auth-hardening|Auth hardening]] — production CSP and headers
-- [[docs/quality/contracts-debugging/categories|Contract categories]] — the `csp_nonce` and `chirpui_csp` checks
+- [[docs/quality/contracts-debugging/categories|Contract categories]]
 :::
 
 :::{related}

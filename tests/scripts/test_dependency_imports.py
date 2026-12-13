@@ -33,8 +33,8 @@ from chirp._internal import _local
 from unrelated import _private
 from kida_extension import _private
 
-importlib.import_module("chirp_ui.filters")
-importlib.import_module(".filters", package="chirp_ui")
+importlib.import_module("kida.filters")
+importlib.import_module(".filters", package="kida")
 importlib.import_module("._internal", package="chirp")
 """,
         encoding="utf-8",
@@ -56,7 +56,7 @@ import kida._private as renamed
 from pounce import _private as renamed
 
 def run():
-    from chirp_ui.render._private import Helper
+    from kida.render._private import Helper
     from milo.cli import (
         _private as renamed,
     )
@@ -77,7 +77,7 @@ def run():
     ] == [
         "src/chirp/mutant.py:2: private dependency import 'kida._private'",
         "src/chirp/mutant.py:3: private dependency import 'pounce._private'",
-        "src/chirp/mutant.py:6: private dependency import 'chirp_ui.render._private.Helper'",
+        "src/chirp/mutant.py:6: private dependency import 'kida.render._private.Helper'",
         "src/chirp/mutant.py:8: private dependency import 'milo.cli._private'",
         "src/chirp/mutant.py:10: private dependency import 'patitas._private'",
         "src/chirp/mutant.py:11: private dependency import 'rosettes.render._private'",

@@ -112,7 +112,6 @@ EXPECTED_PUBLIC_API = [
     "requires",
     "resolve_navigation_swap",
     "secure_stack",
-    "use_chirp_ui",
 ]
 
 

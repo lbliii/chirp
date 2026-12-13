@@ -188,17 +188,7 @@ OOB/SSE updates:
 
 ## When you have no OOB or SSE
 
-If your app has **no** OOB swaps and **no** SSE updates,
-[[docs/build-apps/ui-extensions/app-shell|the chirp-ui app shell]] handles
-transitions for you: extend its layout, navigate with ordinary links, and the
-shell's default crossfade applies. No per-link attributes, no custom CSS.
-
-```html
-{% extends "chirpui/app_shell_layout.html" %}
-{% block content %}
-  <a href="/page-2">Next page</a>  {# boosted navigation inherited from the shell #}
-{% end %}
-```
+Assign a unique `view-transition-name` to the content that changes. Check navigation with reduced motion enabled.
 
 ## How it breaks, and wiring it by hand
 

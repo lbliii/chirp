@@ -42,7 +42,7 @@ def test_outlet_target_id_found_in_other_template() -> None:
     chain = LayoutChain((layout,))
     sources = {
         "root.html": "{% block content %}{% end %}",
-        "chirpui/app_shell.html": '<main id="app-content">',
+        "chirp/components/app_shell.html": '<main id="app-content">',
     }
     issues = check_layout_chains([chain], sources)
     outlet_issues = [i for i in issues if i.category == "layout_outlet"]

@@ -14,11 +14,10 @@ from chirp.contracts.surface_diff import collect_surface_diff
 
 @pytest.mark.issue(344)
 def test_register_surface_diff_tool_lists_in_registry() -> None:
-    pytest.importorskip("chirp_ui")
     from chirp import App, AppConfig
 
     app = App(AppConfig())
-    register_surface_diff_tool(app, "examples.chirpui.forum_shell.app:app")
+    register_surface_diff_tool(app, "examples.standalone.contacts.app:app")
     app.freeze()
 
     names = [t["name"] for t in app.tools.list_tools()]
@@ -27,12 +26,11 @@ def test_register_surface_diff_tool_lists_in_registry() -> None:
 
 @pytest.mark.issue(344)
 def test_chirp_surface_diff_tool_returns_json_payload() -> None:
-    pytest.importorskip("chirp_ui")
     import importlib.util
     import sys
 
     app_path = (
-        Path(__file__).resolve().parents[2] / "examples" / "chirpui" / "forum_shell" / "app.py"
+        Path(__file__).resolve().parents[2] / "examples" / "standalone" / "contacts" / "app.py"
     )
     spec = importlib.util.spec_from_file_location("forum_shell_app", app_path)
     assert spec is not None
@@ -51,7 +49,7 @@ def test_chirp_surface_diff_tool_returns_json_payload() -> None:
 
     _, payload = collect_surface_diff(
         forum_app,
-        "examples.chirpui.forum_shell.app:app",
+        "examples.standalone.contacts.app:app",
         head,
     )
     assert payload["base_ref"] == head
@@ -67,16 +65,15 @@ def test_chirp_surface_diff_tool_returns_json_payload() -> None:
 @pytest.mark.issue(344)
 @pytest.mark.asyncio
 async def test_chirp_surface_diff_tool_dispatch() -> None:
-    pytest.importorskip("chirp_ui")
     from chirp import App, AppConfig
 
     app = App(AppConfig())
-    register_surface_diff_tool(app, "examples.chirpui.forum_shell.app:app")
+    register_surface_diff_tool(app, "examples.standalone.contacts.app:app")
     app.freeze()
 
     mock_payload = {
         "base_ref": "origin/main",
-        "app_import": "examples.chirpui.forum_shell.app:app",
+        "app_import": "examples.standalone.contacts.app:app",
         "baseline": {"issues": []},
         "current": {"issues": []},
         "diff": {"added": [], "removed": [], "coverage": []},

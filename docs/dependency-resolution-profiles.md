@@ -40,7 +40,6 @@ for `minimal` and `dev`.
 | `benchmark` | Framework comparison extra | `uv sync --no-sources --no-dev --extra benchmark` |
 | `full` / `all` | Common optional stack aliases | `--extra full` / `--extra all` |
 | `extra-forms` … `extra-redis` | Single optional extras | `--no-dev --extra <name>` |
-| `chirp-ui-compat` | Chirp UI floor pin (`0.10.0`) | `--group dev --extra ui` then pin |
 
 Machine-readable source of truth: `scripts/dependency_profiles.py`.
 
@@ -65,10 +64,7 @@ the first day the allowance fails.
 
 The default pytest run is profile `core` (`dev` is the same lane). A new
 dependency warning that is not allowed for that lane fails the run. An expired
-allowance fails until it is renewed or removed. Allowances for
-`chirp-ui-compat` are compatibility-only: they are omitted from the default
-summary and from unrelated capability lanes, and they are enforced when
-`CHIRP_CAPABILITY_LANE` is `chirp-ui-compat` or `chirp-ui-compat-shells`.
+allowance fails until it is renewed or removed.
 Warnings raised from Chirp itself stay on pytest's normal reporting path.
 The query-interop overlay is not a supported install profile; its allowances
 stay on that lane.

@@ -56,7 +56,6 @@ COLLECT_GROUPS: dict[str, list[str]] = {
         "tests/test_jobs_postgres.py",
     ],
     "browser_smoke_paths": [
-        "examples/chirpui/lucky_cat/test_browser_smoke.py",
         "examples/standalone/htmx_managed/test_browser_smoke.py",
         "examples/standalone/llm_minimal/test_browser_smoke.py",
         "examples/standalone/contacts/test_browser_smoke.py",
@@ -75,11 +74,6 @@ COLLECT_GROUPS: dict[str, list[str]] = {
         "examples/standalone/search/test_browser_smoke.py",
         "examples/standalone/returns_gallery/test_browser_smoke.py",
         "examples/standalone/islands_swap/test_browser_smoke.py",
-        "examples/chirpui/islands_shell/test_browser_smoke.py",
-        "examples/chirpui/contacts_shell/test_browser_smoke.py",
-        "examples/chirpui/llm_playground/test_browser_smoke.py",
-        "examples/chirpui/sortable_reorder/test_browser_smoke.py",
-        "examples/chirpui/forum_shell/test_browser_smoke.py",
         "examples/standalone/optimistic_apply/test_browser_smoke.py",
         "examples/standalone/orrery/test_browser_smoke.py",
         "examples/standalone/sse_reconnect/test_browser_smoke.py",
@@ -106,7 +100,6 @@ CI_MIRROR_ARGS = [
     "--timeout=60",
     "-m",
     "not slow",
-    "--ignore=examples/chirpui/lucky_cat/test_browser_smoke.py",
     "-n",
     "4",
     "--dist",
@@ -121,7 +114,6 @@ COLLECT_NOT_SLOW = [
     "-q",
     "-m",
     "not slow",
-    "--ignore=examples/chirpui/lucky_cat/test_browser_smoke.py",
 ]
 
 

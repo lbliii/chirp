@@ -137,8 +137,6 @@ def _root_id(value: str, *, fallback: str) -> str:
 
 
 def _package_root_id(package: str) -> str:
-    if package == "chirp_ui":
-        return "chirp-ui"
     cleaned = package.replace(".", "-").replace("/", "-")
     return _root_id(cleaned, fallback="plugin")
 

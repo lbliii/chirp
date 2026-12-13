@@ -196,7 +196,7 @@ def check_view_transition_safety(template_sources: dict[str, str]) -> list[Contr
     broad_target_ids = _collect_broad_target_ids(template_sources)
 
     for template_name, source in template_sources.items():
-        if template_name.startswith(("chirp/", "chirpui/")):
+        if template_name.startswith("chirp/"):
             continue
         for match in _TAG_WITH_SWAP_PATTERN.finditer(source):
             tag_name = match.group("tag").lower()
@@ -228,7 +228,7 @@ def check_view_transition_safety(template_sources: dict[str, str]) -> list[Contr
         return issues
 
     for template_name, source in template_sources.items():
-        if template_name.startswith(("chirp/", "chirpui/")):
+        if template_name.startswith("chirp/"):
             continue
         for match in _STYLE_ID_VIEW_TRANSITION.finditer(source):
             target_id = match.group("id")
@@ -292,7 +292,7 @@ def check_swap_safety(
     broad_selects_map = _collect_broad_selects_map(template_sources)
     if broad_selects_map:
         for template_name, source in template_sources.items():
-            if template_name.startswith(("chirp/", "chirpui/")):
+            if template_name.startswith("chirp/"):
                 continue
             # Walk this template's extends chain; collect only the broad selects from
             # layouts that are actually in its inheritance hierarchy.
@@ -339,7 +339,7 @@ def check_swap_safety(
     # itself still receives the inherited hx-select from its parent container.
     if broad_selects_map:
         for template_name, source in template_sources.items():
-            if template_name.startswith(("chirp/", "chirpui/")):
+            if template_name.startswith("chirp/"):
                 continue
             ancestors = _extends_ancestors(template_name, template_sources, template_aliases)
             if not any(a in broad_selects_map for a in ancestors):
@@ -374,7 +374,7 @@ def check_swap_safety(
     targets_text = ", ".join(sorted(broad_targets))
 
     for template_name, source in template_sources.items():
-        if template_name.startswith(("chirp/", "chirpui/")):
+        if template_name.startswith("chirp/"):
             continue
         for match in _MUTATING_TAG_PATTERN.finditer(source):
             attrs = match.group("attrs")
@@ -406,7 +406,7 @@ def check_swap_safety(
             break
 
     for template_name, source in template_sources.items():
-        if template_name.startswith(("chirp/", "chirpui/")):
+        if template_name.startswith("chirp/"):
             continue
         has_disinherit = any(
             "hx-disinherit" in match.group("attrs").lower()
@@ -461,7 +461,7 @@ def check_swap_safety(
 
     seen_fragment_issues: set[tuple[str, str]] = set()
     for template_name, source in template_sources.items():
-        if template_name.startswith(("chirp/", "chirpui/")):
+        if template_name.startswith("chirp/"):
             continue
         mutation_targets = extract_mutation_target_ids(source)
         for target_id in mutation_targets:
@@ -481,7 +481,7 @@ def check_swap_safety(
                         "hx-select/hx-target breaking local swaps."
                     ),
                     template=template_name,
-                    details="See chirpui/fragment_island.html",
+                    details="Give the result container a stable id.",
                 )
             )
 

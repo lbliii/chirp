@@ -129,8 +129,7 @@ async def stream(request: Request) -> EventStream:
     return EventStream(generate())
 ```
 
-Canonical example: [[docs/examples/llm-minimal|LLM Minimal]] (SSE form),
-`chirpui/llm_playground/` for a shell variant.
+Canonical example — [[docs/examples/llm-minimal|LLM Minimal]] (SSE form).
 
 ## Recipe 3 — Scaffold a new project
 

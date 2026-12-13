@@ -45,14 +45,6 @@ def get_active_kida_env() -> Environment | None:
     return _active_kida_env.get(None)
 
 
-def _is_chirp_ui_filter_override(name: str, func: Callable[..., Any]) -> bool:
-    """True when *func* is chirp-ui's implementation replacing chirp stubs for the UI kit."""
-
-    if name not in BUILTIN_FILTERS or func is BUILTIN_FILTERS[name]:
-        return False
-    return getattr(func, "__module__", "").startswith("chirp_ui")
-
-
 def create_environment(
     config: AppConfig,
     filters: dict[str, Callable[..., Any]],
@@ -68,9 +60,7 @@ def create_environment(
     for component libraries, partials, and shared templates.
     Extra loaders (CMS, DB, state) are tried first when configured.
 
-    Package-provided templates (for example chirp-ui) are **not** discovered
-    from installed packages. Explicit integrations such as ``use_chirp_ui``
-    register their loaders via ``App.add_loader`` / ``plugin_loaders``.
+    Register package loaders explicitly via App.add_loader or plugin_loaders.
     """
     loaders = list(config.extra_loaders)
     loaders.append(FileSystemLoader(str(config.template_dir)))
@@ -111,11 +101,7 @@ def create_environment(
     # Register user-defined filters (may override built-ins)
     if filters:
         for name, func in filters.items():
-            if (
-                name in BUILTIN_FILTERS
-                and func is not BUILTIN_FILTERS[name]
-                and not _is_chirp_ui_filter_override(name, func)
-            ):
+            if name in BUILTIN_FILTERS and func is not BUILTIN_FILTERS[name]:
                 warnings.warn(
                     f"User filter {name!r} shadows built-in chirp filter. "
                     "This may cause unexpected template behavior.",

@@ -567,7 +567,7 @@ def check_sse_connect_fanout(template_sources: dict[str, str]) -> list[ContractI
     """
     issues: list[ContractIssue] = []
     for template_name, source in template_sources.items():
-        if template_name.startswith(("chirp/", "chirpui/")):
+        if template_name.startswith("chirp/"):
             continue
         source = strip_template_comments(source)
         for match in _HX_SSE_CONNECT_OPEN.finditer(source):

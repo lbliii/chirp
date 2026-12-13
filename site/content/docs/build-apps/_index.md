@@ -52,7 +52,7 @@ Form parsing, validation, query helpers, migrations, and optional data extras.
 :::{card} UI and Extensions
 :icon: wrench
 :link: /chirp/docs/build-apps/ui-extensions/
-Shells, accessibility, Alpine, chirp-ui, islands, and tools.
+Shells, accessibility, Alpine, islands, and tools.
 :::{/card}
 
 :::{card} Request Pipeline

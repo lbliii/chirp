@@ -48,7 +48,7 @@ jobs:
       - name: Get cache hash
         id: cache
         working-directory: site
-        run: echo "hash=$(uv run bengal cache hash)" >> $GITHUB_OUTPUT
+        run: echo "hash=$(uv run --group docs bengal cache hash)" >> $GITHUB_OUTPUT
         env:
           PYTHON_GIL: "0"
 
@@ -61,7 +61,7 @@ jobs:
 
       - name: Build documentation site
         working-directory: site
-        run: uv run bengal build --environment production
+        run: uv run --group docs bengal build --environment production
         env:
           PYTHON_GIL: "0"
 

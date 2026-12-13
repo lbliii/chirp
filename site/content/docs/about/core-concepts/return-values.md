@@ -79,7 +79,7 @@ def index():
 
 The first argument is the template path (relative to your `template_dir`). Everything else becomes template context.
 
-Chirp auto-injects `current_path` (set to `request.path`) into the context when you haven't set it. ChirpUI navigation components like `sidebar_link(..., match="prefix")` then work without passing `current_path` from every handler.
+Chirp auto-injects `current_path` (set to `request.path`) into the context when you haven't set it. Compare it with each link to mark the current page.
 
 ## Fragment
 

@@ -131,7 +131,7 @@ class TestNonceCSPAllowsFrameworkScripts:
         assert "'unsafe-inline'" not in script_directive
 
 
-# --- Inline script nonce backfill (chirp-ui theme + shell runtime) ---
+# --- Inline script nonce backfill (application shell runtime) ---
 
 
 def test_nonce_inline_scripts_adds_nonce_to_bare_script():

@@ -153,29 +153,8 @@ async def test_failed_debug_freeze_excludes_all_startup_and_ingress(tmp_path):
     assert calls == ["shutdown"]
 
 
-@pytest.fixture
-def alpine_without_runtime(monkeypatch):
-    import sys
-    from types import ModuleType, SimpleNamespace
-
-    ui = ModuleType("chirp_ui")
-    monkeypatch.setattr(
-        ui,
-        "check_alpine_runtime",
-        lambda html: (
-            SimpleNamespace(factories_used=("menu",), ok=False, problems=(), missing=("menu",))
-            if html.startswith("interactive")
-            else SimpleNamespace(factories_used=())
-        ),
-        raising=False,
-    )
-    monkeypatch.setitem(sys.modules, "chirp_ui", ui)
-
-
 @pytest.mark.timeout(10)
-async def test_debug_probe_uses_one_bounded_lifespan_before_rejecting_ingress(
-    tmp_path, alpine_without_runtime, capsys
-):
+async def test_debug_probe_uses_one_bounded_lifespan_before_rejecting_ingress(tmp_path, capsys):
     import asyncio
     import threading
     from concurrent.futures import ThreadPoolExecutor
@@ -209,7 +188,9 @@ async def test_debug_probe_uses_one_bounded_lifespan_before_rejecting_ingress(
             completed_scopes.append(scope["type"])
 
     app = WrappedApp(AppConfig(debug=True, template_dir=str(tmp_path)))
-    app.set_contract_check_data("chirpui_components", ("menu",))
+    from tests.helpers.page_probe import register_probe
+
+    register_probe(app)
     calls = []
     resources = set()
     copied = []
@@ -284,18 +265,18 @@ async def test_debug_probe_uses_one_bounded_lifespan_before_rejecting_ingress(
     assert completed_scopes == ["pounce.worker.startup", "http", "pounce.worker.shutdown"]
     assert not resources
     assert not app._mutable_state.ready
-    assert "missing registration script for: menu" in capsys.readouterr().err
+    assert "rejected interactive page" in capsys.readouterr().err
 
 
-async def test_check_of_started_app_preserves_its_resources_and_readiness(
-    tmp_path, alpine_without_runtime, capsys
-):
+async def test_check_of_started_app_preserves_its_resources_and_readiness(tmp_path, capsys):
     from contextvars import ContextVar
 
     from chirp.testing import TestClient
 
     app = App(AppConfig(debug=True, skip_contract_checks=True, template_dir=str(tmp_path)))
-    app.set_contract_check_data("chirpui_components", ("menu",))
+    from tests.helpers.page_probe import register_probe
+
+    register_probe(app)
     calls = []
     resource = ContextVar("page_contents", default="offline")
     app.on_startup(lambda: calls.append("start"))
@@ -313,16 +294,18 @@ async def test_check_of_started_app_preserves_its_resources_and_readiness(
         assert app._mutable_state.ready
         assert calls == ["start", "probe"]
     assert calls == ["start", "probe", "close"]
-    assert "missing registration script for: menu" in capsys.readouterr().out
+    assert "rejected interactive page" in capsys.readouterr().out
 
 
 async def test_explicit_check_of_published_app_probes_with_normal_worker_readiness(
-    tmp_path, alpine_without_runtime, capsys
+    tmp_path, capsys
 ):
     from chirp.testing import TestClient
 
     app = App(AppConfig(debug=True, skip_contract_checks=True, template_dir=str(tmp_path)))
-    app.set_contract_check_data("chirpui_components", ("menu",))
+    from tests.helpers.page_probe import register_probe
+
+    register_probe(app)
     calls = []
     app.on_startup(lambda: calls.append("start"))
     app.on_shutdown(lambda: calls.append("close"))
@@ -337,4 +320,4 @@ async def test_explicit_check_of_published_app_probes_with_normal_worker_readine
         app.check()
     assert calls == ["start", 200, "close"]
     assert not app._mutable_state.ready
-    assert "missing registration script for: menu" in capsys.readouterr().out
+    assert "rejected interactive page" in capsys.readouterr().out

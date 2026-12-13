@@ -98,7 +98,7 @@ class TestCommandValues:
 
     def test_skips_builtin_templates(self):
         sources = {
-            "chirpui/toolbar.html": '<button command="invalid">Go</button>',
+            "chirp/components/toolbar.html": '<button command="invalid">Go</button>',
         }
         issues = check_command_values(sources)
         assert issues == []

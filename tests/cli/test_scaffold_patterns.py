@@ -17,26 +17,19 @@ from chirp.cli.templates import (
     SHELL_ITEMS_PAGE_PY,
     SHELL_LAYOUT_HTML,
     SHELL_PAGE_PY,
-    V2_APP_CHIRPUI_PY,
     V2_APP_PY,
-    V2_DASHBOARD_CHIRPUI_HTML,
     V2_DASHBOARD_HTML,
     V2_DASHBOARD_PAGE_PY,
-    V2_INDEX_CHIRPUI_HTML,
     V2_INDEX_HTML,
     V2_INDEX_PAGE_PY,
-    V2_LOGIN_CHIRPUI_HTML,
     V2_LOGIN_HTML,
     V2_LOGIN_PAGE_PY,
 )
 
 V2_PAGE_TEMPLATES = {
     "V2_INDEX_HTML": V2_INDEX_HTML,
-    "V2_INDEX_CHIRPUI_HTML": V2_INDEX_CHIRPUI_HTML,
     "V2_LOGIN_HTML": V2_LOGIN_HTML,
-    "V2_LOGIN_CHIRPUI_HTML": V2_LOGIN_CHIRPUI_HTML,
     "V2_DASHBOARD_HTML": V2_DASHBOARD_HTML,
-    "V2_DASHBOARD_CHIRPUI_HTML": V2_DASHBOARD_CHIRPUI_HTML,
 }
 
 V2_PAGE_MODULES = {
@@ -125,13 +118,6 @@ class TestAppImports:
         )
         assert "Fragment" not in V2_APP_PY, "V2_APP_PY imports Fragment but emits no fragments"
 
-    def test_v2_chirpui_has_no_bare_chirp_ui_import(self) -> None:
-        # use_chirp_ui(app) handles registration — a bare ``import chirp_ui`` is dead.
-        for line in V2_APP_CHIRPUI_PY.splitlines():
-            assert line.strip() != "import chirp_ui", (
-                "V2_APP_CHIRPUI_PY must not contain bare 'import chirp_ui'"
-            )
-
 
 class TestVersionFloors:
     """Sprint 1 invariant: version floors match the root pyproject."""
@@ -154,63 +140,6 @@ class TestVersionFloors:
         assert expected in PYPROJECT_TOML, (
             f"Scaffold PYPROJECT_TOML bengal-chirp floor must start with "
             f"{expected} (current root version is {major}.{minor}.x)"
-        )
-
-    def test_chirp_ui_floor_matches_root_ui_extra(self) -> None:
-        root = self._root_pyproject_text()
-        import re
-
-        match = re.search(r'ui\s*=\s*\[\s*"chirp-ui>=([\d.]+)"', root)
-        assert match, (
-            "Could not find chirp-ui pin in root pyproject's [project.optional-dependencies].ui"
-        )
-        expected = f'"chirp-ui>={match.group(1)}"'
-        assert expected in PYPROJECT_TOML, (
-            f"Scaffold PYPROJECT_TOML must pin {expected} to match root ui extra"
-        )
-
-
-class TestOOBShowcase:
-    """Sprint 5 invariant: chirpui dashboard teaches OOB two-target swap."""
-
-    def test_dashboard_uses_oob_import(self) -> None:
-        assert "OOB" in V2_APP_CHIRPUI_PY
-        assert "/dashboard/refresh" in V2_APP_CHIRPUI_PY
-
-    def test_dashboard_template_defines_refresh_blocks(self) -> None:
-        assert "{% block refresh_counter %}" in V2_DASHBOARD_CHIRPUI_HTML
-        assert "{% block refresh_stamp %}" in V2_DASHBOARD_CHIRPUI_HTML
-
-    def test_dashboard_uses_safe_region_for_mutation_target(self) -> None:
-        # Mutation target (hx-target=#refresh-counter) must use safe_region
-        # so htmx doesn't inherit shell-level hx-select/hx-target/hx-swap.
-        assert 'safe_region("refresh-counter")' in V2_DASHBOARD_CHIRPUI_HTML
-
-
-class TestChirpUiCspPosture:
-    """#196 invariant: the chirp-ui scaffold runs the normal Alpine build.
-
-    chirp-ui components rely on inline Alpine expressions (``x-data`` factory
-    calls, inline ``@click``/``x-show``/``:class``) which the ``@alpinejs/csp``
-    build forbids. The scaffold must therefore NOT set ``alpine_csp=True``; it
-    runs the normal build under a per-request nonce CSP (``csp_nonce_enabled``)
-    so the inline expressions keep working while the ``csp_nonce`` contract
-    stays clean.
-    """
-
-    def test_chirpui_app_does_not_request_alpine_csp_build(self) -> None:
-        assert "alpine_csp=True" not in V2_APP_CHIRPUI_PY, (
-            "chirp-ui scaffold must not set alpine_csp=True — the @alpinejs/csp "
-            "build forbids the inline Alpine expressions chirp-ui components use "
-            "(modal/dropdown/sidebar/tray), which would silently break in the "
-            "browser. Use csp_nonce_enabled=True with the normal Alpine build."
-        )
-
-    def test_chirpui_app_enables_csp_nonce(self) -> None:
-        assert "csp_nonce_enabled=True" in V2_APP_CHIRPUI_PY, (
-            "chirp-ui scaffold must set csp_nonce_enabled=True so CSPNonceMiddleware "
-            "is auto-wired and framework inline scripts carry a live nonce, keeping "
-            "the csp_nonce contract clean without 'unsafe-inline'."
         )
 
 

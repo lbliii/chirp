@@ -83,7 +83,7 @@ API reference, glossary, errors, and CLI.
 :::{card} Examples
 :icon: cube
 :link: /chirp/docs/examples/
-Runnable apps by tier — contacts, shell, Lucky Cat capstone.
+Runnable apps by tier — contacts, dashboard and Kanban.
 :::{/card}
 
 :::{card} Applied Tutorials

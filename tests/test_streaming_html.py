@@ -161,12 +161,12 @@ async def test_streaming_html_inject_wraps_streaming_response() -> None:
         is_fragment = False
         is_htmx = False
 
-    snippet = '<script data-chirp="chirpui-alpine" src="/static/chirpui-alpine.js"></script>'
+    snippet = '<script data-chirp="app-alpine" src="/static/app-alpine.js"></script>'
     mw = StreamingHTMLInject(
         snippet,
         before="</head>",
         full_page_only=True,
-        dedup_marker='data-chirp="chirpui-alpine"',
+        dedup_marker='data-chirp="app-alpine"',
     )
 
     async def next_ok(_req: object) -> StreamingResponse:
@@ -180,7 +180,7 @@ async def test_streaming_html_inject_wraps_streaming_response() -> None:
     assert isinstance(resp, StreamingResponse)
     parts: list[str] = [chunk async for chunk in resp.chunks]
     text = "".join(parts)
-    assert 'data-chirp="chirpui-alpine"' in text
+    assert 'data-chirp="app-alpine"' in text
     assert "</script></head>" in text
 
 

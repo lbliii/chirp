@@ -184,7 +184,7 @@ def check_island_mounts(template_sources: dict[str, str], *, strict: bool) -> li
     """Validate framework-agnostic island mount metadata in templates."""
     issues: list[ContractIssue] = []
     for template_name, source in template_sources.items():
-        if template_name.startswith(("chirp/", "chirpui/")):
+        if template_name.startswith("chirp/"):
             continue
         for mount in extract_island_mounts(source):
             name = mount["name"]

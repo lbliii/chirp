@@ -140,11 +140,6 @@ LANE_REGISTRY: dict[str, CapabilityLane] = {
             "search/test_browser_smoke.py",
             "standalone/returns_gallery/test_browser_smoke.py",
             "islands_swap/test_browser_smoke.py",
-            "chirpui/islands_shell/test_browser_smoke.py",
-            "chirpui/contacts_shell/test_browser_smoke.py",
-            "chirpui/llm_playground/test_browser_smoke.py",
-            "chirpui/sortable_reorder/test_browser_smoke.py",
-            "chirpui/forum_shell/test_browser_smoke.py",
             "optimistic_apply/test_browser_smoke.py",
             "standalone/orrery/test_browser_smoke.py",
             "sse_reconnect/test_browser_smoke.py",
@@ -197,30 +192,6 @@ LANE_REGISTRY: dict[str, CapabilityLane] = {
             "test_pelt/test_data_pg_gil.py::",
             "test_parallel_row_decode_overlaps_on_native_threads",
             "test_jobs_postgres.py::",
-        ),
-    ),
-    "chirp-ui-compat": CapabilityLane(
-        name="chirp-ui-compat",
-        capability="chirp-ui package (boundary + contract + compat CI wiring)",
-        install_hint="uv sync --group dev --extra ui (and pin/upgrade chirp-ui)",
-        required_selectors=(
-            "test_chirpui_boundary.py::",
-            "test_chirpui_compat_ci.py::",
-            "contracts/test_custom_checks_integration.py::",
-        ),
-        allowed_skip_reason_substrings=(
-            # Older chirp-ui matrix pins may omit the Alpine runtime asset.
-            "chirp-ui Alpine runtime not available in this version",
-        ),
-    ),
-    "chirp-ui-compat-shells": CapabilityLane(
-        name="chirp-ui-compat-shells",
-        capability="chirp-ui shell example smoke (contacts/forum/pages)",
-        install_hint="uv sync --group dev --extra ui (and pin/upgrade chirp-ui)",
-        required_selectors=(
-            "examples/chirpui/contacts_shell",
-            "examples/chirpui/forum_shell",
-            "examples/chirpui/pages_shell",
         ),
     ),
 }

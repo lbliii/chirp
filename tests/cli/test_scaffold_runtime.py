@@ -7,8 +7,6 @@ Scaffolds a project, then runs an HTTP flow in a subprocess:
 - POST /login wrong password    → 200 with "Invalid"
 - GET /dashboard unauthenticated → 302 to /login
 - GET /dashboard authenticated   → 200 with "Admin"
-- POST /dashboard/refresh (v2+chirpui only) → 200 with OOB counter + stamp
-- GET /time (v2+chirpui only) → native SSE targeting the rendered clock
 
 Complementary to ``test_scaffold_contracts.py`` (which only exercises freeze).
 """
@@ -110,7 +108,7 @@ async def main():
                 "data": tick.data,
             }
 
-        # 7. POST /dashboard/refresh — OOB two-target swap (v2+chirpui only)
+        # No demo mutation route is registered.
         csrf2 = _extract_csrf(r.text)
         refresh_cookie = _session_cookie(r) or auth_cookie
         r = await client.post(
@@ -134,13 +132,12 @@ asyncio.run(main())
 """
 
 
-@pytest.mark.parametrize("mode", ["v2", "v2_chirpui"])
-def test_v2_scaffold_runtime(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mode: str) -> None:
-    project = scaffold(tmp_path, monkeypatch, mode=mode)
+def test_v2_scaffold_runtime(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    project = scaffold(tmp_path, monkeypatch, mode="v2")
     result = run_and_parse(project, _RUNTIME_CODE)
 
     assert result.returncode == 0, (
-        f"Scaffold '{mode}' runtime subprocess failed:\n"
+        "Scaffold 'v2' runtime subprocess failed:\n"
         f"stdout: {result.stdout}\nstderr: {result.stderr}"
     )
     steps = result.payload.get("steps", {})
@@ -169,17 +166,4 @@ def test_v2_scaffold_runtime(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mo
     assert steps["dashboard_auth"]["status"] == 200
     assert steps["dashboard_auth"]["has_admin"] is True
 
-    # 7. OOB demo — only wired in chirpui variant; plain v2 returns 404
-    refresh = steps["refresh"]
-    if mode == "v2_chirpui":
-        assert refresh["status"] == 200
-        assert refresh["has_count"] is True
-        assert refresh["has_oob_stamp"] is True
-        assert steps["dashboard_auth"]["has_refresh_target"] is True
-        assert steps["dashboard_auth"]["has_clock_sink"] is True
-        assert steps["clock"]["status"] == 200
-        assert steps["clock"]["event"] is None
-        assert steps["clock"]["data"].startswith('<hx-partial hx-target="#time_block"><span>')
-        assert "Connecting..." not in steps["clock"]["data"]
-    else:
-        assert refresh["status"] == 404
+    assert steps["refresh"]["status"] == 404

@@ -45,7 +45,7 @@ def test_inventory_reports_new_unrecorded_runnable_example(monkeypatch: pytest.M
 def test_inventory_reports_duplicate_paths() -> None:
     entries = load_inventory()
 
-    with pytest.raises(InventoryError, match="duplicate example paths: chirpui/contacts_shell"):
+    with pytest.raises(InventoryError, match="duplicate example paths: standalone/accessibility"):
         validate_inventory((*entries, entries[0]))
 
 

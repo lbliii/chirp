@@ -3,7 +3,6 @@
 from pathlib import Path
 
 from chirp import App, AppConfig
-from chirp.ext.chirp_ui import use_chirp_ui
 from chirp.testing import TestClient
 
 
@@ -15,20 +14,20 @@ def _create_shell_actions_app(tmp_path: Path) -> App:
     (pages_dir / "forum" / "archived").mkdir()
 
     (pages_dir / "_layout.html").write_text(
-        '{% from "chirpui/shell_actions.html" import shell_actions_bar %}'
+        '{% from "chirp/macros/shell_actions.html" import shell_actions_bar %}'
         '{% set shell_actions_target = shell_actions.target if shell_actions is defined and shell_actions else "chirp-shell-actions" %}'
-        '<div class="chirpui-app-shell">'
-        '<header class="chirpui-app-shell__topbar">'
-        '<a href="/" class="chirpui-app-shell__brand">Forum</a>'
-        '<div class="chirpui-app-shell__topbar-center"><span>Forum</span></div>'
-        '<div class="chirpui-app-shell__topbar-end">'
-        '<div id="{{ shell_actions_target }}" class="chirpui-app-shell__shell-actions">'
+        '<div class="app-shell">'
+        '<header class="app-shell__topbar">'
+        '<a href="/" class="app-shell__brand">Forum</a>'
+        '<div class="app-shell__topbar-center"><span>Forum</span></div>'
+        '<div class="app-shell__topbar-end">'
+        '<div id="{{ shell_actions_target }}" class="app-shell__shell-actions">'
         "{% if shell_actions is defined %}{{ shell_actions_bar(shell_actions) }}{% end %}"
         "</div>"
         "</div>"
         "</header>"
-        '<aside class="chirpui-app-shell__sidebar"><nav>Sidebar</nav></aside>'
-        '<main id="main" class="chirpui-app-shell__main">'
+        '<aside class="app-shell__sidebar"><nav>Sidebar</nav></aside>'
+        '<main id="main" class="app-shell__main">'
         "{% block content %}{% end %}"
         "</main>"
         "</div>",
@@ -131,7 +130,6 @@ def handler() -> Page:
     )
 
     app = App(AppConfig(template_dir=str(pages_dir), debug=True, skip_contract_checks=True))
-    use_chirp_ui(app)
     app.mount_pages(str(pages_dir))
     return app
 

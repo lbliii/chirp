@@ -50,7 +50,7 @@ body:
       description: Failing test name, example path, or step-by-step repro.
       placeholder: |
         1. `uv run pytest tests/... -k ...`
-        2. Or: boosted navigation in `examples/chirpui/forum_shell` with ...
+        2. Or: boosted navigation in `a generated `--shell` project` with ...
     validations:
       required: true
 

@@ -221,7 +221,7 @@ def check_duplicate_static_ids(template_sources: dict[str, str]) -> list[Contrac
     """Warn when a template repeats the same static ``id="..."`` value."""
     issues: list[ContractIssue] = []
     for template_name, source in template_sources.items():
-        if template_name.startswith(("chirp/", "chirpui/")):
+        if template_name.startswith("chirp/"):
             continue
         seen: set[str] = set()
         for dup_id, count in _duplicate_ids_in_source(source):
@@ -254,7 +254,7 @@ def check_oob_fragment_producers(
 
     issues: list[ContractIssue] = []
     for template_name, source in template_sources.items():
-        if template_name.startswith(("chirp/", "chirpui/")):
+        if template_name.startswith("chirp/"):
             continue
         for block_name in _extract_oob_fragment_blocks(source):
             if block_name in produced_blocks:

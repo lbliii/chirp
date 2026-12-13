@@ -115,7 +115,7 @@ def check_template_stream_client_shape(
     issues: list[ContractIssue] = []
 
     for template_name, source in template_sources.items():
-        if template_name.startswith(("chirp/", "chirpui/")):
+        if template_name.startswith("chirp/"):
             continue
         for url, target_id in _iter_htmx_targeted_mutations(source):
             route_match = find_matching_route(url, static_routes, parametric_routes)

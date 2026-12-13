@@ -42,25 +42,16 @@ async def test_cold_contract_probe_keeps_the_serving_audit_sink(
 ):
     import asyncio
     import logging
-    import sys
     from threading import Event
-    from types import SimpleNamespace
 
     ready, finish = Event(), Event()
     caplog.set_level(logging.INFO, logger="chirp")
     events: list[SecurityEvent] = []
     serving = App(AppConfig(template_dir=None, audit_sink="custom"))
     inspected = App(AppConfig(template_dir=None, debug=implicit_debug, audit_sink=probe_sink))
-    inspected.set_contract_check_data("chirpui_components", ("menu",))
-    monkeypatch.setitem(
-        sys.modules,
-        "chirp_ui",
-        SimpleNamespace(
-            check_alpine_runtime=lambda _: SimpleNamespace(
-                factories_used=("menu",), ok=True, problems=()
-            )
-        ),
-    )
+    from tests.helpers.page_probe import register_probe
+
+    register_probe(inspected, [])
 
     @serving.route("/audit/{stage}")
     def observe(stage: str):

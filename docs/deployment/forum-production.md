@@ -84,8 +84,7 @@ Prefer returning the narrowest correct Chirp return type:
 - `EventStream` only for post-load live updates, not initial page rendering.
 
 If page navigation uses a persistent app shell, declare the layout outlet with
-`{# outlet: main #}` or rely on `use_chirp_ui(app)` with
-`chirpui/app_shell_layout.html`. The response must include the selector targeted
+`{# outlet: main #}`. The response must include the selector targeted
 by inherited `hx-select`, usually `#page-content`.
 
 ## Railway Notes

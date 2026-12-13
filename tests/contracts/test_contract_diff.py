@@ -109,7 +109,7 @@ def test_markdown_comment_lists_added_errors() -> None:
         },
     )
     body = diff.markdown_comment(
-        app="examples.chirpui.forum_shell.app:app",
+        app="examples.standalone.contacts.app:app",
         base_ref="origin/main",
     )
     assert "<!-- chirp-contract-diff -->" in body
@@ -119,14 +119,13 @@ def test_markdown_comment_lists_added_errors() -> None:
 
 @pytest.mark.issue(344)
 def test_forum_shell_baseline_roundtrip(tmp_path: Path) -> None:
-    pytest.importorskip("chirp_ui")
     import importlib.util
     import sys
 
     from chirp.contracts import check_hypermedia_surface
 
     app_path = (
-        Path(__file__).resolve().parents[2] / "examples" / "chirpui" / "forum_shell" / "app.py"
+        Path(__file__).resolve().parents[2] / "examples" / "standalone" / "contacts" / "app.py"
     )
     spec = importlib.util.spec_from_file_location("forum_shell_app", app_path)
     assert spec is not None

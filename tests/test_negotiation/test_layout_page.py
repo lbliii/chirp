@@ -11,13 +11,13 @@ from chirp.http.request import Request
 from chirp.pages.shell_actions import ShellAction, ShellActions, ShellActionZone
 from chirp.server.negotiation import negotiate
 from chirp.templating.integration import create_environment
-from chirp.templating.returns import LayoutPage, LayoutSuspense, Suspense, Template
+from chirp.templating.returns import LayoutPage, LayoutSuspense, Suspense
 
 
 class TestLayoutPageSlotContext:
     """Integration test: page vars in nested macro slots via LayoutPage negotiation.
 
-    Mirrors a skills page pattern: container → stack → form from chirpui-style
+    Mirrors a skills page pattern: container → stack → form from application
     templates. If selected_tags/all_tags are undefined in the form slot,
     negotiation would raise UndefinedError. This test ensures the full
     Chirp negotiation path (LayoutPage, render_block, FileSystemLoader)
@@ -128,70 +128,6 @@ class TestLayoutPageSlotContext:
 
         assert 'id="chirp-shell-actions"' in result.text
         assert 'hx-swap-oob="innerHTML"></div>' in result.text
-
-    def test_template_extending_chirpui_app_shell_layout_renders(
-        self,
-        tmp_path: Path,
-    ) -> None:
-        pytest.importorskip("chirp_ui")
-        from chirp import App
-        from chirp.ext.chirp_ui import use_chirp_ui
-
-        (tmp_path / "page.html").write_text(
-            '{% extends "chirpui/app_shell_layout.html" %}'
-            "{% block brand %}Shell App{% end %}"
-            "{% block sidebar %}"
-            '{% from "chirpui/sidebar.html" import sidebar, sidebar_link, sidebar_section %}'
-            "{% call sidebar() %}"
-            '{% call sidebar_section("Main") %}'
-            '{{ sidebar_link("/", "Home") }}'
-            "{% end %}"
-            "{% end %}"
-            "{% end %}"
-            "{% block content %}<div>Hello shell</div>{% end %}",
-            encoding="utf-8",
-        )
-        app = App(AppConfig(template_dir=tmp_path, skip_contract_checks=True))
-        use_chirp_ui(app)
-        app.template_global("csrf_token")(lambda: "test-csrf")
-        app.freeze()
-        env = app._runtime_state.kida_env
-        assert env is not None
-
-        result = negotiate(Template("page.html"), kida_env=env)
-
-        assert result.status == 200
-        assert "Shell App" in result.text
-        assert "Hello shell" in result.text
-        assert 'class="chirpui-app-shell' in result.text
-
-    def test_template_extending_chirpui_app_shell_layout_keeps_collapsible_override(
-        self,
-        tmp_path: Path,
-    ) -> None:
-        pytest.importorskip("chirp_ui")
-        from chirp import App
-        from chirp.ext.chirp_ui import use_chirp_ui
-
-        (tmp_path / "page.html").write_text(
-            '{% extends "chirpui/app_shell_layout.html" %}'
-            "{% block sidebar_collapsible %}true{% end %}"
-            "{% block brand %}Shell App{% end %}"
-            "{% block content %}<div>Hello shell</div>{% end %}",
-            encoding="utf-8",
-        )
-        app = App(AppConfig(template_dir=tmp_path, skip_contract_checks=True))
-        use_chirp_ui(app)
-        app.template_global("csrf_token")(lambda: "test-csrf")
-        app.freeze()
-        env = app._runtime_state.kida_env
-        assert env is not None
-
-        result = negotiate(Template("page.html"), kida_env=env)
-
-        assert result.status == 200
-        assert "chirpui-app-shell" in result.text
-        assert "Hello shell" in result.text
 
     @pytest.mark.asyncio
     async def test_layout_suspense_boosted_navigation_appends_shell_actions_oob(

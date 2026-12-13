@@ -3,9 +3,7 @@
 Each scaffold test runs in two phases:
 
 1. **Scaffold in-process**: ``chirp.cli.main(["new", ...])`` writes template
-   files into a tmp dir. Default modes are package-presence-independent;
-   ``mode="v2_chirpui"`` passes ``--with-chirpui`` for the explicit
-   compatibility scaffold.
+   files into a tmp dir. All modes are independent of installed UI packages.
 2. **Evaluate out-of-process**: a fresh Python subprocess imports the
    generated ``app.py``, freezes it, and emits JSON on stdout. Running in
    a subprocess isolates us from state that ``App()`` registers at module
@@ -26,7 +24,7 @@ from typing import Any
 import pytest
 
 DESKTOP_SCAFFOLD_MODES = ["desktop", "desktop_ai", "desktop_stream"]
-SCAFFOLD_MODES = ["minimal", "sse", "shell", "v2", "v2_chirpui", *DESKTOP_SCAFFOLD_MODES]
+SCAFFOLD_MODES = ["minimal", "sse", "shell", "v2", *DESKTOP_SCAFFOLD_MODES]
 DEPLOYABLE_SCAFFOLD_MODES = [*SCAFFOLD_MODES, "stream", "ai"]
 
 
@@ -41,10 +39,6 @@ def _mode_args(mode: str) -> list[str]:
         return ["--stream"]
     if mode == "ai":
         return ["--ai"]
-    if mode == "v2_chirpui":
-        return ["--with-chirpui"]
-    if mode == "shell_chirpui":
-        return ["--shell", "--with-chirpui"]
     if mode == "skill":
         return ["--skill"]
     if mode == "desktop":
@@ -53,19 +47,11 @@ def _mode_args(mode: str) -> list[str]:
         return ["--desktop", "--ai"]
     if mode == "desktop_stream":
         return ["--desktop", "--stream"]
-    if mode == "ui":
-        return ["--with-chirpui"]
-    if mode == "shell_ui":
-        return ["--shell", "--with-chirpui"]
     return []
 
 
 def scaffold(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, mode: str) -> Path:
-    """Write a scaffold project into ``tmp_path/project`` and return its path.
-
-    ``mode="v2"`` always emits the app-owned scaffold. ``mode="v2_chirpui"``
-    explicitly requests the compatibility scaffold.
-    """
+    """Write a scaffold project into ``tmp_path/project`` and return its path."""
     from chirp.cli import main
 
     monkeypatch.chdir(tmp_path)

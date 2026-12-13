@@ -75,7 +75,6 @@ _FLAGS = {
         "--shell",
         "--ai",
         "--desktop",
-        "--with-chirpui",
     ),
     "run": (
         "--host",

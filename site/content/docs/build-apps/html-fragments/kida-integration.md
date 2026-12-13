@@ -77,11 +77,7 @@ a block is unregistered. Reach for the public API; don't go looking for a
 constant to patch.
 :::
 
-ChirpUI registers three regions for you when you load its app shell —
-`breadcrumbs_oob`, `sidebar_oob`, and `title_oob`, mapped to
-`chirpui-topbar-breadcrumbs`, `chirpui-sidebar-nav`, and
-`chirpui-document-title`. See [[docs/build-apps/ui-extensions/app-shell|App
-Shells]] for regions in practice.
+Declare OOB targets explicitly. See [[docs/build-apps/ui-extensions/app-shell|App shells]].
 
 ## Why regions beat plain blocks
 
@@ -95,8 +91,7 @@ so you don't duplicate the markup:
   region self-contained; the same defaults apply whether it renders as a slot or
   as an OOB update.
 
-The `examples/chirpui/shell_oob` reference layout defines and calls a region in
-one place:
+Define and call a region in the same layout:
 
 ```html
 {% region breadcrumbs_oob(breadcrumb_items=[{"label":"Home","href":"/"}]) %}
@@ -104,7 +99,6 @@ one place:
 {% end %}
 ```
 
-*Source: [`examples/chirpui/shell_oob/pages/_layout.html`](https://github.com/lbliii/chirp/blob/main/examples/chirpui/shell_oob/pages/_layout.html).*
 
 ```html
 {% call app_shell(brand="Settings Console", sidebar_collapsible=true, brand_boost=true) %}
@@ -113,7 +107,6 @@ one place:
   {% end %}
 ```
 
-*Source: [`examples/chirpui/shell_oob/pages/_layout.html`](https://github.com/lbliii/chirp/blob/main/examples/chirpui/shell_oob/pages/_layout.html).*
 
 ## Migrate a block to a region
 

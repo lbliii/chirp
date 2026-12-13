@@ -45,7 +45,7 @@ class SwapResolution:
 
 
 # Shell outlets whose boosted GET responses are full documents: swap into the
-# outer target but select the inner content wrapper (chirp-ui shell_outlet contract).
+# outer target but select the inner content wrapper (shell_outlet contract).
 _SHELL_OUTLET_CONTENT_SELECT: dict[str, str] = {
     "main": "page-content",
 }

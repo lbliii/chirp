@@ -42,10 +42,8 @@ EXPECTED_PROFILE_IDS = frozenset(
         "extra-ai",
         "extra-ai-bedrock",
         "extra-markdown",
-        "extra-ui",
         "extra-config",
         "extra-redis",
-        "chirp-ui-compat",
     }
 )
 
@@ -128,7 +126,7 @@ def test_maintained_docs_surface_points_at_command_and_workflow() -> None:
     assert "install-smoke" in docs
     assert "scripts/install_smoke.py" in docs
     assert "#910" in docs or "issue 910" in docs.lower()
-    for profile_id in ("minimal", "dev", "extra-redis", "chirp-ui-compat"):
+    for profile_id in ("minimal", "dev", "extra-redis"):
         assert f"`{profile_id}`" in docs
 
 

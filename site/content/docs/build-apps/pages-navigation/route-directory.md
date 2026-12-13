@@ -5,7 +5,7 @@ draft: false
 weight: 30
 lang: en
 type: doc
-tags: [routing, app-shell, golden-path, chirp-ui]
+tags: [routing, app-shell, golden-path]
 keywords: [route directory, _meta.py, sections, app-shell, golden path]
 category: guide
 ---

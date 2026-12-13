@@ -22,8 +22,6 @@ from tests.cli.conftest import _mode_args, run_in_scaffold
         "ai",
         "skill",
         "v2",
-        "ui",
-        "shell_ui",
         "desktop",
         "desktop_ai",
         "desktop_stream",
@@ -31,7 +29,6 @@ from tests.cli.conftest import _mode_args, run_in_scaffold
 )
 def test_generated_metadata_declares_existing_files(tmp_path: Path, monkeypatch, profile: str):
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr("chirp.cli._new._has_chirpui", lambda: True)
     main(["new", "project", *_mode_args(profile)])
     project = tmp_path / "project"
     metadata = tomllib.loads((project / "pyproject.toml").read_text())
@@ -54,11 +51,10 @@ def test_generated_metadata_declares_existing_files(tmp_path: Path, monkeypatch,
     dependency = metadata["project"]["dependencies"][0]
     assert dependency.endswith(">=0.14.0,<0.15")
     assert "sessions" in dependency
-    if profile in ("v2", "ui"):
+    if profile == "v2":
         assert "auth" in dependency
         assert "forms" in dependency
-    if profile in ("ui", "shell_ui"):
-        assert "ui" in dependency
+    assert "ui" not in dependency
     build = metadata["tool"]["setuptools"]
     assert build["packages"] == []
     assert "app" in build["py-modules"]
@@ -181,12 +177,9 @@ def test_generated_wheel_contains_modules_and_assets(tmp_path: Path, monkeypatch
 
 
 @pytest.mark.issue(1060)
-@pytest.mark.parametrize("with_ui", [False, True])
-def test_shell_scaffold_renders_page_context(tmp_path: Path, monkeypatch, with_ui: bool):
-    if with_ui:
-        pytest.importorskip("chirp_ui")
+def test_shell_scaffold_renders_page_context(tmp_path: Path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    main(["new", "project", "--shell", *(["--with-chirpui"] if with_ui else [])])
+    main(["new", "project", "--shell"])
     result = run_in_scaffold(
         tmp_path / "project",
         """import asyncio

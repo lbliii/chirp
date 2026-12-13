@@ -33,8 +33,6 @@ Typed route returns turn the same named template blocks into full pages, htmx
 fragments, streaming HTML, and live SSE updates. `chirp check` catches broken
 routes, blocks, and targets before users do.
 
-![An active weaverbird weaving one template into page, fragment, streaming, and live-update surfaces.](/assets/images/chirp-hypermedia-weaver-hero.webp)
-
 ```python
 from chirp import App, Page, Request
 

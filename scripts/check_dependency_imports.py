@@ -10,9 +10,7 @@ from importlib.util import resolve_name
 from pathlib import Path
 from typing import NoReturn
 
-FIRST_PARTY_PACKAGES = frozenset(
-    {"bengal", "chirp_ui", "kida", "milo", "patitas", "pounce", "rosettes"}
-)
+FIRST_PARTY_PACKAGES = frozenset({"bengal", "kida", "milo", "patitas", "pounce", "rosettes"})
 
 
 def _literal_string_argument(call: ast.Call, position: int, name: str) -> str | None:

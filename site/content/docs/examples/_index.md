@@ -16,87 +16,21 @@ cascade:
 
 ## Canonical Examples
 
-Every example here is a runnable Chirp app you can copy from. Each one isolates
-one part of the framework surface — [[docs/about/core-concepts/return-values|return types]],
-htmx fragments, Suspense, SSE, or the chirp-ui app shell — so you can see the
-idiomatic pattern in working code.
-
-New to Chirp? [[docs/get-started/learning-path|Follow the learning path]], then work the
-**tiers below in order**.
+Run an example from the repository root with `PYTHONPATH=src python examples/standalone/contacts/app.py`. Each app owns its templates and static assets.
 
 ## Learning path
 
-| Tier | Example | Teaches |
-|------|---------|---------|
-| **1 — Basics** | [[docs/examples/contacts|Contacts]] (standalone) | Routes, forms, `Page` / `Fragment`, OOB |
-| **2 — App shell** | [[docs/examples/contacts-shell|Contacts shell]] | ChirpUI shell, `_actions.py`, boosted nav |
-| **3 — Capstone** | [[docs/examples/lucky-cat|Lucky Cat]] | Signals, Suspense, SSE, OOB, secure stack |
+| Start with | What to look for |
+| --- | --- |
+| [[docs/examples/contacts|Contacts]] | An editable record and its fragment response |
+| [[docs/examples/returns-gallery|Returns gallery]] | How a handler chooses a response |
+| [[docs/examples/suspense-dashboard|Suspense dashboard]] | First paint and deferred panels |
+| [[docs/examples/sse|Server-sent events]] | Updates after a page loads |
+| [[docs/examples/llm-minimal|LLM minimal]] | Streaming tokens without a remote service |
+| [[docs/tutorials/full-application-journey|Full application journey]] | Persisted mutations, forms, Kanban and export |
 
-**Tier 3 live demo:** [luckycat-production.up.railway.app](https://luckycat-production.up.railway.app)
+For persistent navigation, generate `chirp new project --shell` and follow [[docs/build-apps/ui-extensions/app-shell|App shells]]. [Browse all runnable examples](https://github.com/lbliii/chirp/tree/main/examples/standalone).
 
-:::{cards}
-:columns: 2
-:gap: medium
+## Maintaining an older app
 
-:::{card} Contacts
-:icon: users
-:link: /chirp/docs/examples/contacts/
-:description: Tier 1 — plain htmx CRUD with validation and OOB swaps
-The baseline app for forms, inline edit, search, and fragment updates.
-:::{/card}
-
-:::{card} Returns Gallery
-:icon: layers
-:link: /chirp/docs/examples/returns-gallery/
-:description: Tier 1 — every Chirp response type on one page
-Learn when to use `Template`, `Page`, `Fragment`, `OOB`, `Suspense`, `Stream`, and `EventStream`.
-:::{/card}
-
-:::{card} SSE
-:icon: network
-:link: /chirp/docs/examples/sse/
-:description: Tier 1 — minimal Server-Sent Events
-The smallest post-load update channel example.
-:::{/card}
-
-:::{card} Suspense Dashboard
-:icon: zap
-:link: /chirp/docs/examples/suspense-dashboard/
-:description: Tier 1 — shell-first initial render with deferred blocks
-Skeleton placeholders resolve into OOB swaps as async data finishes.
-:::{/card}
-
-:::{card} Contacts Shell
-:icon: users
-:link: /chirp/docs/examples/contacts-shell/
-:description: Tier 2 — CRUD with chirp-ui app shell and boosted nav
-Full CRUD app with app shell, boosted navigation, and fragment swaps.
-:::{/card}
-
-:::{card} Kanban Shell
-:icon: sidebar
-:link: /chirp/docs/examples/kanban-shell/
-:description: Tier 2 — drag-and-drop board with OOB and SSE
-Real-time board with multi-fragment updates and SSE live sync.
-:::{/card}
-
-:::{card} Lucky Cat
-:icon: rocket
-:link: /chirp/docs/examples/lucky-cat/
-:description: Tier 3 capstone — simulated trading floor · live demo
-Signals, Suspense, SSE, OOB, and auth on one app shell. Complete tiers 1–2 first.
-:::{/card}
-
-:::{card} RAG Demo
-:icon: sparkle
-:link: /chirp/docs/examples/rag-demo/
-:description: Tier 3 — streaming AI Q&A with cited sources
-Fragments, SSE, and free-threading — after you know the return-type model.
-:::{/card}
-
-:::{/cards}
-
-:::{tip} Running an example
-Run examples from the repository root with `PYTHONPATH=src` so they use the
-checkout you are reading — for example `PYTHONPATH=src python examples/chirpui/pages_shell/app.py`.
-:::
+[[docs/build-apps/ui-extensions/chirp-ui|Migration guide]] · [[docs/examples/contacts-shell|Contacts shell]] · [[docs/examples/kanban-shell|Kanban shell]] · [[docs/examples/lucky-cat|Lucky Cat]] · [[docs/examples/rag-demo|RAG demo]]

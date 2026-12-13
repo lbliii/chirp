@@ -7,7 +7,7 @@ Usage (CI)::
 
     GITHUB_TOKEN=... GITHUB_REPOSITORY=owner/repo PR_NUMBER=42 \\
         python scripts/contract_diff_pr_comment.py \\
-        --app examples.chirpui.forum_shell.app:app \\
+        --app examples.standalone.contacts.app:app \\
         --base origin/main
 """
 
