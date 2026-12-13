@@ -13,7 +13,7 @@ category: tutorial
 This journey answers a practical question: how do Chirp's individual
 hypermedia primitives compose into a real application?
 
-It uses five maintained examples instead of inventing another showcase. Each
+It uses four maintained examples. Each
 stage isolates one new pressure; Kanban combines forms and live updates. The
 examples remain separate applications so you can read and test each concern
 without carrying tutorial-only code into the next one.
@@ -74,7 +74,7 @@ Run the Kanban app in debug mode and open DevTools with `Ctrl+Shift+D`. Compare 
 | 1 | [`standalone/todo`](https://github.com/lbliii/chirp/tree/main/examples/standalone/todo) | SQLite migrations and typed queries; one template negotiates full-page and named-block responses; CSRF, validation, htmx fragments, and a plain-POST redirect | `uv run pytest examples/standalone/todo -q` |
 | 2 | `examples/standalone/kanban` | Forms, authentication and out-of-band updates | `uv run pytest examples/standalone/kanban -q` |
 | 3 | [`standalone/dashboard_live`](https://github.com/lbliii/chirp/tree/main/examples/standalone/dashboard_live) | SQLite-backed Suspense followed by post-load `EventStream` fragments | `uv run pytest examples/standalone/dashboard_live -q` |
-| 5 | [`standalone/freeze_site`](https://github.com/lbliii/chirp/tree/main/examples/standalone/freeze_site) | Optional static projection for routes whose output does not require live state | `uv run pytest examples/standalone/freeze_site -q` |
+| 4 | [`standalone/freeze_site`](https://github.com/lbliii/chirp/tree/main/examples/standalone/freeze_site) | Optional static projection for routes whose output does not require live state | `uv run pytest examples/standalone/freeze_site -q` |
 
 Run the focused journey suite at any point:
 

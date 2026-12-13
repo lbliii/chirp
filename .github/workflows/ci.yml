@@ -113,7 +113,7 @@ jobs:
           PYTHON_GIL: "0"
         run: uv run --locked --no-sources --with plume-pages==0.1.0 python tests/check_stack_recovery.py
 
-  # Real-browser smoke for the Lucky Cat shell (issue #286). Playwright needs
+  # Browser checks for WebMCP, query tools, CORS and accessibility. Playwright needs
   # Chromium system deps that we install via `playwright install --with-deps`;
   # isolated here so the main free-threaded test job stays lean.
   browser-smoke:
