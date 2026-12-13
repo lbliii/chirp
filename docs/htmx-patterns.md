@@ -42,7 +42,6 @@ to prevent double-submits.
 **htmx ref:** [hx-indicator](https://htmx.org/attributes/hx-indicator/),
 [hx-disabled-elt](https://htmx.org/attributes/hx-disabled-elt/)
 
-**Chirp example:** `examples/chirpui/kanban_shell/pages/page.html`
 
 ---
 
@@ -94,7 +93,6 @@ form is submitted.
 
 **htmx ref:** [hx-sync](https://htmx.org/attributes/hx-sync/)
 
-**Chirp example:** `examples/chirpui/kanban_shell/pages/components/_task_card.html`
 
 ---
 
@@ -103,7 +101,7 @@ form is submitted.
 Convert standard links and forms into AJAX-powered navigation with a
 single attribute.
 
-**App shell (ChirpUI):** `app_shell_layout.html` uses `hx-boost="true"`,
+**Generated shell.** The root layout uses `hx-boost="true"`,
 `hx-target="#main"`, `hx-swap="innerHTML"`, and `hx-select="#page-content"` on
 `<main id="main">` with a `#page-content` wrapper inside. All links inside inherit SPA navigation automatically.
 
@@ -115,9 +113,9 @@ selection is missing. For htmx 2 boosted requests, Chirp also emits
 `HX-Reselect: *` as a runtime backstop so a stale inherited selector cannot
 empty the outlet; htmx 4 explicit partial requests keep their normal response.
 
-**App shell (standalone, no chirp-ui):** use `hx-swap="outerHTML"` and `hx-select="#main"` on the same element you target for a full-main swap.
+**App shell (custom layout):** use `hx-swap="outerHTML"` and `hx-select="#main"` on the same element you target for a full-main swap.
 
-**Standalone (no chirp-ui):**
+**Standalone:**
 
 ```html
 <body>
@@ -158,7 +156,6 @@ async def step1(request: Request):
 
 **htmx ref:** [hx-boost](https://htmx.org/attributes/hx-boost/)
 
-**Chirp example:** `examples/chirpui/contacts_shell/`, `examples/chirpui/pages_shell/`
 
 ---
 
@@ -192,7 +189,6 @@ async def register(request: Request):
 
 **htmx ref:** [hx-validate](https://htmx.org/attributes/hx-validate/)
 
-**Chirp example:** `examples/chirpui/contacts_shell/pages/contacts/page.html`
 
 ---
 
@@ -248,7 +244,6 @@ async def add_contact(form: ContactForm):
 return FormAction("/dashboard")
 ```
 
-**Chirp example:** `examples/chirpui/contacts_shell/app.py`, `examples/chirpui/kanban_shell/app.py`
 
 ---
 
@@ -310,13 +305,12 @@ is more flexible (server doesn't need to know about the htmx swap).
 **htmx ref:** [hx-select](https://htmx.org/attributes/hx-select/),
 [hx-select-oob](https://htmx.org/attributes/hx-select-oob/)
 
-**Chirp example:** `examples/chirpui/sortable_reorder/pages/page.html`
 
 ---
 
-## 6b. ChirpUI app shell — lazy `hx-get` inside `#main`
+## 6b. generated shell — lazy `hx-get` inside `#main`
 
-Apps using `chirpui/app_shell_layout.html` put page scroll on `<main id="main">`
+Apps using `chirp/layouts/shell.html` put page scroll on `<main id="main">`
 (`overflow-y: auto`), not on `window`. This matters for any content that should
 load on demand when the user scrolls it into view — dashboard widgets, analytics
 charts, long tables below the fold, etc.
@@ -335,7 +329,7 @@ visible), prefer **`intersect`** with an explicit root, not **`revealed`**:
 ```
 
 **Why not `revealed`?** htmx 2.x `revealed` uses a window-level "scrolled into
-view" check. In the ChirpUI app shell, `<main id="main">` is the scrollport
+view" check. In the generated shell, `<main id="main">` is the scrollport
 (it has `overflow-y: auto`), so content that scrolls only inside `#main` may
 never satisfy `revealed`. **`intersect`** uses `IntersectionObserver` with
 `root: #main`, which correctly tracks the real scroll container.
@@ -389,10 +383,7 @@ stable pattern.
 <a href="/page" hx-swap="innerHTML transition:true">Link</a>
 ```
 
-When using `app_shell_layout.html`, `chirpui-transitions.css` applies
-`view-transition-name: page-content` to `#main` automatically and suppresses
-root transitions. For apps with OOB swaps inside `#main`, scope the name
-to nav-only content instead:
+For apps with OOB swaps inside `#main`, scope the transition name to navigation content:
 
 ```css
 /* OOB apps: scope to nav-only content, never parents of OOB targets */
@@ -401,7 +392,6 @@ to nav-only content instead:
 
 **htmx ref:** [View Transitions](https://htmx.org/docs/#view-transitions)
 
-**Chirp example:** `examples/chirpui/islands_shell/pages/page.html`
 
 ---
 
@@ -453,7 +443,6 @@ Send additional parameters without hidden inputs.
 
 **htmx ref:** [hx-vals](https://htmx.org/attributes/hx-vals/)
 
-**Chirp example:** `examples/chirpui/kanban_shell/pages/page.html`
 
 ---
 
@@ -509,5 +498,3 @@ htmx.ajax('GET', '/pokemon?page=2', {
 For scroll-triggered loading, prefer `hx-trigger="revealed"` instead.
 
 **htmx ref:** [htmx API](https://htmx.org/api/)
-
-**Chirp example:** `examples/chirpui/kanban_shell/pages/page.html`

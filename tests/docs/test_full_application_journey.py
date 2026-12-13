@@ -30,18 +30,8 @@ REQUIRED_CAPABILITIES = {
         "no-js",
         "security",
     },
-    "chirpui/kanban_shell": {"app-shell", "csrf", "forms", "fragments", "oob", "sse"},
+    "standalone/kanban": {"auth", "csrf", "forms", "fragments", "oob", "sse"},
     "standalone/dashboard_live": {"data", "fragments", "sse", "suspense"},
-    "chirpui/lucky_cat": {
-        "app-shell",
-        "csrf",
-        "data",
-        "forms",
-        "mutations",
-        "oob",
-        "sse",
-        "suspense",
-    },
     "standalone/freeze_site": {"freeze", "pages"},
 }
 
@@ -51,19 +41,14 @@ BEHAVIOR_PROOFS = {
         "test_index_fragment",
         "test_plain_add_redirects_after_persisting",
     },
-    "examples/chirpui/kanban_shell/test_app.py": {
-        "test_index_boosted_fragment_keeps_page_content_contract",
+    "examples/standalone/kanban/test_app.py": {
+        "test_index_fragment",
         "test_add_returns_oob",
         "test_sse_includes_oob_swaps",
     },
     "examples/standalone/dashboard_live/test_app.py": {
         "test_index_has_seeded_data",
         "test_receives_events",
-    },
-    "examples/chirpui/lucky_cat/test_app.py": {
-        "test_app_check_passes",
-        "test_plain_post_redirects",
-        "test_deferred_panels_swap_to_existing_dom_ids",
     },
     "examples/standalone/freeze_site/test_app.py": {
         "test_home_page_renders_with_layout",
@@ -154,9 +139,9 @@ def test_compiler_product_story_is_aligned_and_source_backed() -> None:
     assert "## Five-minute compiler proof" in journey
     assert "test_plain_add_redirects_after_persisting" in journey
     assert "test_empty_text_returns_422" in journey
-    assert "test_index_boosted_fragment_keeps_page_content_contract" in journey
+    assert "test_index_fragment" in journey
     assert "test_sse_includes_oob_swaps" in journey
     assert "test_program_compiles_stable_route_template_block_target_graph" in journey
     assert "test_same_route_has_distinct_normal_boosted_and_targeted_observations" in journey
-    assert "chirp check examples.chirpui.kanban_shell.app:app" in journey
+    assert "chirp check examples.standalone.kanban.app:app" in journey
     assert "PYTHONPATH=src:. uv run chirp freeze examples.standalone.freeze_site.app:app" in journey

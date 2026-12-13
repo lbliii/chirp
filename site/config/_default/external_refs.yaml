@@ -38,7 +38,7 @@ external_refs:
 
   lucky_cat:
     url: "https://luckycat-production.up.railway.app"
-    description: "Lucky Cat — tier 3 ChirpUI capstone (simulated trading floor)"
+    description: "Lucky Cat — archived demo (simulated trading floor)"
 
   pep703:
     url: "https://peps.python.org/pep-0703/"

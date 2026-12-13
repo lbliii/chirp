@@ -158,7 +158,6 @@ def test_contract_category_reference_matches_representative_source_severities() 
         "boundary",
         "live_block_unreachable_route",
         "debug_wiring",
-        "chirpui_runtime",
         "command",
         "commandfor",
         "fragment",

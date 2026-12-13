@@ -425,9 +425,7 @@ class App:
         """Override the HTML renderer used for shell-actions OOB transport.
 
         The OOB target id and wrap contract stay fixed (``chirp-shell-actions``).
-        Call during setup. ``use_chirp_ui`` registers the chirp-ui adapter so
-        existing shells keep their visual controls while core Chirp stays
-        UI-neutral by default.
+        Call during setup to supply an application template and block.
         """
         from chirp.shell_actions import ShellActionsRenderer
 

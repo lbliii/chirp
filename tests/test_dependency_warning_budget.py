@@ -13,7 +13,6 @@ from pathlib import Path
 import pytest
 
 from scripts.dependency_warning_budget import (
-    COMPAT_PROFILES,
     DEFAULT_BUDGET,
     REPO_ROOT,
     ObservedWarning,
@@ -22,8 +21,6 @@ from scripts.dependency_warning_budget import (
     is_framework_filename,
     load_budget,
     main,
-    parse_budget,
-    resolve_active_profile,
 )
 
 pytestmark = pytest.mark.issue(918)
@@ -164,44 +161,6 @@ def test_allowed_warning_passes(tmp_path: Path) -> None:
     )
 
 
-def test_optional_compat_warning_stays_out_of_the_core_summary() -> None:
-    allowances, errors = parse_budget(
-        _allowance_toml(
-            message="chirp-ui compat shim",
-            profile="chirp-ui-compat",
-            source="chirp_ui.filters.deprecate_param",
-        )
-    )
-    warning = _warning(
-        "chirp-ui compat shim",
-        filename="/opt/site-packages/chirp_ui/filters.py",
-        category="ChirpUIDeprecationWarning",
-        category_module="chirp_ui.validation",
-        names=(
-            "ChirpUIDeprecationWarning",
-            "ChirpUIWarning",
-            "UserWarning",
-            "DeprecationWarning",
-            "Warning",
-        ),
-    )
-    core = evaluate(allowances, [warning], profile="core", today=_TODAY, structural_errors=errors)
-    assert core.errors == ()
-    assert core.hidden == ((warning.message, warning.filename),)
-
-    compat = evaluate(
-        allowances,
-        [warning],
-        profile="chirp-ui-compat",
-        today=_TODAY,
-        structural_errors=errors,
-    )
-    assert compat.errors == ()
-    assert compat.hidden == ()
-    assert resolve_active_profile("chirp-ui-compat-shells") == "chirp-ui-compat"
-    assert "chirp-ui-compat" in COMPAT_PROFILES
-
-
 def test_framework_warnings_are_not_budget_warnings(tmp_path: Path) -> None:
     framework = tmp_path / "src" / "chirp" / "http" / "request.py"
     installed = tmp_path / ".venv" / "lib" / "site-packages" / "chirp" / "http" / "request.py"
@@ -216,11 +175,11 @@ def test_framework_warnings_are_not_budget_warnings(tmp_path: Path) -> None:
     attributed_to_test = _warning("request.is_fragment is ambiguous", filename=str(test_file))
     third_party = _warning("Please use python_multipart", filename=str(dependency))
     compat_class = _warning(
-        "chirp-ui: attrs is deprecated",
+        "vendor: attrs is deprecated",
         filename=str(test_file),
-        category="ChirpUIDeprecationWarning",
-        category_module="chirp_ui.validation",
-        names=("ChirpUIDeprecationWarning", "DeprecationWarning", "Warning"),
+        category="VendorDeprecationWarning",
+        category_module="vendor.validation",
+        names=("VendorDeprecationWarning", "DeprecationWarning", "Warning"),
     )
 
     assert is_framework_filename(str(framework))
@@ -248,13 +207,6 @@ def test_checked_in_budget_splits_kida_template_warnings() -> None:
     allowances, errors = load_budget(DEFAULT_BUDGET)
     names = ("MigrationWarning", "KidaWarning", "UserWarning", "Warning")
     filename = "/opt/site-packages/kida/environment/core.py"
-    chirpui = _warning(
-        "[K-WARN-002] {% set %} assigns to 'href' inside a Jinja2 {% if %} scope. (chirpui/dropdown_menu.html:43)",
-        filename=filename,
-        category="MigrationWarning",
-        category_module="kida.exceptions",
-        names=names,
-    )
     example = _warning(
         "[K-WARN-002] {% set %} assigns to 'index_url' inside a Jinja2 {% if %} scope. (pokedex.html:336)",
         filename=filename,
@@ -269,16 +221,9 @@ def test_checked_in_budget_splits_kida_template_warnings() -> None:
         category_module="kida.exceptions",
         names=names,
     )
-    core = evaluate(
-        allowances, [chirpui, example], profile="core", today=_TODAY, structural_errors=errors
-    )
+    core = evaluate(allowances, [example], profile="core", today=_TODAY, structural_errors=errors)
     assert core.errors == ()
-    assert core.hidden == ((chirpui.message, chirpui.filename),)
-    compat = evaluate(
-        allowances, [chirpui], profile="chirp-ui-compat", today=_TODAY, structural_errors=errors
-    )
-    assert compat.errors == ()
-    assert compat.hidden == ()
+    assert core.hidden == ()
     rejected = evaluate(allowances, [fresh], profile="core", today=_TODAY, structural_errors=errors)
     assert any("unapproved" in error for error in rejected.errors)
 
@@ -412,20 +357,3 @@ def test_plugin_allows_owned_warning_without_a_global_filter(tmp_path: Path) -> 
     combined = result.stdout + result.stderr
     assert result.returncode == 0, combined
     assert message in combined
-
-
-def test_plugin_omits_optional_compat_warning_from_core_output(tmp_path: Path) -> None:
-    message = "compat-only-dependency-warning-918"
-    budget = _write_budget(
-        tmp_path / "budget.toml",
-        _allowance_toml(message=message, profile="chirp-ui-compat", source="chirp_ui.filters"),
-    )
-    core = _run_plugin(_probe(tmp_path, message), budget)
-    core_out = core.stdout + core.stderr
-    assert core.returncode == 0, core_out
-    assert message not in core_out
-
-    compat = _run_plugin(_probe(tmp_path, message), budget, lane="chirp-ui-compat")
-    compat_out = compat.stdout + compat.stderr
-    assert compat.returncode == 0, compat_out
-    assert message in compat_out

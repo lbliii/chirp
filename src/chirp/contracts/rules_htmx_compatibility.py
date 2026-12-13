@@ -1118,7 +1118,7 @@ def check_htmx_compatibility(
     """Detect statically provable mixed or incomplete htmx provisioning."""
     issues: list[ContractIssue] = []
     for template in sorted(template_sources):
-        if template.startswith(("chirp/", "chirpui/")):
+        if template.startswith("chirp/"):
             continue
         source = template_sources[template]
         parsed = _parse_template(source)

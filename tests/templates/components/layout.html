@@ -1,0 +1,11 @@
+{% def container(cls="") %}
+<div class="app-container{{ " " ~ cls if cls else "" }}">
+    {% slot %}
+</div>
+{% end %}
+
+{% def stack(gap="") %}
+<div class="app-stack{{ " app-stack--" ~ gap if gap else "" }}">
+    {% slot %}
+</div>
+{% end %}

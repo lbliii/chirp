@@ -1,12 +1,10 @@
 {% extends "base.html" %}
-{% from 'chirpui/layout.html' import container %}
 
 {% block content %}
-{% call container(max_width='76rem', cls='chirp-theme-home chirp-homepage') %}
-<article class="page prose chirp-theme-page__article" data-chirp-theme-surface="home">
-  <div class="page-content chirp-theme-page__content">
+<article class="page prose">
+  <div class="page-content">
+    <img src="{{ asset_url('images/chirp-hypermedia-weaver-hero.webp') }}" alt="An active weaverbird weaving one template into page, fragment, streaming, and live-update surfaces." />
     {{ content | safe }}
   </div>
 </article>
-{% end %}
 {% end %}

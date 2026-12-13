@@ -56,10 +56,10 @@ class TestAlpineSnippet:
         assert "Alpine.safeData" in s
         assert "_chirpAlpineData" in s
 
-    def test_includes_store_init(self) -> None:
+    def test_preserves_application_store_ownership(self) -> None:
         s = alpine_snippet("3.15.8", csp=False)
-        assert 'Alpine.store("modals"' in s
-        assert 'Alpine.store("trays"' in s
+        assert 'Alpine.store("modals"' not in s
+        assert 'Alpine.store("trays"' not in s
 
     def test_csp_uses_csp_build(self) -> None:
         s = alpine_snippet("3.15.8", csp=True)

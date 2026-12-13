@@ -46,7 +46,7 @@ def test_fail_on_new_errors_exits_nonzero(tmp_path: Path, monkeypatch: pytest.Mo
         code = main(
             [
                 "--app",
-                "examples.chirpui.forum_shell.app:app",
+                "examples.standalone.contacts.app:app",
                 "--base",
                 "origin/main",
                 "--dry-run",
@@ -69,7 +69,7 @@ def test_fail_on_new_errors_passes_when_clean() -> None:
         code = main(
             [
                 "--app",
-                "examples.chirpui.forum_shell.app:app",
+                "examples.standalone.contacts.app:app",
                 "--base",
                 "origin/main",
                 "--dry-run",

@@ -61,7 +61,7 @@ required.
 
 | Command | Positionals and options | Defaults / interactions | Current exposure class |
 | --- | --- | --- | --- |
-| `new` | `name`; `--minimal`, `--stream`, `--sse`, `--shell`, `--ai`, `--skill`, `--desktop`, `--with-chirpui` | Flags default `false`. If several modes are supplied, source precedence is minimal → AI → skill → stream → SSE → shell → default. `--desktop` is outside that chain: it composes with `--ai` or with `--stream`, and it rejects `--minimal`, `--sse`, `--shell`, `--skill`, `--with-chirpui`, and `--ai --stream` together. `--with-chirpui` remains an independent hard requirement for the other scaffolds. | Human-only; intentionally not agent-exposed because it writes a project tree. |
+| `new` | `name`; `--minimal`, `--stream`, `--sse`, `--shell`, `--ai`, `--skill`, `--desktop` | Flags default `false`. If several modes are supplied, source precedence is minimal → AI → skill → stream → SSE → shell → default. `--desktop` is outside that chain: it composes with `--ai` or with `--stream`, and it rejects `--minimal`, `--sse`, `--shell`, `--skill`, and `--ai --stream` together. | Human-only; intentionally not agent-exposed because it writes a project tree. |
 | `run` | `app`; `--host`, `--port`, `--production`, `--workers`, `--metrics`, `--rate-limit`, `--queue`, `--sentry-dsn` | Scalar overrides default to `None` then app config. Boolean capabilities OR with app config. Production is selected by `--production` or `debug=False`. | Human-only persistent process; intentionally not agent-exposed. |
 | `dev` | Same parser surface as `run` | Also forces `debug=True` and `dev_browser_reload=True`. Other resolution matches `run`. | Human-only persistent process; intentionally not agent-exposed. |
 | `check` | `app`; `--warnings-as-errors`, `--coverage`, `--deploy`, `--json`, `--baseline PATH`, `--include-info`, `--profile NAME` | Flags default `false`, baseline `None`, profile `None`. `--deploy` implies strict warnings. `--include-info` affects structured modes. `--profile desktop` also flags literal external script URLs; the default check is unchanged. | Read-only CLI/programmatic/MCP/llms inspection. Returns stable issues and optional coverage; imports project code. |
@@ -120,10 +120,7 @@ All four tools are annotated `readOnlyHint=true` and `openWorldHint=true`.
 Read-only describes their persistent application effect, not a sandbox:
 resolving an app import executes that project's Python import/factory code.
 `diff` additionally reads the current git repository and creates then removes a
-temporary detached worktree. `inspect` reads the app's template roots, including
-an installed chirp-ui package, and returns schema `chirp.agent-context/1`.
-Template root paths are relative to the app (package roots use the loader name,
-such as `chirp_ui/templates`). Absolute paths, home directories, and secret
+temporary detached worktree. `inspect` reads configured template roots and returns schema `chirp.agent-context/1`. Absolute paths, home directories, and secret
 environment values are omitted. Component `import` and `call` are copied when
 the installed Kida catalog exposes them (Kida 0.13.1+) and are otherwise null
 with `"snippets": "unavailable"`. `dialect_digest` is null until Kida publishes
@@ -136,7 +133,7 @@ error codes, the failing app/ref/path context, and a repair suggestion.
 
 | Command | Success | Expected failure |
 | --- | --- | --- |
-| `new` | Progress and next steps on stdout; exit `0` | Existing directory or missing required ChirpUI on stderr; exit `1` |
+| `new` | Progress and next steps on stdout; exit `0` | Existing directory on stderr; exit `1` |
 | `run`, `dev` | Long-running server; clean interrupt returns `0` | App resolution or formatted startup error on stderr; exit `1` |
 | `check` | Human report or JSON on stdout; exit `0` | Contract errors, strict warnings, or added baseline failures exit `1`; resolution text uses stderr |
 | `diff` | Human report or JSON on stdout; exit `0` | Added errors, strict added warnings, or resolution failure exit `1` |

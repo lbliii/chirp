@@ -198,7 +198,7 @@ def check_fragment_block_scope(
     env_global_names = frozenset(kida_env.globals) if hasattr(kida_env, "globals") else frozenset()
     issues: list[ContractIssue] = []
     for template_name in template_sources:
-        if template_name.startswith(("chirp/", "chirpui/")):
+        if template_name.startswith("chirp/"):
             continue
         try:
             template = kida_env.get_template(template_name)

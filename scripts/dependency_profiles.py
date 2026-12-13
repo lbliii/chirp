@@ -65,7 +65,6 @@ SUPPORTED_PROFILES: tuple[DependencyProfile, ...] = (
             "multipart",
             "itsdangerous",
             "patitas",
-            "chirp_ui",
         ),
         python=("3.14", "3.14t"),
     ),
@@ -74,7 +73,7 @@ SUPPORTED_PROFILES: tuple[DependencyProfile, ...] = (
         purpose="Bengal docs site build",
         resolution="uv sync --no-sources --group docs",
         sync_args=("--group", "docs"),
-        import_modules=("bengal", "chirp_ui"),
+        import_modules=("bengal",),
     ),
     DependencyProfile(
         id="browser",
@@ -168,13 +167,6 @@ SUPPORTED_PROFILES: tuple[DependencyProfile, ...] = (
         import_modules=("chirp", "patitas"),
     ),
     DependencyProfile(
-        id="extra-ui",
-        purpose="Install chirp-ui via Chirp extra",
-        resolution="uv sync --no-sources --no-dev --extra ui",
-        sync_args=("--no-dev", "--extra", "ui"),
-        import_modules=("chirp", "chirp_ui"),
-    ),
-    DependencyProfile(
         id="extra-config",
         purpose="python-dotenv for AppConfig.from_env()",
         resolution="uv sync --no-sources --no-dev --extra config",
@@ -187,17 +179,6 @@ SUPPORTED_PROFILES: tuple[DependencyProfile, ...] = (
         resolution="uv sync --no-sources --no-dev --extra redis",
         sync_args=("--no-dev", "--extra", "redis"),
         import_modules=("chirp", "redis"),
-    ),
-    DependencyProfile(
-        id="chirp-ui-compat",
-        purpose="Cross-version Chirp ↔ chirp-ui compatibility (floor pin)",
-        resolution=(
-            "uv sync --no-sources --group dev --extra ui && uv pip install chirp-ui==0.10.0"
-        ),
-        sync_args=("--group", "dev", "--extra", "ui"),
-        # Floor pin from decision #908; unpinned latest is covered by extra-ui/dev.
-        post_pip_args=("chirp-ui==0.10.0",),
-        import_modules=("chirp", "chirp_ui"),
     ),
 )
 

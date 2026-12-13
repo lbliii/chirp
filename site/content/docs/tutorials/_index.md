@@ -28,7 +28,7 @@ table below points you here directly.
 | [Coming from Flask](/chirp/docs/tutorials/coming-from-flask/) | You know Flask and want a concept map to Chirp |
 | [Login walkthrough](/chirp/docs/tutorials/auth-login-walkthrough/) | You need auth, sessions, and `app.check()` on a login loop |
 | [htmx Patterns](/chirp/docs/tutorials/htmx-patterns/) | You want copy-paste recipes after tier 1 examples |
-| [Alpine + htmx](/chirp/docs/tutorials/alpine-htmx/) | You combine chirp-ui / Alpine with htmx |
+| [Alpine + htmx](/chirp/docs/tutorials/alpine-htmx/) | You combine Alpine with htmx |
 | [View Transitions + OOB](/chirp/docs/tutorials/view-transitions-oob/) | You animate multi-target swaps |
 | [Lucky Cat trade panel](/chirp/docs/tutorials/lucky-cat-trade-panel/) | You finished tier 2 and want one capstone feature dissected |
 | [Full-application journey](/chirp/docs/tutorials/full-application-journey/) | You want the tested path from SQLite through forms, shell swaps, Suspense, SSE, checks, and deployment |

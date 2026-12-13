@@ -22,7 +22,7 @@ If you only have a single fixed sidebar, start with [[docs/build-apps/ui-extensi
 
 ## The four layers
 
-Chirp and chirp-ui use the words *shell* and *chrome* a lot. Here is the one vocabulary the docs, the APIs, and your templates all share. Read it top-down: each layer swaps a narrower slice of the page than the one above it.
+Chirp uses the words *shell* and *chrome* a lot. Here is the one vocabulary the docs, the APIs, and your templates all share. Read it top-down: each layer swaps a narrower slice of the page than the one above it.
 
 :::{list-table}
 :header-rows: 1
@@ -84,7 +84,7 @@ The `swap_attrs(href)` template global computes the nearest shared navigation bo
 
 ::::
 
-When chirp-ui is active, `swap_attrs` is registered for you and bound to these three well-known scopes:
+Choose a target for each scope when registering your navigation helpers.
 
 | Scope | Typical role | Default target id |
 |-------|--------------|-------------------|
@@ -102,10 +102,10 @@ app.register_swap_scope("section", "section-outlet")
 
 ### A two-domain nested shell
 
-A common layout is a marketing site that wraps a chirp-ui app: a public outer shell with its own header and footer, and an inner application shell with a sidebar. Each declares its own **navigation domain**, and `swap_attrs` reads the domains to decide where a swap lands:
+A common layout is a marketing site that wraps an application: a public outer shell with its own header and footer, and an inner application shell with a sidebar. Each declares its own **navigation domain**, and `swap_attrs` reads the domains to decide where a swap lands:
 
 1. **Outer site shell** (`pages/_layout.html`, `{# domain: site #}`) — site header, footer, and a `#site-content` outlet.
-2. **Inner app shell** (`pages/app/_layout.html`, `{# domain: app #}`) — the chirp-ui `app_shell()` with sidebar, breadcrumbs, and `shell_outlet()`.
+2. **Inner app shell** (`pages/app/_layout.html`, `{# domain: app #}`) — persistent navigation around an explicit outlet.
 
 Navigating from `/` to `/app` swaps at the **site** level (`#site-content`). Navigating within `/app/*` swaps at the **app** level (the inner outlet). `swap_attrs` derives both from the layout chains — you do not set `hx-target` by hand.
 
@@ -115,7 +115,7 @@ Shell **regions** are elements with fixed `id` attributes that htmx updates with
 
 | Constant | Default element id | Role |
 |----------|--------------------|------|
-| `DOCUMENT_TITLE_ELEMENT_ID` | `chirpui-document-title` | The `<title>` element |
+| `DOCUMENT_TITLE_ELEMENT_ID` | `chirp-document-title` | The `<title>` element |
 | `ANNOUNCEMENTS_ELEMENT_ID` | `chirp-announcements` | Live-region announcements |
 | `FOCUS_FALLBACK_DEFAULT` | `#main` | Focus fallback after swaps |
 | `SHELL_ACTIONS_TARGET` | `chirp-shell-actions` | Route-scoped topbar actions |
@@ -163,16 +163,14 @@ For **filesystem** apps, the root `_layout.html` should declare `{# outlet: main
 
 | Layout | `hx-select` on `#main` | Required in page HTML |
 |--------|------------------------|------------------------|
-| `chirpui/app_shell_layout.html` | `#page-content` | A `<div id="page-content">` wrapper with `#page-root` inside |
-| `chirpui/app_shell.html` custom shells | `#page-content` via `shell_outlet()` | `shell_outlet()` wrapping the routed content block |
 | `chirp/layouts/boost.html` | `#page-content` | The layout's `#page-content` wrapper |
 
-htmx applies the **primary** swap before any **out-of-band** fragments. chirp-ui's `app_shell_layout.html` ships a small `htmx:beforeSwap` handler that clears `#chirp-shell-actions` when the response carries a matching OOB swap, avoiding one frame of stale topbar actions.
+htmx applies the primary swap before processing out-of-band fragments. Keep the action bar outside the main outlet.
 ::::{/dropdown}
 
 :::{note} See also
 - [[docs/build-apps/ui-extensions/shells|Shells overview]] — when to reach for a custom shell
-- [[docs/build-apps/ui-extensions/app-shell|App shells]] — the chirp-ui navigation model and `use_chirp_ui`
+- [[docs/build-apps/ui-extensions/app-shell|App shells]] — navigation and OOB updates
 - [[docs/build-apps/ui-extensions/boosted-navigation|Boosted navigation]] — how full-page links become fragment swaps
 :::
 

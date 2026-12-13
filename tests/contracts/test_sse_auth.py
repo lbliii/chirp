@@ -398,7 +398,7 @@ def test_deploy_posture_escalates_sse_auth_gate(tmp_path) -> None:
 
 
 # ===========================================================================
-# Shipped-example guard: chat/kanban/dashboard/lucky_cat SSE generators read
+# Shipped-example guard: chat/kanban/dashboard SSE generators read
 # GLOBAL state (not the user) inside their generator, so neither rule fires.
 # ===========================================================================
 

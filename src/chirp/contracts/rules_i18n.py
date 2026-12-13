@@ -51,7 +51,7 @@ def check_translation_keys(
 
     issues: list[ContractIssue] = []
     for template_name, source in template_sources.items():
-        if template_name.startswith(("chirp/", "chirpui/")):
+        if template_name.startswith("chirp/"):
             continue
         seen: set[str] = set()
         for match in _T_CALL_RE.finditer(source):

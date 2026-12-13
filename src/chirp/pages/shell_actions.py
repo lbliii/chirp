@@ -80,7 +80,7 @@ class ShellAction:
     size: str = "sm"
     disabled: bool = False
     menu_items: tuple[ShellMenuItem, ...] = ()
-    # kind="form": POST form with optional HTMX attributes (neutral or chirp-ui renderer).
+    # kind="form": POST form with optional HTMX attributes (built-in or custom renderer).
     form_action: str | None = None
     form_method: str = "post"
     hidden_fields: tuple[tuple[str, str], ...] = ()

@@ -16,7 +16,7 @@ notices in the browser. This rule promotes that to a startup ``app.check()``
 
 It fires once per NON-framework template that emits an ``hx-*``/``sse-*``
 attribute when htmx is not provisioned. Framework templates
-(``chirp/``/``chirpui/``) are skipped. Severity is ``WARNING`` and can be
+(``chirp/``) are skipped. Severity is ``WARNING`` and can be
 promoted via ``app.override_contract_severity("htmx_provisioned",
 Severity.ERROR)``.
 """
@@ -53,13 +53,13 @@ _HTMX_MARKER = re.compile(
 def _htmx_runtime_present(template_sources: Mapping[str, str]) -> bool:
     """True when a NON-framework template carries an htmx ``<script>`` marker.
 
-    Framework templates (``chirp/``/``chirpui/`` shell + boost layouts) always
+    Framework templates (``chirp/`` shell + boost layouts) always
     ship an htmx marker, but they are only rendered when the app opts into the
-    chirp-ui shell. Provisioning must therefore be proven by the app's own
+    built-in shell. Provisioning must therefore be proven by the app's own
     layout chain, not by the bundled framework sources.
     """
     for name, source in template_sources.items():
-        if name.startswith(("chirp/", "chirpui/")):
+        if name.startswith("chirp/"):
             continue
         if _HTMX_MARKER.search(source):
             return True
@@ -81,7 +81,7 @@ def check_htmx_provisioned(
         return []
     issues: list[ContractIssue] = []
     for template_name in sorted(template_sources):
-        if template_name.startswith(("chirp/", "chirpui/")):
+        if template_name.startswith("chirp/"):
             continue
         if not _HTMX_ATTR.search(template_sources[template_name]):
             continue

@@ -38,21 +38,21 @@
     }
   },
   "canaries": {
-    "lucky_cat": {
-      "root": "examples/chirpui/lucky_cat/pages",
+    "contacts": {
+      "root": "examples/standalone/contacts/templates",
       "existing_a11y_findings": 0,
       "candidate_counts": {
-        "focus_request_tags": 22,
-        "live_update_markers": 11,
-        "live_policy_markers": 11,
-        "dialogs": 1,
+        "focus_request_tags": 7,
+        "live_update_markers": 0,
+        "live_policy_markers": 1,
+        "dialogs": 0,
         "popovers": 0,
-        "reduced_motion_markers": 1
+        "reduced_motion_markers": 0
       },
-      "classification": "candidate-rich; blanket missing-policy rules would be noisy, declared-only graph checks remain viable"
+      "classification": "Form controls and explicit live policies."
     },
-    "forum_shell": {
-      "root": "examples/chirpui/forum_shell/pages",
+    "hackernews": {
+      "root": "examples/standalone/hackernews/templates",
       "existing_a11y_findings": 0,
       "candidate_counts": {
         "focus_request_tags": 1,
@@ -60,9 +60,9 @@
         "live_policy_markers": 0,
         "dialogs": 0,
         "popovers": 0,
-        "reduced_motion_markers": 0
+        "reduced_motion_markers": 7
       },
-      "classification": "focus canary only; insufficient diversity to justify live, dialog, popover, or motion defaults"
+      "classification": "Reduced motion and focus handling."
     }
   }
 }

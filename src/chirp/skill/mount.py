@@ -301,7 +301,7 @@ def use_skill(app: App, skill: Skill) -> Skill:
     ``register_domain`` precedent). Eagerly verifies the Ed25519 peer
     dependency when a signing key is present so missing ``cryptography`` fails
     at setup rather than on the first tool call. Registers the
-    ``skill_contract`` ``app.check()`` category (chirp_ui
+    ``skill_contract`` ``app.check()`` category (
     ``register_contract_check`` pattern). Returns ``skill``.
     """
     if not isinstance(skill, Skill):

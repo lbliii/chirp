@@ -10,7 +10,7 @@ from chirp.pages.types import RouteMeta, Section, TabItem
 
 
 def _tab_item_to_shell_dict(tab: TabItem) -> dict[str, Any]:
-    """Shape for templates and ``tab_is_active`` (chirp-ui route tabs)."""
+    """Shape for templates and ``tab_is_active``."""
     row: dict[str, Any] = {"label": tab.label, "href": tab.href}
     if tab.icon is not None:
         row["icon"] = tab.icon

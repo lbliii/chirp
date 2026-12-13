@@ -19,7 +19,7 @@ The **OOB registry** is your app's map from a template block name (like `breadcr
 :::{warning} The error you arrived with
 ```
 BlockNotFoundError: Block 'breadcrumbs_oob' not found in template
-'layouts/site.html' (OOB region 'chirpui-topbar-breadcrumbs').
+'layouts/site.html' (OOB region 'app-breadcrumbs').
 ```
 You registered a region but no layout template defines a matching block. Chirp raises rather than emit an empty OOB swap that would erase whatever is already in that DOM element. The **Fix `BlockNotFoundError`** section below walks the three fixes in order.
 :::
@@ -31,7 +31,7 @@ Call `app.register_oob_region()` during setup, before `app.run()`:
 ```python
 app.register_oob_region(
     "breadcrumbs_oob",
-    target_id="chirpui-topbar-breadcrumbs",
+    target_id="app-breadcrumbs",
     swap="innerHTML",
 )
 ```
@@ -56,7 +56,7 @@ The three kwargs you set in practice:
 :::
 
 :::{note}
-With [[docs/build-apps/ui-extensions/chirp-ui|chirp-ui]] enabled, `use_chirp_ui()` already registers `breadcrumbs_oob`, `sidebar_oob`, and `title_oob` (all `optional=True`). Chirp's compiler also registers a `shell_actions_oob` fallback at freeze if you haven't. You only register your project's own regions.
+Register each application region during setup. Chirp registers a fallback for `shell_actions_oob`.
 :::
 
 Defining the matching block in your layout is part of the [[docs/build-apps/ui-extensions/app-shell|app-shell `{% region %}` pattern]] — one definition serves both full-page renders and OOB swaps. Plain `{% block name %}...{% endblock %}` works too when you don't need the dual output.
@@ -89,12 +89,12 @@ If nothing uses the region anymore, delete the `register_oob_region` call. A sta
 
 ## When to mark a region optional
 
-Mark a region `optional=True` only when it is *expected* to be absent from some layouts. The canonical case is chirp-ui's shell regions: an app using the full app-shell layout defines `breadcrumbs_oob` and `sidebar_oob`, but a bare custom layout may not — and that is fine.
+Mark a region `optional=True` only when it is *expected* to be absent from some layouts. The canonical case is an application's shell regions: an app using the full app-shell layout defines `breadcrumbs_oob` and `sidebar_oob`, but a bare custom layout may not — and that is fine.
 
 ```python
 app.register_oob_region(
     "breadcrumbs_oob",
-    target_id="chirpui-topbar-breadcrumbs",
+    target_id="app-breadcrumbs",
     optional=True,   # shell region; bare custom layouts may omit it
 )
 ```

@@ -36,15 +36,14 @@ gains forms, streaming, and realtime updates.
 ## Quick start
 
 ```bash
-pip install 'bengal-chirp[ui]'
+pip install 'bengal-chirp[sessions,forms,auth]'
 chirp new myapp && cd myapp
 python app.py                      # http://127.0.0.1:8000
 chirp check myapp:app              # validate hypermedia wiring
 chirp inspect app:app --agent-context --json  # versions, dialect, components
 ```
 
-`[ui]` is optional, but recommended for new projects: `chirp new` emits
-[chirp-ui](https://github.com/lbliii/chirp-ui) layouts. No npm or build step.
+`chirp new` writes templates, CSS and scripts you can edit directly. Use `chirp new myapp --shell` for persistent navigation. [Migrating an existing app](docs/ui-migration.md).
 For the smallest complete htmx loop, follow
 [First Fragment App](https://lbliii.github.io/chirp/docs/get-started/first-fragment-app/).
 
@@ -132,8 +131,7 @@ multipart parsing, `[sessions]`, `[auth]`, and `[passkeys]` for identity work,
 `[skill]` for signed skill envelopes (`cryptography`), `[ai]` for LLM
 streaming, `[data-pg]` for PostgreSQL, `[testing]` for an `httpx` transport,
 `[redis]` for Redis-backed sessions and rate limiting, or `[markdown]` for
-Patitas and Rosettes. When chirp-ui is installed, `chirp check` also verifies
-that `chirpui-*` classes resolve to backing styles.
+Patitas and Rosettes.
 
 ## Production and deployment
 
@@ -200,7 +198,6 @@ upgrading.
 
 Chirp is the web framework in the Bengal ecosystem: [Bengal](https://github.com/lbliii/bengal)
 builds static sites; [Purr](https://github.com/lbliii/purr) provides content runtime;
-[chirp-ui](https://github.com/lbliii/chirp-ui) is the optional companion UI layer;
 [Pounce](https://github.com/lbliii/pounce) serves ASGI; [Kida](https://github.com/lbliii/kida)
 renders templates; [Patitas](https://github.com/lbliii/patitas) parses Markdown; and
 [Rosettes](https://github.com/lbliii/rosettes) highlights syntax.

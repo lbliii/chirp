@@ -56,7 +56,7 @@ def check_form_action_contracts(
 
     # Scan templates for <form action="..." method="post">
     for template_name, source in template_sources.items():
-        if template_name.startswith(("chirp/", "chirpui/")):
+        if template_name.startswith("chirp/"):
             continue
         for match in _FORM_ACTION_RE.finditer(source):
             action_url = match.group(1).strip()

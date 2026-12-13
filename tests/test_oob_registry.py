@@ -101,8 +101,8 @@ class TestOOBRegistry:
 
     def test_resolve_target_registered(self) -> None:
         reg = OOBRegistry()
-        reg.register("sidebar_oob", OOBRegionConfig(target_id="chirpui-sidebar-nav"))
-        assert reg.resolve_target("sidebar_oob") == "chirpui-sidebar-nav"
+        reg.register("sidebar_oob", OOBRegionConfig(target_id="sidebar-nav"))
+        assert reg.resolve_target("sidebar_oob") == "sidebar-nav"
 
     def test_resolve_target_convention_fallback(self) -> None:
         reg = OOBRegistry()

@@ -266,8 +266,7 @@ class MutableAppState:
     #: wired. The per-request ``/ready`` read iterates this list directly.
     health_checks: list[HealthCheck] = field(default_factory=list)
     #: Explicit shell-actions HTML renderer (template/block). Transport
-    #: (OOB target/wrap) stays fixed; ``use_chirp_ui`` sets the chirp-ui
-    #: adapter. Default ``None`` means the UI-neutral Chirp renderer.
+    #: (OOB target/wrap) stays fixed. None selects the built-in renderer.
     shell_actions_renderer: ShellActionsRenderer | None = None
     #: Startup-complete gate for the ``/ready`` probe. This is a
     #: lifecycle-bounded flag, NOT a freeze violation: it has a single writer

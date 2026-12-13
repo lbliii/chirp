@@ -157,7 +157,7 @@ chirp/
 ├── markdown/            # Markdown rendering (patitas)
 ├── cli/                 # chirp CLI (new, run, check, freeze)
 ├── docs/                # In-framework docs tooling
-├── ext/                 # Extensions (e.g. chirp-ui integration)
+├── ext/                 # Extensions
 ├── testing/             # TestClient, assertions, SSE testing
 ├── tools/               # MCP tool registry and handler
 └── ai/                  # LLM integration (optional)

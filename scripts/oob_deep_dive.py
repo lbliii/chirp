@@ -17,7 +17,6 @@ from chirp.pages.types import LayoutChain, LayoutInfo
 from chirp.templating.composition import PageComposition
 from chirp.templating.kida_adapter import KidaAdapter
 from chirp.templating.render_plan import (
-    CHIRPUI_OOB_BLOCKS,
     OOB_BLOCK_SUFFIX,
     build_render_plan,
 )
@@ -77,7 +76,7 @@ def run_composition(
     plan = build_render_plan(comp, request=_full_page_request())
 
     # Override oob collection with our strategy
-    oob_blocks_to_suppress = set(CHIRPUI_OOB_BLOCKS)
+    oob_blocks_to_suppress: set[str] = set()
     for layout_info in plan.layout_chain.layouts[plan.layout_start_index :]:
         oob_blocks_to_suppress |= oob_fn(adapter, layout_info.template_name)
 

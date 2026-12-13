@@ -26,18 +26,19 @@ def test_default_scaffold_is_independent_of_chirpui_presence(
     mode_args: list[str],
 ) -> None:
     """Package presence cannot change default generated files or bytes."""
-    from chirp.cli import _new
+    import sys
+    from types import ModuleType
 
     without_ui = tmp_path / "without-ui"
     with_ui = tmp_path / "with-ui"
     without_ui.mkdir()
     with_ui.mkdir()
 
-    monkeypatch.setattr(_new, "_has_chirpui", lambda: False)
+    monkeypatch.setitem(sys.modules, "chirp_ui", None)
     monkeypatch.chdir(without_ui)
     main(["new", "project", *mode_args])
 
-    monkeypatch.setattr(_new, "_has_chirpui", lambda: True)
+    monkeypatch.setitem(sys.modules, "chirp_ui", ModuleType("chirp_ui"))
     monkeypatch.chdir(with_ui)
     main(["new", "project", *mode_args])
 

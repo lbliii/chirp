@@ -79,7 +79,7 @@ def check_suspense_undiscoverable(
         return []
     issues: list[ContractIssue] = []
     for template_name in sorted(template_sources):
-        if template_name.startswith(("chirp/", "chirpui/")):
+        if template_name.startswith("chirp/"):
             continue
         if template_name in defer_blocks_templates:
             continue

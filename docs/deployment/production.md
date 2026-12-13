@@ -129,7 +129,9 @@ The successful workflow built the committed Dockerfile with four builder CPUs
 and 4 GiB of memory, then ran it with four CPUs and 2 GiB:
 
 ```bash
-GIT_REF="$(git rev-parse HEAD)"
+DEMO_ROOT="$(mktemp -d)"
+GIT_REF="5f6b934128fd359867d5d0f6fcc10917bc469ef6"
+git archive "$GIT_REF" examples/chirpui/lucky_cat | tar -x -C "$DEMO_ROOT"
 
 container build \
   --platform linux/arm64 \
@@ -137,7 +139,7 @@ container build \
   --memory 4G \
   --build-arg "GIT_REF=${GIT_REF}" \
   --tag lucky-cat:apple-container \
-  examples/chirpui/lucky_cat
+  "$DEMO_ROOT/examples/chirpui/lucky_cat"
 
 export CHIRP_SECRET_KEY="$(openssl rand -hex 32)"
 
@@ -270,8 +272,7 @@ That is a **demo boundary**, not a framework ceiling.
 | Signals | In-process fan-out | Private Redis backplane via `redis_url` |
 | Secret | Dev fallback in `development` | Required `CHIRP_SECRET_KEY` |
 
-See `examples/chirpui/lucky_cat/DESIGN.md` §7 and `backplane.py`. Published
-copy: [production deployment — demo vs production](https://lbliii.github.io/chirp/docs/quality/deployment/production/).
+See the [published deployment recipe](https://lbliii.github.io/chirp/docs/quality/deployment/production/).
 
 For framework signals, install `chirp[redis]` and set `CHIRP_REDIS_URL` plus a
 shared `CHIRP_SECRET_KEY`. Redis carries rendered live updates at-most-once;

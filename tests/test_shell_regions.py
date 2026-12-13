@@ -15,7 +15,7 @@ def test_shell_actions_target_matches_shell_actions_module() -> None:
 
 
 def test_document_title_id() -> None:
-    assert DOCUMENT_TITLE_ELEMENT_ID == "chirpui-document-title"
+    assert DOCUMENT_TITLE_ELEMENT_ID == "chirp-document-title"
 
 
 def test_shell_element_ids_frozen() -> None:

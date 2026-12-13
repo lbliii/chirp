@@ -38,8 +38,6 @@ _EXPECTED_CI_LANES = (
     "query-interop",
     "test-postgres",
     "data-pg-gil-gate",
-    "chirp-ui-compat",
-    "chirp-ui-compat-shells",
 )
 
 
@@ -96,7 +94,7 @@ def test_allowed_skip_substring_matching() -> None:
         required_selectors=("x",),
         allowed_skip_reason_substrings=("Alpine runtime not available",),
     )
-    assert is_allowed_skip(lane, "chirp-ui Alpine runtime not available in this version")
+    assert is_allowed_skip(lane, "Alpine runtime not available in this version")
     assert not is_allowed_skip(lane, "CHIRP_TEST_PG_DSN not set")
 
 

@@ -16,11 +16,7 @@ Follow these steps in order. Each link is self-contained; later steps assume ear
 
 [[docs/get-started/installation|Installation]] — `pip install bengal-chirp` or `uv add bengal-chirp`, Python 3.14+.
 
-For new projects, add the UI extra so `chirp new` scaffolds ChirpUI layouts:
-
-```bash
-pip install 'bengal-chirp[ui]'
-```
+Create a project with `chirp new myapp`. The generated templates and CSS belong to your application.
 
 ## 2. Run your first app
 
@@ -68,22 +64,11 @@ Category reference: [[docs/quality/contracts-debugging/categories|Contract categ
 
 ## 7. Tier 2 — app shell (optional)
 
-When you want ChirpUI layouts and boosted navigation:
+For persistent navigation see [[docs/build-apps/ui-extensions/app-shell|App shells]].
 
-[[docs/examples/contacts-shell|Contacts shell]] — `_actions.py`, `_context.py`, shell swaps.
+## 8. Combine forms and live updates
 
-## 8. Tier 3 — capstone
-
-[[docs/examples/lucky-cat|Lucky Cat]] — signals, Suspense, SSE, OOB, auth, secure stack.
-
-**Live demo:** [luckycat-production.up.railway.app](https://luckycat-production.up.railway.app) ·
-**Source:** `examples/chirpui/lucky_cat/`
-
-Complete tiers 1–2 first. Lucky Cat is the composed product demo, not the on-ramp.
-
-Follow the [[docs/tutorials/full-application-journey|full-application journey]]
-when you want one tested path from SQLite and dual-mode forms through boosted
-shell navigation, Suspense, SSE, contract diagnostics, and deployment posture.
+Follow the [[docs/tutorials/full-application-journey|full application journey]] and run the standalone Kanban example.
 
 ## 9. Ship
 

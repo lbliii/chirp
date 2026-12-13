@@ -71,7 +71,7 @@ Escape hatches subtracted from a block's reads before any field claim:
 * loop-collapsed reads (only the collection root appears, no ``root.field``);
 * macro/def-arg reads (the def name leaks; field reads do not);
 * opaque shapes;
-* templates under ``chirp/`` / ``chirpui/``.
+* templates under ``chirp/``.
 
 Default severities (ship the proper design): registry-drift = ERROR, under-fetch
 = ERROR, over-fetch = WARNING. All overridable via
@@ -1126,7 +1126,7 @@ def _check_shapecheck(snapshot: ContractCheckSnapshot) -> list[ContractIssue]:
     # Any derived-accessor read in the group suppresses its over-fetch entirely.
     group_accessor: dict[tuple[str, str, int], bool] = {}
     for template_name, block_name, shapevar, shape_cls in bindings:
-        if template_name.startswith(("chirp/", "chirpui/")):
+        if template_name.startswith("chirp/"):
             continue
         meta = _shape_meta(shape_cls)
         if meta is None:

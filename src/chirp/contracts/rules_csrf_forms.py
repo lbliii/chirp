@@ -102,7 +102,7 @@ def check_csrf_form_tokens(
 
     issues: list[ContractIssue] = []
     for template_name, source in template_sources.items():
-        if template_name.startswith(("chirp/", "chirpui/")):
+        if template_name.startswith("chirp/"):
             continue
         for match in _FORM_PATTERN.finditer(source):
             attrs = match.group("attrs")

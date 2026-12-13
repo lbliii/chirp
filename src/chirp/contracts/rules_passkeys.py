@@ -26,7 +26,7 @@ optional for horizontal scaling, not required for ceremonies (#871).
 
 Built-in (not a plugin ``ContractCheck``) because it reads ``config`` (the
 passkeys flag), which the plugin ``ContractCheckSnapshot`` does not expose —
-the same reason the chirp-ui CSP rule is built-in (see ``contracts/AGENTS.md``).
+the rule needs access to application configuration and middleware.
 """
 
 from typing import Any

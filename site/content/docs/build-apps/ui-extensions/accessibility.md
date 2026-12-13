@@ -90,12 +90,11 @@ The [[docs/examples/rag-demo|RAG demo]] uses this pattern for the streaming answ
 
 ```html
       <div sse-swap="answer" hx-target="this" aria-live="polite" aria-atomic="true">
-        <span class="chirpui-text-muted">Searching docs and generating answer…</span>
+        <span class="text-muted">Searching docs and generating answer…</span>
         {{ typing_indicator() }}
       </div>
 ```
 
-*Source: [`examples/chirpui/rag_demo/templates/ask.html`](https://github.com/lbliii/chirp/blob/main/examples/chirpui/rag_demo/templates/ask.html).*
 
 ## Forms
 

@@ -77,7 +77,6 @@ def get(request: Request) -> Page:
     )
 ```
 
-*Source: [`examples/chirpui/contacts_shell/pages/contacts/page.py`](https://github.com/lbliii/chirp/blob/main/examples/chirpui/contacts_shell/pages/contacts/page.py).*
 
 That single handler serves three callers: a full page load, a boosted link
 click, and a narrow in-page swap. See the
@@ -123,7 +122,7 @@ shell, crosses into another, or leaves the app.
   - Use
   - What you get
 * - Same shell, in-outlet
-  - `route_link_attrs()` (chirp-ui) or a bare `<a>` inside a boosted region
+  - A bare `<a>` inside a boosted region
   - `hx-boost="true"` plus the inherited target
 * - Crosses shell / layout domain
   - `swap_attrs(href)`
@@ -143,9 +142,7 @@ the outlet itself. Child `<a>` tags inherit it, so no per-link markup is needed:
 <a href="/contacts/42">View</a>
 ```
 
-chirp-ui's `sidebar_link()` emits `route_link_attrs()` for links *outside* the
-content outlet (the sidebar is not inside the boosted region), so those links
-still participate in swaps.
+For links outside the boosted region, set the navigation attributes on a parent `nav` as in the generated shell.
 
 ### Cross-shell links — use `swap_attrs`
 
