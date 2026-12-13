@@ -265,7 +265,8 @@ async def add_task(request: Request):
 rules. Use `form_or_errors()` if you want declarative rules.
 :::{/dropdown}
 
-:::{dropdown} Manual validation without a dataclass (validate / ValidationResult)
+### Manual validation without a dataclass
+
 When you are not binding to a dataclass — validating raw query params, a partial
 sub-form, or data assembled by hand — call the module-level `validate(data, rules)`.
 It returns a `ValidationResult` that is falsy when invalid, so the pattern is
@@ -297,7 +298,6 @@ async def register(request: Request):
 `ValidationResult` is a frozen dataclass with `.data` (cleaned values), `.errors`
 (field → list of messages), and `.is_valid`. There is no `.check()` method —
 collect every field's rules into the dict you pass to `validate()`.
-:::{/dropdown}
 
 :::{dropdown} Re-populating after business validation
 When binding succeeds but a *business* rule fails (duplicate email, insufficient
