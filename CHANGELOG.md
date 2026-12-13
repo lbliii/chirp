@@ -1,3 +1,11 @@
+## [0.14.1] — 2026-12-13
+
+### Fixed
+
+- On a Pounce worker drain, Chirp now closes retiring event streams cleanly so browsers can reconnect and request resources are released.
+- Suspense panels, reactive updates and template checks now recognize blocks inherited from parent layouts on Kida 0.15 and respect child overrides.
+
+
 ## [0.14.0] — 2026-12-12
 
 ### Added
