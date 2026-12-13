@@ -113,7 +113,9 @@ LANE_REGISTRY: dict[str, CapabilityLane] = {
             "uv sync --group dev --group browser; uv run playwright install chromium --with-deps"
         ),
         required_selectors=(
-            "lucky_cat/test_browser_smoke.py",
+            "test_query_devtools_browser.py",
+            "test_query_cors_browser.py",
+            "test_accessibility_interactions_browser.py",
             "webmcp_form/test_browser_smoke.py",
         ),
     ),

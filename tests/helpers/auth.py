@@ -1,7 +1,7 @@
 """Auth-related test helpers — CSRF and session cookie extraction.
 
 Also provides login/CSRF flow helpers for apps that wire ``AuthMiddleware`` +
-``CSRFMiddleware`` (e.g. the lucky_cat example). Both the CSRF token and the
+``CSRFMiddleware``. Both the CSRF token and the
 session cookie rotate per response, so a mutation must pair the token with the
 cookie from the *same* render and carry the rotated cookie forward — the helpers
 below encapsulate that.
