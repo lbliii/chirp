@@ -1,0 +1,54 @@
+presentation:
+  layout: docs
+  skin: lagoon
+  trusted_capabilities:
+  - scripts
+site:
+  name: Chirp
+  tagline: Python web framework
+  description: A visitor opening a URL gets the full page. Typing a query updates
+    only the results. Both responses come from the same template.
+  mark: C
+  home:
+    cta_primary:
+      label: Build the search page
+      href: /docs/get-started/search/
+    cta_secondary:
+      label: Explore typed returns
+      href: /docs/about/core-concepts/return-values/
+  navigation:
+    documentation:
+      menu_label: Documentation
+      dropdown_href: /docs/
+      overview:
+        href: /docs/
+        kicker: Explore
+        title: Chirp
+        blurb: A visitor opening a URL gets the full page. Typing a query updates
+          only the results. Both responses come from the same template.
+      links:
+      - href: /docs/get-started/search/
+        label: Build the search page
+        blurb: Python web framework
+        icon: book-open
+      - href: /docs/about/core-concepts/return-values/
+        label: Explore typed returns
+        blurb: Chirp documentation
+        icon: code
+    develop:
+      menu_label: Tools
+      dropdown_href: /develop/
+      overview:
+        href: /develop/
+        kicker: Chirp
+        title: Documentation tools
+        blurb: Explore the catalog and machine-readable reference.
+      links:
+      - href: /develop/
+        label: Catalog and exports
+        blurb: Find Markdown, search and agent resources.
+        icon: code
+mounts: mounts.yaml
+compose:
+  collection:
+    data: data/collections.yaml

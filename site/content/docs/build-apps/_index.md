@@ -18,7 +18,7 @@ Build Apps is the working surface of Chirp: how to do each thing you build
 with — pages and routing, HTML fragments and OOB swaps, forms, streaming, shell
 UI, and the request pipeline. It is written for someone who already has an app
 running and knows the basics. If you are starting from zero, begin with
-[[docs/get-started/_index|Get Started]] first. Pick the area you are working in
+[[docs/get-started|Get Started]] first. Pick the area you are working in
 below.
 
 :::{cards}

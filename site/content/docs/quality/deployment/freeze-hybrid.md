@@ -158,5 +158,5 @@ that duplicates the page), freeze records a
 
 :::{note} See also
 - [[docs/quality/deployment/production|Production deployment]] — the rest of the deploy checklist.
-- [[docs/quality/deployment/_index|The freeze deployment section]] — sibling deploy guides.
+- [[docs/quality/deployment|The freeze deployment section]] — sibling deploy guides.
 :::

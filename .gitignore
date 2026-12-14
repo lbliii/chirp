@@ -92,3 +92,6 @@ uv.lock
 
 # Optional local Graphify source map
 /.chirp-source-map/
+
+# Isolated Furatena checkout for documentation
+/.publisher/

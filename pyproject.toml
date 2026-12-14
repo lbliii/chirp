@@ -416,11 +416,11 @@ install-smoke-list = { cmd = "python scripts/install_smoke.py --list", help = "L
 # Build & Release
 dist = { shell = "rm -rf dist/ dist-desktop/ && uv build --out-dir dist/ && uv build desktop --out-dir dist-desktop/ && ls -la dist/ dist-desktop/", help = "Build Chirp and desktop distributions" }
 
-# Docs site (always uses project venv Bengal, not a global `bengal` install).
+# Docs site (see docs/architecture-guide.md for the isolated Furatena checkout).
 # env/python.env sets PYTHON_GIL=0; .python-version pins 3.14t (see config/python.env).
-site-build = { cwd = "site", cmd = "uv run --group docs bengal build --environment local", envfile = "config/python.env", help = "Build docs site locally (Bengal from docs group)" }
-site-build-prod = { cwd = "site", cmd = "uv run --group docs bengal build --environment production", envfile = "config/python.env", help = "Build docs site for production (/chirp baseurl)" }
-site-serve = { cwd = "site", cmd = "uv run --group docs bengal serve --environment local", envfile = "config/python.env", help = "Serve docs site with hot reload (http://127.0.0.1:5173)" }
+site-build = { cmd = ".publisher/.venv/bin/fura --app-root site export --fresh", envfile = "config/python.env", help = "Run Furatena export" }
+site-build-prod = { cmd = ".publisher/.venv/bin/fura --app-root site export --fresh --base-path /chirp --base-url https://lbliii.github.io/chirp", envfile = "config/python.env", help = "Run Furatena export" }
+site-serve = { cmd = ".publisher/.venv/bin/fura --app-root site serve --author", envfile = "config/python.env", help = "Run Furatena serve" }
 bengal = { cwd = "site", cmd = "uv run --group docs bengal", envfile = "config/python.env", help = "Run Bengal in site/ with free-threaded defaults (e.g. poe bengal s)" }
 
 # Changelog (towncrier)

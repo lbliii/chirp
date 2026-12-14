@@ -5,41 +5,36 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 [![Status: Alpha](https://img.shields.io/badge/status-alpha-orange.svg)](https://pypi.org/project/bengal-chirp/)
 
-![An active weaverbird weaving named template blocks through browser, fragment, stream, and event paths in a screen-printed jungle workshop.](site/assets/images/chirp-hypermedia-weaver-hero.webp)
+**One search page, two responses**
 
-**One template. Every interaction. Checked before deploy.**
+Chirp is a hypermedia-native Python framework for server-rendered product UIs. A visitor opening a URL gets the full page. Typing a query updates only the results. Both responses come from the same template.
 
-Chirp is the hypermedia-native Python framework for server-rendered product UIs.
-Routes return typed template responses. Chirp reuses one template's named blocks
-for pages, htmx fragments, streaming HTML, and live SSE updates. `chirp check`
-catches broken routes, blocks, and targets before users find them.
+[Build the search page](https://lbliii.github.io/chirp/docs/get-started/search/) · [Explore typed returns](https://lbliii.github.io/chirp/docs/about/core-concepts/return-values/) · [Architecture](docs/architecture-guide.md)
 
-Build the app on the server without maintaining a parallel SPA, a second set of
-partials, or a JavaScript build pipeline. Install as **`bengal-chirp`**, import as
-**`chirp`**. Python 3.14+ required.
+**Alpha · Python 3.14+**
 
-Lawrence Lane created Chirp at [lbliii/chirp](https://github.com/lbliii/chirp),
-its primary repository. He developed the htmx 4 migration on [his fork](https://github.com/lbeezr/chirp).
+```bash
+pip install bengal-chirp
+```
 
-## Why Chirp
+Start with two files, a Python route and an HTML template.
+[Build the live search example](https://lbliii.github.io/chirp/docs/get-started/search/) to compare the full page
+with the response to an htmx request. Type **ap** and the list narrows to apple and
+apricot. The form stays in place.
 
-Server-rendered applications often split a single interaction across page templates,
-fragment templates, browser conventions, and test-only assumptions. That makes a
-small UI change hard to reason about: which template owns the state, which route
-returns it, and which browser target receives it?
+A route returns `Page("search.html", "results", items=matches, query=query)`.
+Chirp uses the named block for a narrow update. The application owns its HTML
+and CSS. Existing integrations can keep their explicitly configured components.
 
-Chirp keeps those declarations together. A route's return type says what the
-interaction needs; named blocks give that response a precise render target; the
-compiler checks the wiring. The result is a live ASGI app that stays legible as it
-gains forms, streaming, and realtime updates.
+![An active weaverbird weaving named template blocks through browser, fragment, stream, and event paths in a screen-printed jungle workshop.](https://raw.githubusercontent.com/lbliii/chirp/main/site/assets/images/chirp-hypermedia-weaver-hero.webp)
 
-## Quick start
+To start a project with forms and authentication, install the optional dependencies.
 
 ```bash
 pip install 'bengal-chirp[sessions,forms,auth]'
 chirp new myapp && cd myapp
 python app.py                      # http://127.0.0.1:8000
-chirp check myapp:app              # validate hypermedia wiring
+chirp check app:app              # validate hypermedia wiring
 chirp inspect app:app --agent-context --json  # versions, dialect, components
 ```
 
@@ -56,8 +51,9 @@ app = App()
 
 @app.route("/search")
 async def search(request: Request):
-    results = await db.search(request.query.get("q", ""))
-    return Page("search.html", "results", results=results)
+    query = request.query.get("q", "").casefold()
+    results = [item for item in ("apple", "apricot", "pear") if query in item]
+    return Page("search.html", "results", items=results, query=query)
     # Navigation renders the page; htmx gets the named "results" block.
 ```
 
@@ -196,12 +192,7 @@ the surrounding toolchain can still change. Check the [Public API](docs/public-a
 [reference](https://lbliii.github.io/chirp/docs/reference/), and changelog before
 upgrading.
 
-Chirp is the web framework in the Bengal ecosystem: [Bengal](https://github.com/lbliii/bengal)
-builds static sites; [Purr](https://github.com/lbliii/purr) provides content runtime;
-[Pounce](https://github.com/lbliii/pounce) serves ASGI; [Kida](https://github.com/lbliii/kida)
-renders templates; [Patitas](https://github.com/lbliii/patitas) parses Markdown; and
-[Rosettes](https://github.com/lbliii/rosettes) highlights syntax.
-
 ## License
+
 
 MIT

@@ -234,38 +234,8 @@ re-run validation, convert it first with `form_values(instance)`, or pass the ra
 `await request.form()` mapping.
 :::
 
-## Advanced & alternate flows
+## Manual validation without a dataclass
 
-The happy path above covers most forms. Open these when you need the lower-level
-pieces.
-
-:::{dropdown} Lower-level: form_from() and manual error handling
-`form_or_errors()` wraps `form_from()` plus a `try`/`except`. Use `form_from()`
-directly when you want the raw `FormBindingError.errors` dict — for example to
-log it, merge it with other errors, or branch on specific fields before
-re-rendering.
-
-```python
-from chirp import form_from, FormBindingError, ValidationError
-
-@app.route("/tasks", methods=["POST"])
-async def add_task(request: Request):
-    try:
-        form = await form_from(request, TaskForm)
-    except FormBindingError as e:
-        # e.errors is dict[str, list[str]]
-        return ValidationError("tasks.html", "task_form", errors=e.errors)
-
-    # form.title, form.description are populated
-    save_task(form.title, form.description)
-    return FormAction("/tasks")
-```
-
-`form_from()` runs binding and type coercion only — it does **not** run `Annotated`
-rules. Use `form_or_errors()` if you want declarative rules.
-:::{/dropdown}
-
-:::{dropdown} Manual validation without a dataclass (validate / ValidationResult)
 When you are not binding to a dataclass — validating raw query params, a partial
 sub-form, or data assembled by hand — call the module-level `validate(data, rules)`.
 It returns a `ValidationResult` that is falsy when invalid, so the pattern is
@@ -297,6 +267,36 @@ async def register(request: Request):
 `ValidationResult` is a frozen dataclass with `.data` (cleaned values), `.errors`
 (field → list of messages), and `.is_valid`. There is no `.check()` method —
 collect every field's rules into the dict you pass to `validate()`.
+
+## Advanced & alternate flows
+
+The happy path above covers most forms. Open these when you need the lower-level
+pieces.
+
+:::{dropdown} Lower-level: form_from() and manual error handling
+`form_or_errors()` wraps `form_from()` plus a `try`/`except`. Use `form_from()`
+directly when you want the raw `FormBindingError.errors` dict — for example to
+log it, merge it with other errors, or branch on specific fields before
+re-rendering.
+
+```python
+from chirp import form_from, FormBindingError, ValidationError
+
+@app.route("/tasks", methods=["POST"])
+async def add_task(request: Request):
+    try:
+        form = await form_from(request, TaskForm)
+    except FormBindingError as e:
+        # e.errors is dict[str, list[str]]
+        return ValidationError("tasks.html", "task_form", errors=e.errors)
+
+    # form.title, form.description are populated
+    save_task(form.title, form.description)
+    return FormAction("/tasks")
+```
+
+`form_from()` runs binding and type coercion only — it does **not** run `Annotated`
+rules. Use `form_or_errors()` if you want declarative rules.
 :::{/dropdown}
 
 :::{dropdown} Re-populating after business validation

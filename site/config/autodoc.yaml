@@ -1,0 +1,10 @@
+autodoc:
+  github_repo: lbliii/chirp
+  github_branch: main
+  python:
+    enabled: true
+    source_dirs: ["../src/chirp"]
+    output_prefix: api
+    display_name: Chirp API reference
+    include_private: false
+    include_special: false

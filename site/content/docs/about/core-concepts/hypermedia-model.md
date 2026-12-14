@@ -150,7 +150,7 @@ complete feedback loop.
 :::{note} See also
 
 - [[docs/build-apps/html-fragments/fragments|Fragments]] — render named blocks for htmx swaps
-- [[docs/build-apps/streaming-updates/_index|Streaming Updates]] — the decision table for `Stream` vs `Suspense` vs `EventStream`
+- [[docs/build-apps/streaming-updates|Streaming Updates]] — the decision table for `Stream` vs `Suspense` vs `EventStream`
 :::
 
 ## Why HTML over the wire
