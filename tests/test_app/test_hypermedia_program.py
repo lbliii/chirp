@@ -321,3 +321,32 @@ def test_target_block_index_preserves_order_filters_and_unresolved_edges() -> No
     for target, template in product((None, "", "unknown", *ids), (None, "", "unknown", *names)):
         query = {"target_id": target, "template_name": template}
         assert index.target_block_transitions(**query) == program.target_block_transitions(**query)
+
+
+def test_inherited_block_transitions_and_enhancements_belong_to_reachable_leaf(tmp_path) -> None:
+    (tmp_path / "base.html").write_text(
+        "{% block page_root %}{% block page_content %}text{% end %}{% end %}"
+        '{% fragment live enhancement="sse" fallback="page_content" %}value{% end %}'
+    )
+    (tmp_path / "leaf.html").write_text(
+        '{% extends "base.html" %}{% block page_content %}child{% end %}'
+    )
+    app = App(AppConfig(template_dir=tmp_path))
+    app.route("/", template="leaf.html")(_index)
+    app.freeze()
+    program = app._runtime_state.hypermedia_program
+    assert program is not None
+    assert program.block_names("leaf.html") == {"page_root", "page_content", "live"}
+    assert any(
+        edge.kind == "template_block"
+        and edge.source_id == stable_identity("template", "leaf.html")
+        and edge.destination_id == stable_identity("block", "leaf.html", "page_root")
+        and edge.resolved
+        for edge in program.transitions
+    )
+    assert any(
+        edge.enhanced_block_id == stable_identity("block", "leaf.html", "live")
+        and edge.fallback_block_id == stable_identity("block", "leaf.html", "page_content")
+        and edge.resolved
+        for edge in program.enhancement_edges
+    )

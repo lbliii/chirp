@@ -374,3 +374,25 @@ asyncio.run(serve())
 assert "chirp.middleware.sessions" not in sys.modules
 """
     subprocess.run([sys.executable, "-c", code], check=True)
+
+
+def test_app_without_cookie_sessions_starts_without_itsdangerous() -> None:
+    """The optional signer is required only when constructing a cookie store."""
+    code = """
+import sys
+sys.modules["itsdangerous"] = None
+from chirp import App
+
+app = App()
+app.freeze()
+from chirp import SessionConfig, SessionMiddleware
+from chirp.errors import ConfigurationError
+
+try:
+    SessionMiddleware(SessionConfig(secret_key="test"))
+except ConfigurationError as exc:
+    assert "itsdangerous" in str(exc)
+else:
+    raise AssertionError("A signed-cookie store requires itsdangerous")
+"""
+    subprocess.run([sys.executable, "-c", code], check=True)

@@ -129,7 +129,14 @@ def _compile_templates(
         load_error: str | None = None
         try:
             template = kida_env.get_template(name)
+            # Kida 0.12 includes inherited blocks by default. Newer
+            # versions make that traversal explicit. The compiled graph
+            # needs every block addressable on this reachable template.
             metadata = template.template_metadata()
+            if getattr(metadata, "extends", None) and (
+                "follow_extends" in inspect.signature(template.template_metadata).parameters
+            ):
+                metadata = template.template_metadata(follow_extends=True)
             block_names = tuple(sorted(_available_block_names(template, metadata)))
             extended = getattr(metadata, "extends", None)
             extends = extended if isinstance(extended, str) else None

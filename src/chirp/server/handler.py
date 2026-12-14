@@ -261,9 +261,11 @@ def create_request_handler(
         methods = frozenset(str(method) for method in getattr(route, "methods", ()))
         explorer_route_keys.add((path, methods))
     route_table = router.route_table
+    has_query_routes = False
     for route in route_table:
         if route.query_media_types is None:
             continue
+        has_query_routes = True
         key = (route.path, route.methods)
         if key not in explorer_route_keys:
             explorer_routes.append(route)
@@ -415,9 +417,12 @@ def create_request_handler(
                 tool_registry,
                 connect_default=mcp_connect_default,
             )
-        query_discovery = prepare_query_discovery(router, req)
-        if query_discovery is not None:
-            return query_discovery
+        # Only a declared QUERY resource needs a second trie walk for
+        # Accept-Query and implicit OPTIONS, including on non-QUERY methods.
+        if has_query_routes:
+            query_discovery = prepare_query_discovery(router, req)
+            if query_discovery is not None:
+                return query_discovery
         fragment_target = req._cache.get(FRAGMENT_DISPATCH_CACHE_KEY)
         if isinstance(fragment_target, FragmentDispatchTarget):
             match = fragment_target.match

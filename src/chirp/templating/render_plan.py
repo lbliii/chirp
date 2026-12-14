@@ -457,19 +457,7 @@ def _validate_view_ref(adapter: TemplateAdapter, view: ViewRef) -> None:
     """
     if not view.template or not view.block:
         return
-    meta = adapter.template_metadata(view.template)
-    if meta is None:
-        return
-    blocks = getattr(meta, "blocks", None)
-    if blocks is None:
-        return
-    if view.block in blocks:
-        return
-    # Newer Kida reports only the template's own blocks in metadata; ask for
-    # the inherited ones explicitly so a block from a parent layout counts.
-    list_blocks = getattr(adapter, "list_blocks", None)
-    inherited = list_blocks(view.template) if callable(list_blocks) else None
-    if not inherited or view.block not in inherited:
+    if _block_exists(adapter, view.template, view.block) is False:
         from chirp.errors import BlockNotFoundError
 
         raise BlockNotFoundError(template=view.template, block=view.block)
@@ -507,7 +495,7 @@ def execute_render_plan(
         plan: Render plan from build_render_plan.
         adapter: Template engine adapter (e.g., KidaAdapter).
         validate_blocks: When True, validate blocks exist before render.
-            Uses adapter.template_metadata() when available. Raises KeyError
+            Uses effective names or adapter metadata. Raises KeyError
             if a block is missing.
     """
     if validate_blocks:
@@ -673,14 +661,18 @@ def execute_render_plan(
         restore_signal_render_path(path_token)
 
 
-def _block_exists(adapter: TemplateAdapter, template: str, block: str) -> bool:
-    """Check template metadata for a named block. Returns False when the template
-    is missing/unparseable (adapter.template_metadata returns None)."""
-    meta = adapter.template_metadata(template)
-    if meta is None:
-        return False
-    blocks = getattr(meta, "blocks", None) or ()
-    return block in blocks
+def _block_exists(adapter: TemplateAdapter, template: str, block: str) -> bool | None:
+    """Return None for unknown availability. Required OOB regions need a positive match."""
+    blocks = getattr(adapter.template_metadata(template), "blocks", None)
+    if blocks is None:
+        return None
+    if block in blocks:
+        return True
+    # Newer Kida reports only local blocks in metadata. Check the inherited
+    # names too, without changing the metadata used for layout discovery.
+    list_blocks = getattr(adapter, "list_blocks", None)
+    inherited = list_blocks(template) if callable(list_blocks) else None
+    return inherited is not None and block in inherited
 
 
 def _region_is_optional(block_name: str, oob_registry: OOBRegistry | None) -> bool:

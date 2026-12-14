@@ -261,3 +261,73 @@ class TestOrphanOOBSeverity:
                     by_block[b] = i.severity
         assert by_block["required_orphan_oob"] is Severity.ERROR
         assert by_block["optional_orphan_oob"] is Severity.WARNING
+
+
+class TestInheritedRenderTargets:
+    @pytest.fixture
+    def env(self) -> Environment:
+        from kida import DictLoader
+
+        return Environment(
+            loader=DictLoader(
+                {
+                    "base.html": (
+                        "<main>{% block page_root %}<article>{% block page_content %}"
+                        "Hello {{ name }}{% end %}</article>{% end %}</main>"
+                        "{% block status_oob %}Status {{ name }}{% end %}"
+                    ),
+                    "layout.html": '{% extends "base.html" %}',
+                    "page.html": '{% extends "layout.html" %}',
+                }
+            )
+        )
+
+    @pytest.mark.parametrize("debug", [True, False])
+    async def test_mounted_narrow_target(self, env: Environment, debug: bool) -> None:
+        """A mounted page can render a block defined in a grandparent."""
+        from chirp import App, AppConfig, Page
+        from chirp.testing import TestClient
+
+        app = App(AppConfig(debug=debug), kida_env=env)
+
+        @app.route("/")
+        async def index():
+            return Page.mounted("page.html", name="reader")
+
+        async with TestClient(app) as client:
+            plain = await client.get("/")
+            fragment = await client.get(
+                "/", headers={"HX-Request": "true", "HX-Target": "page-content"}
+            )
+
+        assert plain.status == 200
+        assert "<main><article>Hello reader</article></main>" in plain.text
+        assert fragment.status == 200
+        assert fragment.text == "Hello reader"
+
+    @pytest.mark.parametrize("validate", [True, False])
+    def test_inherited_region(self, env: Environment, validate: bool) -> None:
+        plan = RenderPlan(
+            intent="page_fragment",
+            main_view=ViewRef(template="page.html", block="page_content", context={"name": "main"}),
+            region_updates=(
+                RegionUpdate(
+                    region="status",
+                    view=ViewRef(
+                        template="page.html", block="status_oob", context={"name": "aside"}
+                    ),
+                ),
+            ),
+        )
+        result = execute_render_plan(plan, adapter=KidaAdapter(env), validate_blocks=validate)
+        assert result.main_html == "Hello main"
+        assert result.region_htmls == {"status": "Status aside"}
+
+    def test_unknown_inherited_target_still_raises(self, env: Environment) -> None:
+        plan = RenderPlan(
+            intent="page_fragment",
+            main_view=ViewRef(template="page.html", block="typo", context={}),
+        )
+        with pytest.raises(BlockNotFoundError) as error:
+            execute_render_plan(plan, adapter=KidaAdapter(env), validate_blocks=True)
+        assert error.value.block == "typo"

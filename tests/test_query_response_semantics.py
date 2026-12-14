@@ -1,11 +1,13 @@
 """RFC 10008 QUERY discovery and response-semantics proof (#526)."""
 
 from pathlib import Path
+from unittest.mock import patch
 
 import httpx
 import pytest
 
 from chirp import App, FileResponse, Redirect, Request, Response
+from chirp.routing.router import Router
 from chirp.server.sender import send_file_response
 from chirp.testing import TestClient
 
@@ -58,6 +60,26 @@ async def test_query_path_synthesizes_options_discovery() -> None:
     assert response.body == b""
     assert _header(response, "Allow") == "GET, HEAD, OPTIONS, QUERY"
     assert _header(response, "Accept-Query") == ("application/json, application/sql;charset=utf-8")
+
+
+async def test_discovery_fast_path_is_scoped_to_the_frozen_app() -> None:
+    plain = App()
+
+    @plain.route("/search")
+    async def search() -> str:
+        return "plain"
+
+    declared = _search_app()
+    async with TestClient(plain) as first, TestClient(declared) as second:
+        with patch.object(Router, "_discover_path", autospec=True) as discover:
+            ordinary = await first.get("/search")
+            discover.assert_not_called()
+        advertised = await second.post("/search")
+
+    assert ordinary.text == "plain"
+    assert _header(ordinary, "Accept-Query") is None
+    assert advertised.status == 405
+    assert _header(advertised, "Accept-Query") == "application/json, application/sql;charset=utf-8"
 
 
 async def test_explicit_options_route_wins_over_generated_discovery() -> None:
