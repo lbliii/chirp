@@ -26,30 +26,6 @@ def _make_listener() -> tuple[socket.socket, int]:
     return sock, int(sock.getsockname()[1])
 
 
-def _read_http_response(port: int) -> bytes:
-    deadline = time.monotonic() + 3.0
-    last_error: OSError | None = None
-    while time.monotonic() < deadline:
-        try:
-            with socket.create_connection(("127.0.0.1", port), timeout=0.25) as client:
-                client.settimeout(1.0)
-                client.sendall(b"GET / HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n")
-                chunks: list[bytes] = []
-                while True:
-                    try:
-                        chunk = client.recv(65536)
-                    except TimeoutError:
-                        break
-                    if not chunk:
-                        break
-                    chunks.append(chunk)
-                return b"".join(chunks)
-        except OSError as exc:
-            last_error = exc
-            time.sleep(0.05)
-    raise AssertionError("Pounce worker did not accept test connection") from last_error
-
-
 async def _dummy_receive() -> dict[str, Any]:
     return {"type": "http.disconnect"}
 
@@ -514,11 +490,13 @@ class TestPounceWorkerLifecycleIntegration:
         from pounce.worker import Worker
 
         app = App(config=AppConfig(debug=False))
+        served = threading.Event()
         shutdown = threading.Event()
         sock, port = _make_listener()
 
         @app.route("/")
         def index():
+            served.set()
             return "ok"
 
         @app.on_worker_startup
@@ -543,15 +521,25 @@ class TestPounceWorkerLifecycleIntegration:
         thread = threading.Thread(target=worker.run, name="test-pounce-worker", daemon=True)
         caplog.set_level("WARNING", logger="pounce.worker.0")
 
-        try:
+        # Queue a real request before the failing hook can close the listener.
+        # The worker must signal shutdown on its own and never serve that request.
+        with sock, socket.create_connection(("127.0.0.1", port), timeout=2) as client:
+            client.sendall(b"GET / HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n")
             thread.start()
-            response = _read_http_response(port)
-        finally:
-            shutdown.set()
-            thread.join(3.0)
-            with contextlib.suppress(OSError):
+            try:
+                assert shutdown.wait(2.0)
+            finally:
+                shutdown.set()
+                thread.join(3.0)
                 sock.close()
 
+            response = bytearray()
+            # Closing the listener can reset its pending connection instead of EOF.
+            with contextlib.suppress(ConnectionResetError):
+                while chunk := client.recv(65536):
+                    response.extend(chunk)
+
+        assert not served.is_set()
         assert b"200" not in response
         assert "Worker startup hook raised" in caplog.text
         assert not thread.is_alive()

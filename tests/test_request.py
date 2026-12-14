@@ -89,6 +89,15 @@ class TestRequestFromASGI:
         req = Request.from_asgi(scope, _make_receive())
         assert req.request_id == "scope-id"
 
+    def test_header_index_and_raw_pairs_share_a_snapshot(self) -> None:
+        incoming = [(b"X-Tag", b"first"), (b"x-tag", b"second")]
+        req = Request.from_asgi(_make_scope(headers=incoming), _make_receive())
+        incoming[:] = [(b"x-tag", b"new")]
+
+        assert req.headers["x-tag"] == "first"
+        assert req.headers.get_list("X-Tag") == ["first", "second"]
+        assert req.headers.raw == ((b"X-Tag", b"first"), (b"x-tag", b"second"))
+
     def test_headers_parsed(self) -> None:
         scope = _make_scope(headers=[(b"content-type", b"application/json"), (b"accept", b"*/*")])
         req = Request.from_asgi(scope, _make_receive())

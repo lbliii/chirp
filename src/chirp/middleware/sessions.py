@@ -25,8 +25,6 @@ from time import time
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, ClassVar, Literal, Protocol
 
-from itsdangerous import BadData
-
 from chirp.errors import ConfigurationError
 from chirp.http.request import Request
 from chirp.middleware.protocol import AnyResponse, Next
@@ -291,6 +289,8 @@ class CookieSessionStore:
         cookie_value = request.cookies.get(self._config.cookie_name)
         if not cookie_value:
             return {}
+        from itsdangerous import BadData
+
         try:
             data = self._serializer.loads(cookie_value, max_age=self._config.max_age)
         except BadData:
