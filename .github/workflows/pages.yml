@@ -29,7 +29,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: lbliii/furatena
-          ref: 43196948dcd43d58f6b294a8f802a58e0de1182e
+          ref: 2ab0326ea9c76b9cc7385a10727a0d312e2fb654
           path: .publisher
           persist-credentials: false
 
