@@ -35,6 +35,16 @@ def stage() -> None:
             json.loads(portable)
             metadata.write_text(portable)
 
+    # Existing cross-site hover cards request /chirp/index.json. Project only
+    # the public homepage fields and preserve any future native preview.
+    preview = public / "index.json"
+    if not preview.exists():
+        pages = json.loads((public / "meta.json").read_text())["pages"]
+        home = next((page for page in pages if page["url"] == prefix), None)
+        if not home or not home.get("title") or not home.get("description"):
+            raise ValueError("Missing public Chirp homepage metadata for link previews")
+        preview.write_text(json.dumps({"title": home["title"], "excerpt": home["description"]}))
+
 
 def verify() -> None:
     catalog = json.loads((public / "catalog.json").read_text())
