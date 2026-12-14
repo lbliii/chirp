@@ -1,5 +1,6 @@
 """Tests for debug browser reload wiring."""
 
+import asyncio
 import json
 import os
 import re
@@ -7,11 +8,13 @@ import shutil
 import subprocess
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
+from contextvars import ContextVar
 from pathlib import Path
 
 import pytest
 
 from chirp import App, AppConfig, Page, Template
+from chirp.server import dev_browser_reload as reload_module
 from chirp.server.dev_browser_reload import (
     DEV_BROWSER_RELOAD_SNIPPET,
     DEV_RELOAD_SSE_PATH,
@@ -368,3 +371,93 @@ def test_changed_html_files_emit_monotonic_plans_with_fail_closed_surface(tmp_pa
     assert [payload["template_name"] for payload in payloads] == ["a.html", "z.html"]
     assert all(event.event == "planner" for event in events)
     assert planner.surfaces == [TemplateReloadSurface(), TemplateReloadSurface()]
+
+
+async def test_reload_tabs_share_one_scan_and_release_on_disconnect(monkeypatch):
+    request = ContextVar("request", default="empty")
+    request.set("browser")
+    changes = asyncio.Queue()
+    started = asyncio.Event()
+    stopped = asyncio.Event()
+    scans = []
+
+    async def batches(config, planner):
+        scans.append(request.get())
+        started.set()
+        try:
+            while True:
+                yield (await changes.get(),)
+        finally:
+            stopped.set()
+
+    monkeypatch.setattr(reload_module, "_reload_batches", batches)
+    hub = reload_module._ReloadHub(AppConfig())
+    slow, fast = hub.stream(None), hub.stream(None)
+    first = asyncio.create_task(anext(slow))
+    other = asyncio.create_task(anext(fast))
+    await asyncio.wait_for(started.wait(), 2)
+    css = reload_module.SSEEvent(data="css", event="css")
+    full = reload_module.SSEEvent(data="reload", event="reload")
+    changes.put_nowait(css)
+    assert await asyncio.wait_for(asyncio.gather(first, other), 2) == [css, css]
+    assert scans == ["empty"]
+    for event in (full, css, css):
+        changes.put_nowait(event)
+        assert await asyncio.wait_for(anext(fast), 2) == event
+    assert await asyncio.wait_for(anext(slow), 2) == full
+    await slow.aclose()
+    assert not stopped.is_set()
+    waiting = asyncio.create_task(anext(fast))
+    await asyncio.sleep(0)
+    waiting.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await waiting
+    assert stopped.is_set()
+    assert not hub._groups
+
+
+def test_recent_checks_preserve_full_scan_and_deduplicate_roots(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    templates = tmp_path / "templates"
+    templates.mkdir()
+    html = templates / "post.html"
+    css = tmp_path / "post.css"
+    html.touch()
+    css.touch()
+    config = AppConfig(template_dir=templates, reload_include=(".css", ".html"))
+    scanner = reload_module._ReloadScanner(config)
+    assert scanner.scan(None) == []
+    assert len(scanner.files) == 2
+    for path in (html, css):
+        stamp = path.stat().st_mtime + 1
+        os.utime(path, (stamp, stamp))
+    assert scanner.scan((css,)) == [css]
+    assert scanner.scan(None) == [html]
+    assert scanner.scan(None) == []
+
+
+def test_worker_loops_get_independent_reload_streams(monkeypatch):
+    import threading
+
+    barrier = threading.Barrier(2, timeout=5)
+
+    async def batches(config, planner):
+        # Both worker loops must own a producer before either can exit.
+        barrier.wait()
+        yield (reload_module.SSEEvent(data=str(threading.get_ident()), event="reload"),)
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr(reload_module, "_reload_batches", batches)
+    hub = reload_module._ReloadHub(AppConfig())
+
+    async def consume():
+        stream = hub.stream(None)
+        try:
+            event = await asyncio.wait_for(anext(stream), 6)
+            assert event.data == str(threading.get_ident())
+        finally:
+            await stream.aclose()
+
+    with ThreadPoolExecutor(max_workers=2) as workers:
+        list(workers.map(lambda _: asyncio.run(consume()), range(2)))
+    assert not hub._groups
