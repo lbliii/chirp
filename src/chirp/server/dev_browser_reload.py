@@ -205,7 +205,7 @@ class _ReloadScanner:
         for path in self.files if recent is None else recent:
             try:
                 stamp = path.stat().st_mtime
-            except OSError:
+            except OSError:  # silent: An editor may replace the file between scans.
                 continue
             previous = self.mtimes.get(path)
             if previous is None or stamp > previous:
