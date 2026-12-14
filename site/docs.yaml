@@ -3,6 +3,7 @@ presentation:
   skin: lagoon
   trusted_capabilities:
   - scripts
+brand: true
 site:
   name: Chirp
   tagline: Python web framework

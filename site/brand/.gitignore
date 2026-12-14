@@ -1,0 +1,6 @@
+/*
+!/.gitignore
+!/starter.yaml
+!/assets/
+/assets/*
+!/assets/recovery.webp
