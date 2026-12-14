@@ -29,7 +29,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: lbliii/furatena
-          ref: 2ab0326ea9c76b9cc7385a10727a0d312e2fb654
+          ref: 058fee97999cb0218d089348a576322477eb9495
           path: .publisher
           persist-credentials: false
 
@@ -44,7 +44,11 @@ jobs:
           touch site/public/.nojekyll
 
       - name: Verify and stage Pages
-        run: .publisher/.venv/bin/python site/verify_pages.py
+        env:
+          PYTHON_GIL: "0"
+        run: |
+          .publisher/.venv/bin/python site/verify_pages.py
+          .publisher/.venv/bin/python site/verify_previews.py site/pages /chirp/
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v5
