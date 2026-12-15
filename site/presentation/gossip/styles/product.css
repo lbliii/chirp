@@ -1,0 +1,462 @@
+@font-face {
+  font-family: "Gossip Headline";
+  src: url("../fonts/anton-latin-400-normal.woff2") format("woff2");
+  font-display: swap;
+}
+@font-face {
+  font-family: "Gossip Display";
+  font-weight: 900;
+  font-style: italic;
+  src: url("../fonts/bodoni-moda-latin-900-italic.woff2") format("woff2");
+  font-display: swap;
+}
+/* Keep navigation between the cover and the reader instant. Cross-document
+   transitions can stall the first reader interaction in Chromium. */
+@view-transition {
+  navigation: none;
+}
+
+/* Reader, search and home share the Docs layout tokens. */
+body.fura-root[data-fura-presentation] {
+  --bg: light-dark(#faf5ec, #1b171a);
+  --ink: light-dark(#141214, #fff7ef);
+  --accent: light-dark(#ac0053, #ff75b6);
+  --head: Georgia, serif;
+  --heading-weight: 700;
+  --sans: "Avenir Next", "Helvetica Neue", Arial, sans-serif;
+  --interface: var(--sans);
+  --mono: "SFMono-Regular", Menlo, Consolas, monospace;
+  --book: var(--sans);
+  --paper: var(--bg);
+  --top: var(--bg);
+  --card: color-mix(in srgb, var(--bg), var(--ink) 5%);
+  --quiet: color-mix(in srgb, var(--ink) 76%, var(--bg));
+  --hair: color-mix(in srgb, var(--ink) 23%, var(--bg));
+  --fine: var(--hair);
+  --muted: var(--quiet);
+  --jade: var(--accent);
+  --gold: var(--accent);
+  --selection: color-mix(in srgb, var(--accent) 13%, var(--bg));
+  --wash: var(--selection);
+  --reader-code-bg: var(--card);
+  --reader-literal: var(--accent);
+}
+#page-root:has([data-reader-bar]) {
+  --bar-height: 68px;
+  background: var(--bg);
+  color: var(--ink);
+}
+#page-root:has(.docs-guide) .chirp-theme-docs-layout__hero .fura-hero__title {
+  flex-basis: 100%;
+  max-width: none;
+  letter-spacing: -0.034em;
+  text-wrap: balance;
+}
+#page-root:has(.docs-guide) .chirp-theme-docs-layout__hero {
+  padding-bottom: 8px;
+}
+#page-root:has(.docs-guide) .docs-content :not(pre) > code {
+  color: var(--accent);
+  background: var(--selection);
+}
+#page-root:has(.docs-guide) .chirp-theme-docs-layout__main {
+  --sheet: var(--bg);
+}
+#page-root .gossip-bar,
+#page-root .gossip-footer {
+  padding-inline: max(5vw, (100% - 1200px)/2);
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  background: var(--bg);
+  font: 600 15px/1.3 var(--interface);
+  color: var(--ink);
+  & a,
+  & button {
+    color: inherit;
+    text-decoration: none;
+  }
+  & a:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+}
+#page-root .gossip-bar {
+  height: 68px;
+  border-bottom: 1px solid var(--hair);
+  & .identity {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font:
+      italic 900 32px/1 "Gossip Display",
+      Georgia,
+      serif;
+    letter-spacing: -0.035em;
+    margin-right: auto;
+  }
+  & .identity svg {
+    width: 36px;
+    height: 36px;
+  }
+  & button {
+    display: grid;
+    place-items: center;
+    background: transparent;
+    cursor: pointer;
+    border: 0;
+    min-width: 34px;
+    min-height: 40px;
+    padding: 0;
+  }
+  & button:hover {
+    color: var(--accent);
+  }
+  & button svg {
+    width: 20px;
+    height: 20px;
+  }
+  & .mode[aria-checked="true"] svg:last-child,
+  & .mode[aria-checked="false"] svg:first-child {
+    display: none;
+  }
+}
+#page-root .gossip-footer {
+  border-top: 1px solid var(--hair);
+  padding-block: 26px;
+  flex-wrap: wrap;
+  font-size: 14px;
+  & span {
+    margin-left: auto;
+    color: var(--quiet);
+  }
+}
+@media (max-width: 700px) {
+  #page-root .gossip-bar {
+    gap: 10px;
+    padding-inline: 10px;
+    & .identity {
+      font-size: 23px;
+      gap: 4px;
+    }
+    & .identity svg {
+      width: 27px;
+    }
+    & .away {
+      display: none;
+    }
+  }
+  #page-root .gossip-footer {
+    gap: 14px;
+    & span {
+      margin: 0;
+      width: 100%;
+    }
+  }
+}
+@media (max-width: 355px) {
+  #page-root .gossip-bar {
+    gap: 4px;
+  }
+}
+#main:has(.gossip-home) {
+  padding-block: 0;
+}
+/* Home. Keep the handbook and the installation example in the selected reader palette. */
+#page-root .gossip-home {
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 17px/1.55 var(--sans);
+  & *,
+  & *::before,
+  & *::after {
+    box-sizing: border-box;
+  }
+  & :is(h1, h2, h3, p, figure, nav, header, section, article, pre) {
+    margin: 0;
+    padding: 0;
+    max-width: none;
+    letter-spacing: normal;
+    line-height: inherit;
+    color: inherit;
+  }
+  & a {
+    color: inherit;
+    text-decoration: none;
+  }
+  & a:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.22em;
+  }
+  & button {
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+    padding: 0;
+    background: none;
+    border: 0;
+  }
+  & :is(button, a):focus-visible {
+    outline: 3px solid currentColor;
+    outline-offset: 4px;
+  }
+  & button[hidden] {
+    display: none;
+  }
+  & .guide .code-header-inline {
+    background: var(--card);
+    color: var(--ink);
+  }
+  & .guide .code-block-wrapper {
+    background: var(--card);
+    box-shadow: none;
+    border: 1px solid var(--hair);
+  }
+  & .guide {
+    max-width: min(90%, 780px);
+    margin: 0 auto;
+    padding: clamp(34px, 6vw, 72px) 0;
+    overflow-wrap: anywhere;
+  }
+  & .guide h2 {
+    font: 700 clamp(28px, 4vw, 44px)/1.15 var(--head);
+    letter-spacing: -0.035em;
+    margin-bottom: 20px;
+  }
+  & .guide h2:not(:first-child) {
+    margin-top: 40px;
+    font-size: 28px;
+  }
+  & .guide p {
+    margin-block: 16px;
+  }
+  & .guide a {
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+  }
+  & .guide pre {
+    font: 14px/1.6 var(--mono);
+    overflow: auto;
+    background: var(--card);
+    padding: 16px;
+    max-width: 100%;
+    color: var(--ink);
+  }
+  & .guide :not(pre) > code {
+    font: 0.88em var(--mono);
+    background: var(--selection);
+    padding: 0.1em 0.24em;
+  }
+  & .guide code {
+    color: var(--ink);
+  }
+  & .guide table {
+    display: block;
+    overflow-x: auto;
+    max-width: 100%;
+    text-align: left;
+  }
+  & .guide :is(td, th) {
+    border-bottom: 1px solid var(--hair);
+    padding: 10px 16px 10px 0;
+  }
+}
+/* A fixed two-ink print cover. Day and night palettes take over below the fold. */
+#page-root .gossip-home {
+  --pink: #ff2588;
+  & .newsprint {
+    background: #f9f1e4;
+    color: #11100e;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' width='160' height='160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.83' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath filter='url(%23g)' opacity='.2' d='M0 0h160v160H0z'/%3E%3C/svg%3E");
+    border-bottom: 3px solid;
+  }
+  & .edition {
+    width: min(94%, 1040px);
+    margin: auto;
+    container-type: inline-size;
+  }
+  & nav {
+    display: flex;
+    align-items: center;
+    gap: clamp(10px, 3.7cqw, 32px);
+    font: 700 clamp(14px, 3.85cqw, 20px)/1.2 var(--sans);
+    border-bottom: 2px solid;
+    padding-block: 6px;
+  }
+  & nav span {
+    font:
+      400 clamp(12px, 3.7cqw, 20px)/1.25 "Gossip Headline",
+      Impact,
+      sans-serif;
+    text-transform: uppercase;
+    margin-right: auto;
+  }
+  & .nav-search-trigger {
+    color: inherit;
+    border-radius: 0;
+    display: grid;
+    place-items: center;
+    min-height: 34px;
+    width: 25px;
+  }
+  & .nav-search-trigger svg {
+    width: 20px;
+    height: 20px;
+  }
+  & .masthead {
+    position: relative;
+    border-bottom: clamp(6px, 1cqw, 10px) double;
+    overflow: visible;
+    z-index: 1;
+    padding-block: 1cqw;
+  }
+  & .masthead svg:first-child {
+    letter-spacing: -0.04em;
+    display: block;
+    overflow: visible;
+    width: 100%;
+    height: clamp(90px, 29cqw, 208px);
+    fill: currentColor;
+    font:
+      italic 900 270px "Gossip Display",
+      Georgia,
+      serif;
+  }
+  & .masthead svg:last-child {
+    position: absolute;
+    top: 7%;
+    right: 0;
+    width: 13%;
+    transform: rotate(8deg);
+  }
+  & .cover {
+    position: relative;
+    overflow: hidden;
+    height: 56cqw;
+    border-bottom: clamp(4px, 0.75cqw, 9px) solid;
+  }
+  & .cover img {
+    position: absolute;
+    margin: 0;
+    box-shadow: none;
+    border-radius: 0;
+    max-width: none;
+    height: auto;
+    width: 55%;
+    right: -1%;
+    top: -8%;
+    mix-blend-mode: multiply;
+  }
+  & .flash {
+    position: absolute;
+    fill: var(--pink);
+    width: 8%;
+    left: 47%;
+    top: 34%;
+    transform: rotate(-7deg);
+  }
+  & .cover h2 {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+  }
+  & .cover h2 svg {
+    position: absolute;
+    width: 54%;
+    height: 92%;
+    top: 4%;
+    left: 0%;
+    transform: rotate(-4deg);
+    fill: currentColor;
+    font:
+      400 211px "Gossip Headline",
+      Impact,
+      sans-serif;
+  }
+  & .cover h2 path {
+    fill: var(--pink);
+  }
+  & .cover h2 text:nth-of-type(3) {
+    font-size: 192px;
+  }
+  & .deck {
+    font:
+      italic 900 5cqw/1.25 "Gossip Display",
+      Georgia,
+      serif;
+    letter-spacing: -0.04em;
+    margin-top: 1cqw;
+    text-align: center;
+  }
+  & .lede {
+    font: 500 clamp(17px, 3cqw, 25px)/1.27 var(--sans);
+    margin: 1.6cqw auto;
+    text-align: center;
+    text-wrap: balance;
+  }
+  & .actions {
+    display: flex;
+    justify-content: center;
+    gap: 6cqw;
+    align-items: center;
+    padding: 1cqw 0 4cqw;
+    font: 700 clamp(16px, 4.35cqw, 25px)/1.2 var(--sans);
+  }
+  & .actions button {
+    background: var(--pink);
+    border: 2px solid;
+    padding: 0.58em 0.85em;
+    border-radius: 0;
+    letter-spacing: -0.025em;
+  }
+  & .actions button:hover {
+    box-shadow: 4px 4px currentColor;
+    transform: translate(-2px, -2px);
+  }
+  & .actions button:active {
+    transform: translate(1px, 1px);
+    box-shadow: none;
+  }
+  & .actions a {
+    border-bottom: 2px solid;
+  }
+  & .actions a:hover {
+    background: var(--pink);
+    text-decoration: none;
+  }
+  @container (max-width:650px) {
+    & .cover {
+      height: 77cqw;
+    }
+    & .cover img {
+      height: 100%;
+      width: auto;
+      top: 0;
+      right: -7%;
+    }
+    & .cover h2 svg {
+      height: 91%;
+      width: 55%;
+    }
+    & .flash {
+      left: 47%;
+      top: 32%;
+    }
+    & .actions {
+      justify-content: space-between;
+      gap: 1cqw;
+      padding-bottom: 5cqw;
+      font-size: 4.65cqw;
+    }
+    & .actions button {
+      padding: 0.65em 0.7em;
+    }
+    & .lede {
+      text-align: left;
+      margin-block: 2.2cqw;
+      text-wrap: pretty;
+      font-size: 4.85cqw;
+    }
+  }
+}

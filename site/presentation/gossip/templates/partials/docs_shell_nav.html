@@ -1,0 +1,8 @@
+{% from "partials/docs_nav_icons.html" import docs_icon %}
+<header class="gossip-bar" hx-boost="false">
+  <a class="identity" href="/">{% include "partials/mark.html" %}{{ site_name }}</a>
+  <a href="/docs/">Docs</a>
+  <a class="away" href="https://github.com/lbliii/chirp">GitHub ↗</a>
+  <button type="button" class="nav-search-trigger" aria-label="Search documentation">{{ docs_icon("search") }}</button>
+  <button type="button" class="mode" role="switch" aria-label="Dark mode" aria-checked="false" data-fura-theme-switch>{{ docs_icon("sun") }}{{ docs_icon("moon") }}</button>
+</header>

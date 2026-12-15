@@ -1,0 +1,1 @@
+Chirp’s new Gossip homepage lets readers update a headline in place and follow the search tutorial to build their own partial page updates. The README pairs the Gossip artwork with a runnable search example.
