@@ -24,9 +24,15 @@ def stage() -> None:
             "__pycache__", "*.py", "*.pyc", "AGENTS.md", "export.manifest.json"
         ),
     )
+    # Retain existing inbound links to the former cover.
     image = site / "assets/images/chirp-hypermedia-weaver-hero.webp"
     (public / "assets/images").mkdir(parents=True, exist_ok=True)
     shutil.copyfile(image, public / "assets/images" / image.name)
+    # Furatena copies font binaries. Include the redistribution notices beside them.
+    fonts = Path("presentation/gossip/fonts")
+    for family in ("anton", "bodoni-moda"):
+        notice = site / fonts / f"{family}-LICENSE.txt"
+        shutil.copyfile(notice, public / "docs-presentation/gossip/fonts" / notice.name)
     root = site.parent.as_posix() + "/"
     for metadata in public.rglob("*.json"):
         text = metadata.read_text()
@@ -62,6 +68,18 @@ def verify() -> None:
         canonical = f'rel="canonical" href="{origin}{route}"'
         if canonical not in index.read_text() or not (index.parent / "index.md").is_file():
             raise ValueError(f"Check canonical URL and Markdown for {index}")
+    # Project-level templates take precedence over the pack. Catch accidental
+    # shadowing and assets that would only work at the domain root.
+    home = (public / "index.html").read_text()
+    guide = (public / "docs/get-started/index.html").read_text()
+    assets = "docs-presentation/gossip/"
+    for file in ("styles/product.css", "scripts/scoop.js", "branding/columnist.webp"):
+        if prefix + assets + file not in home or not (public / assets / file).is_file():
+            raise ValueError(f"Check the gossip homepage asset {file} under {prefix}")
+    if prefix + assets + "styles/product.css" not in guide or "data-reader-bar" not in guide:
+        raise ValueError("Restore the gossip header and stylesheet on the Docs reader")
+    if assets + "scripts/scoop.js" in guide:
+        raise ValueError("Load the gossip demo only on the homepage")
     for name in ("llms.txt", "sitemap.xml"):
         if not (public / name).stat().st_size:
             raise ValueError(f"Empty {name}")

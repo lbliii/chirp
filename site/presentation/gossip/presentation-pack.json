@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "id": "gossip",
+  "version": "0.1.0",
+  "type": "override",
+  "render_context_api_version": "1",
+  "runtime": ">=0.5.1,<0.6.0",
+  "templates": {
+    "home": "templates/views/home.html"
+  },
+  "assets": [
+    {
+      "role": "styles",
+      "path": "styles/product.css"
+    },
+    {
+      "role": "scripts",
+      "path": "scripts"
+    },
+    {
+      "role": "branding",
+      "path": "branding"
+    },
+    {
+      "role": "fonts",
+      "path": "fonts"
+    }
+  ],
+  "capabilities": [
+    "templates",
+    "styles",
+    "scripts",
+    "branding",
+    "fonts"
+  ],
+  "requires_trust": [
+    "scripts"
+  ]
+}
