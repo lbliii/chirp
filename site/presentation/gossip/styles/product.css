@@ -241,7 +241,7 @@ body.fura-root[data-fura-presentation] {
   & *::after {
     box-sizing: border-box;
   }
-  & :is(h1, h2, h3, p, figure, nav, header, section, article, pre) {
+  & :is(h1, h2, h3, p, figure, nav, header, section, article, pre:where(:not(.docs-content *))) {
     margin: 0;
     padding: 0;
     max-width: none;
@@ -272,15 +272,6 @@ body.fura-root[data-fura-presentation] {
   & button[hidden] {
     display: none;
   }
-  & .guide .code-header-inline {
-    background: var(--card);
-    color: var(--ink);
-  }
-  & .guide .code-block-wrapper {
-    background: var(--card);
-    box-shadow: none;
-    border: 1px solid var(--hair);
-  }
   & .guide {
     max-width: min(90%, 780px);
     margin: 0 auto;
@@ -304,21 +295,10 @@ body.fura-root[data-fura-presentation] {
     text-decoration: underline;
     text-underline-offset: 0.15em;
   }
-  & .guide pre {
-    font: 14px/1.6 var(--mono);
-    overflow: auto;
-    background: var(--card);
-    padding: 16px;
-    max-width: 100%;
-    color: var(--ink);
-  }
   & .guide :not(pre) > code {
     font: 0.88em var(--mono);
     background: var(--selection);
     padding: 0.1em 0.24em;
-  }
-  & .guide code {
-    color: var(--ink);
   }
   & .guide table {
     display: block;
@@ -869,17 +849,6 @@ body.fura-root[data-fura-presentation] {
   & .guide li {
     margin-block: 8px;
   }
-  & .guide .code-header-inline {
-    position: static;
-    display: flex;
-    justify-content: flex-end;
-    padding: 5px 12px 0;
-  }
-  & .guide pre {
-    white-space: pre;
-    overflow: auto;
-    max-width: 100%;
-  }
   & .related {
     background: var(--card);
   }
@@ -1073,4 +1042,16 @@ body.fura-root[data-fura-presentation] {
       font-size: clamp(39px, 10.6vw, 65px);
     }
   }
+}
+
+/* Match the reader palette on full-bleed product pages. */
+[data-fura-full-bleed] .docs-content {
+  --color-text-primary: var(--ink);
+  --color-bg-code: var(--reader-code-bg);
+  --syntax-bg: var(--reader-code-bg);
+  --syntax-text: var(--ink);
+  --color-text-muted: var(--quiet);
+  --color-text-secondary: var(--quiet);
+  --color-bg-secondary: var(--reader-code-bg);
+  --color-primary: var(--accent);
 }
