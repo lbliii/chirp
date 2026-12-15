@@ -50,20 +50,22 @@ body.fura-root[data-fura-presentation] {
   background: var(--bg);
   color: var(--ink);
 }
-#page-root:has(.docs-guide) .chirp-theme-docs-layout__hero .fura-hero__title {
+#page-root:has([data-reader-guide])
+  .chirp-theme-docs-layout__hero
+  .fura-hero__title {
   flex-basis: 100%;
   max-width: none;
   letter-spacing: -0.034em;
   text-wrap: balance;
 }
-#page-root:has(.docs-guide) .chirp-theme-docs-layout__hero {
+#page-root:has([data-reader-guide]) .chirp-theme-docs-layout__hero {
   padding-bottom: 8px;
 }
-#page-root:has(.docs-guide) .docs-content :not(pre) > code {
+#page-root:has([data-reader-guide]) .docs-content :not(pre) > code {
   color: var(--accent);
   background: var(--selection);
 }
-#page-root:has(.docs-guide) .chirp-theme-docs-layout__main {
+#page-root:has([data-reader-guide]) .chirp-theme-docs-layout__main {
   --sheet: var(--bg);
 }
 /* Give the docs drawer the same origin as the site header. */
@@ -118,73 +120,14 @@ body.fura-root[data-fura-presentation] {
     position: fixed;
   }
 }
-@media screen {
-  /* The base rail assumes hovering over an icon. Keep section names visible on touchscreens. */
-  #page-root:has([data-reader-bar])
-    #docs-sidebar
-    .chirp-theme-doc-catalog__primary {
-    & .chirp-theme-doc-catalog-rail__group {
-      width: 100%;
-      row-gap: 3px;
-    }
-    & a.fura-filter-rail__item {
-      inline-size: 100%;
-      min-inline-size: 0;
-      grid-template-columns: minmax(0, 1fr);
-      padding: 6px 1px;
-      gap: 3px;
-      color: var(--quiet);
-    }
-    & a.fura-filter-rail__item:is([aria-current], :hover, :focus-visible) {
-      color: var(--accent);
-      background: var(--selection);
-    }
-    & a .fura-filter-rail__body,
-    & a .fura-filter-rail__label {
-      display: block;
-      position: static;
-      opacity: 1;
-      transform: none;
-      min-block-size: 0;
-      min-inline-size: 0;
-      max-inline-size: 100%;
-      padding: 0;
-      border: 0;
-      background: none;
-      box-shadow: none;
-      white-space: normal;
-      overflow-wrap: anywhere;
-      text-align: center;
-      font: 600 12px/1.25 var(--sans);
-      color: inherit;
-    }
-  }
-}
-@media screen and (min-width: 64rem) {
-  /* The host hides the section tree up to and including 1024px. */
-  #page-root:has([data-reader-bar])
-    #docs-sidebar
-    .chirp-theme-doc-catalog__secondary {
-    display: block;
-  }
-  #page-root:has([data-reader-bar]) #docs-sidebar .chirp-theme-doc-catalog {
-    grid-template-columns: 92px minmax(0, 1fr);
-    gap: 8px;
-  }
-  #page-root:has([data-reader-bar])
-    #docs-sidebar
-    .chirp-theme-doc-catalog__primary {
-    padding: 4px 2px;
-    border-right: 1px solid var(--hair);
-  }
-}
 @media screen and (max-width: 720px) {
   #page-root:has([data-reader-bar])
     > .docs-sidebar-toggle[aria-controls="docs-sidebar"] {
     top: 6px;
   }
-  #page-root:has([data-reader-bar]) .docs-bar {
-    padding-left: 0;
+  /* Reserve space for the toggle in the logo row only, above the menus. */
+  #page-root:has([data-reader-bar]) > [data-reader-bar]:has(.gossip-bar) {
+    padding-inline-start: 0;
   }
   #page-root:has([data-reader-bar]) .gossip-bar .identity {
     margin-left: 36px;

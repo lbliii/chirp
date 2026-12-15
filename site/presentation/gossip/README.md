@@ -1,6 +1,6 @@
 # Gossip for Chirp
 
-Gossip is a site-local Furatena Docs override. The cover is printed in black and pink. The documentation, search and installation guide honor the reader’s appearance setting.
+Gossip uses the Furatena Docs layout with the Lagoon reader. Keep `skin: lagoon` in `site/docs.yaml` so the current guide and other sections share one desktop sidebar. The cover is printed in black and pink. The documentation, search and installation guide honor the reader’s appearance setting.
 
 The first headline and all guide links work without JavaScript. The homepage script cycles through local headlines and updates a single accessible heading. No application server runs on GitHub Pages. Follow the linked search tutorial for the live Chirp route and named template block.
 
