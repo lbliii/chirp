@@ -21,7 +21,7 @@
       </div>
     </header>
     <div class="reading spread" id="example">
-      <div class="guide">{{ node | doc_body | boost_doc_links }}</div>
+      <div class="guide docs-content">{{ node | doc_body | boost_doc_links }}</div>
       <aside>
         <a class="stamp" href="{{ section.overview_href }}">{{ section.overview_title }} →</a>
         {% for link in section.links %}
