@@ -1,6 +1,6 @@
 presentation:
   layout: docs
-  skin: lagoon
+  skin: vanilla
   overrides: [gossip]
   trusted_capabilities:
   - scripts
