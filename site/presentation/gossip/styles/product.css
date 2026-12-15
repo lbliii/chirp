@@ -39,7 +39,11 @@ body.fura-root[data-fura-presentation] {
   --selection: color-mix(in srgb, var(--accent) 13%, var(--bg));
   --wash: var(--selection);
   --reader-code-bg: var(--card);
-  --reader-literal: var(--accent);
+  --reader-string: light-dark(#146441, #9be2b7);
+  --reader-number: light-dark(#7337a0, #d4b0ff);
+  --reader-variable: var(--ink);
+  --reader-function: light-dark(#144dac, #a8c9ff);
+  --reader-comment: var(--quiet);
 }
 #page-root:has([data-reader-bar]) {
   --bar-height: 68px;
@@ -62,6 +66,131 @@ body.fura-root[data-fura-presentation] {
 #page-root:has(.docs-guide) .chirp-theme-docs-layout__main {
   --sheet: var(--bg);
 }
+/* Give the docs drawer the same origin as the site header. */
+@media screen {
+  #main:has([data-reader-bar]),
+  #page-root:has([data-reader-bar]) {
+    padding-top: 0;
+  }
+  #page-root:has([data-reader-bar]) .docs-content .fura-callout {
+    color: var(--ink);
+    background-color: color-mix(in srgb, var(--ink) 6%, var(--bg));
+    border-color: var(--hair);
+    border-inline-start-color: var(--accent);
+  }
+  #page-root:has([data-reader-bar]) .docs-content .fura-callout--info {
+    border-inline-start-color: light-dark(#2465a9, #9acaff);
+  }
+  #page-root:has([data-reader-bar])
+    .docs-content
+    :is(.fura-callout--warning, .fura-callout--caution) {
+    border-inline-start-color: light-dark(#9a5100, #ffbc76);
+  }
+  #page-root:has([data-reader-bar]) .docs-content .fura-callout--success {
+    border-inline-start-color: light-dark(#146441, #9be2b7);
+  }
+  #page-root:has([data-reader-bar]) .docs-content .fura-callout--error {
+    border-inline-start-color: light-dark(#aa2537, #ff9caa);
+  }
+  #page-root:has([data-reader-bar])
+    .docs-content
+    .fura-tab:not([aria-selected="true"]) {
+    color: var(--quiet);
+  }
+  #page-root:has([data-reader-bar]) :is(.rosettes, .fura-tabs, .fura-card) {
+    border-color: var(--hair);
+  }
+  #page-root:has([data-reader-bar]) .rosettes {
+    border: 0;
+    box-shadow: none;
+  }
+}
+@media screen and (width < 64rem) {
+  #page-root:has([data-reader-bar])
+    > .docs-sidebar-toggle[aria-controls="docs-sidebar"] {
+    margin: 0;
+    min-height: 0;
+    height: 40px;
+    top: 14px;
+  }
+  #page-root:has([data-reader-bar])
+    > .docs-sidebar-toggle[aria-expanded="true"] {
+    position: fixed;
+  }
+}
+@media screen {
+  /* The base rail assumes hovering over an icon. Keep section names visible on touchscreens. */
+  #page-root:has([data-reader-bar])
+    #docs-sidebar
+    .chirp-theme-doc-catalog__primary {
+    & .chirp-theme-doc-catalog-rail__group {
+      width: 100%;
+      row-gap: 3px;
+    }
+    & a.fura-filter-rail__item {
+      inline-size: 100%;
+      min-inline-size: 0;
+      grid-template-columns: minmax(0, 1fr);
+      padding: 6px 1px;
+      gap: 3px;
+      color: var(--quiet);
+    }
+    & a.fura-filter-rail__item:is([aria-current], :hover, :focus-visible) {
+      color: var(--accent);
+      background: var(--selection);
+    }
+    & a .fura-filter-rail__body,
+    & a .fura-filter-rail__label {
+      display: block;
+      position: static;
+      opacity: 1;
+      transform: none;
+      min-block-size: 0;
+      min-inline-size: 0;
+      max-inline-size: 100%;
+      padding: 0;
+      border: 0;
+      background: none;
+      box-shadow: none;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      text-align: center;
+      font: 600 12px/1.25 var(--sans);
+      color: inherit;
+    }
+  }
+}
+@media screen and (min-width: 64rem) {
+  /* The host hides the section tree up to and including 1024px. */
+  #page-root:has([data-reader-bar])
+    #docs-sidebar
+    .chirp-theme-doc-catalog__secondary {
+    display: block;
+  }
+  #page-root:has([data-reader-bar]) #docs-sidebar .chirp-theme-doc-catalog {
+    grid-template-columns: 92px minmax(0, 1fr);
+    gap: 8px;
+  }
+  #page-root:has([data-reader-bar])
+    #docs-sidebar
+    .chirp-theme-doc-catalog__primary {
+    padding: 4px 2px;
+    border-right: 1px solid var(--hair);
+  }
+}
+@media screen and (max-width: 720px) {
+  #page-root:has([data-reader-bar])
+    > .docs-sidebar-toggle[aria-controls="docs-sidebar"] {
+    top: 6px;
+  }
+  #page-root:has([data-reader-bar]) .docs-bar {
+    padding-left: 0;
+  }
+  #page-root:has([data-reader-bar]) .gossip-bar .identity {
+    margin-left: 36px;
+  }
+}
+
 #page-root .gossip-bar,
 #page-root .gossip-footer {
   padding-inline: max(5vw, (100% - 1200px)/2);
