@@ -161,6 +161,12 @@ body.fura-root[data-fura-presentation] {
   }
 }
 @media screen and (min-width: 64rem) {
+  /* The host hides the section tree up to and including 1024px. */
+  #page-root:has([data-reader-bar])
+    #docs-sidebar
+    .chirp-theme-doc-catalog__secondary {
+    display: block;
+  }
   #page-root:has([data-reader-bar]) #docs-sidebar .chirp-theme-doc-catalog {
     grid-template-columns: 92px minmax(0, 1fr);
     gap: 8px;
