@@ -88,14 +88,11 @@ def verify() -> None:
     if assets + "scripts/scoop.js" in guide:
         raise ValueError("Load the gossip demo only on the homepage")
 
-    # A custom header alone enables the basic reader with a separate icon rail.
-    if (
-        'class="lagoon-guide"' not in guide
-        or prefix + "docs-theme/local/skin/stories.css" not in guide
-    ):
-        raise ValueError(
-            "Restore presentation.skin: lagoon in site/docs.yaml for the shared sidebar"
-        )
+    for hook in ("data-reader-guide", "data-reader-tools", "data-reader-article"):
+        if hook not in guide:
+            raise ValueError(f"Restore {hook} from the Docs layout on Get Started")
+    if 'data-fura-theme-use="vanilla"' not in guide or "skin/stories.css" in guide:
+        raise ValueError("Use the Vanilla palette and the site presentation pack")
 
     # Site sections belong in the dropdowns, separate from the reading path.
     sidebar = guide.split('id="docs-sidebar"', 1)[-1].split("</aside>", 1)[0]
