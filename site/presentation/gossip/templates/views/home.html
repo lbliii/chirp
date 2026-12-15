@@ -12,18 +12,18 @@
           </svg>
           {% include "partials/mark.html" %}
         </h1>
-        <article class="scoop">
+        <article class="scoop" data-plume-timeline="fura-edition">
           <div class="cover">
             <img src="/docs-presentation/gossip/branding/columnist.webp" width="1122" height="1402" alt="A gossip columnist peers over hot pink sunglasses." fetchpriority="high">
-            <svg class="flash" viewBox="0 0 80 100" aria-hidden="true">
+            <svg class="flash" data-plume-track="flash" viewBox="0 0 80 100" aria-hidden="true">
               <path d="M78 56 38 7 62 0ZM65 65 0 48 9 24ZM61 77 3 100 0 78Z"/>
             </svg>
             <h2 aria-live="polite" aria-atomic="true">
               <svg viewBox="0 0 540 690" preserveAspectRatio="none" aria-hidden="true">
                 <path d="M0 480 28 477 37 478 83 480 102 482 166 477 215 479 254 474 269 475 307 472 365 474 450 468 457 469 539 465 534 499 540 535 534 611 536 660 471 662 437 659 348 669 341 667 309 672 213 675 143 682 90 681 0 689Z"/>
-                <text x="10" y="208" textLength="510" lengthAdjust="spacingAndGlyphs">Local page</text>
-                <text x="10" y="427" textLength="435" lengthAdjust="spacingAndGlyphs">changes</text>
-                <text x="17" y="642" textLength="505" lengthAdjust="spacingAndGlyphs">its story!</text>
+                <text data-plume-track="line" x="10" y="208" textLength="510" lengthAdjust="spacingAndGlyphs">Local page</text>
+                <text data-plume-track="line" x="10" y="427" textLength="435" lengthAdjust="spacingAndGlyphs">changes</text>
+                <text data-plume-track="line" x="17" y="642" textLength="505" lengthAdjust="spacingAndGlyphs">its story!</text>
               </svg>
               <span class="visually-hidden">Local page changes its story!</span>
             </h2>
@@ -31,7 +31,7 @@
           <p class="deck">Rest of page claims it saw nothing.</p>
           <p class="lede">Chirp is a Python web framework. Write the page in HTML, then update just the part that changed.</p>
           <div class="actions">
-            <button type="button" hidden data-update>Update this story <span aria-hidden="true">↻</span></button>
+            <button type="button" hidden data-update data-fura-cue>Update this story <span aria-hidden="true">↻</span></button>
             <a href="/docs/get-started/search/">Get started →</a>
           </div>
         </article>
@@ -44,6 +44,7 @@
     {{ node | doc_body | boost_doc_links }}
   </section>
   {% include "partials/site_footer.html" %}
+  {% include "runtime/motion.html" %}
   <script src="/docs-presentation/gossip/scripts/scoop.js" defer nonce="{{ csp_nonce() }}"></script>
 </div>
 {% end %}
