@@ -29,10 +29,12 @@ def stage() -> None:
     (public / "assets/images").mkdir(parents=True, exist_ok=True)
     shutil.copyfile(image, public / "assets/images" / image.name)
     # Furatena copies font binaries. Include the redistribution notices beside them.
-    fonts = Path("presentation/gossip/fonts")
+    fonts = site / "presentation/gossip/fonts"
+    staged_fonts = public / "docs-presentation/gossip/fonts"
+    staged_fonts.mkdir(parents=True, exist_ok=True)
     for family in ("anton", "bodoni-moda"):
-        notice = site / fonts / f"{family}-LICENSE.txt"
-        shutil.copyfile(notice, public / "docs-presentation/gossip/fonts" / notice.name)
+        notice = fonts / f"{family}-LICENSE.txt"
+        shutil.copyfile(notice, staged_fonts / notice.name)
     root = site.parent.as_posix() + "/"
     for metadata in public.rglob("*.json"):
         text = metadata.read_text()
