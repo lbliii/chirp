@@ -4,9 +4,31 @@ Frozen dataclasses for Server-Sent Events. The SSE handler inspects
 these to format the wire protocol.
 """
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from contextlib import AbstractContextManager
+
+    from chirp.templating.returns import Fragment
+
+
+@dataclass(slots=True)
+class SharedFrame:
+    """One loop-local htmx 4 edit batch. Only publish successful immutable wire bytes."""
+
+    body: bytes | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class FragmentDelta:
+    """Internal SSE alternative. A complete snapshot and a bounded set of row edits."""
+
+    full: Fragment
+    edits: tuple[Fragment, ...]
+    render: Callable[[Fragment], str] | None = None
+    frame: SharedFrame | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -105,3 +127,10 @@ class EventStream:
                 f"closing the connection before a heartbeat is sent."
             )
             raise ValueError(msg)
+
+
+@dataclass(frozen=True, slots=True)
+class DirectEventStream(EventStream):
+    """Internal marker for Burrow's loop-owned, cancellation-safe iterator."""
+
+    transport: Callable[[], AbstractContextManager[None]] | None = None

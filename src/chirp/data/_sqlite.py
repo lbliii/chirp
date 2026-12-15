@@ -23,7 +23,7 @@ import anyio
 
 def _run_sync(func: Callable[..., Any], *args: Any) -> Any:
     """Run blocking call in anyio worker thread. Wrapper for ty compatibility."""
-    return anyio.to_thread.run_sync(func, *args)  # type: ignore[union-attr]  # ty: ignore[unresolved-attribute]
+    return anyio.to_thread.run_sync(func, *args)
 
 
 class AsyncCursor:
@@ -79,6 +79,20 @@ class AsyncConnection:
     async def execute(self, sql: str, params: Sequence[Any] = ()) -> AsyncCursor:
         cursor = await _run_sync(lambda: self._conn.execute(sql, params))
         return AsyncCursor(cursor)
+
+    async def read_snapshot[T](self, read: Callable[[sqlite3.Connection], T]) -> T:
+        """Run dependent reads on this checkout in one worker and one WAL snapshot."""
+
+        def run() -> T:
+            self._conn.execute("BEGIN")
+            try:
+                return read(self._conn)
+            finally:
+                # This is a read-only operation. Always end the snapshot before
+                # returning the checkout, even when mapping or cancellation fails.
+                self._conn.execute("ROLLBACK")
+
+        return await _run_sync(run)
 
     async def executemany(self, sql: str, params_seq: Sequence[Sequence[Any]]) -> AsyncCursor:
         cursor = await _run_sync(lambda: self._conn.executemany(sql, params_seq))

@@ -18,7 +18,13 @@ from typing import TYPE_CHECKING, Any, Literal
 from kida import Environment
 
 from chirp._internal.asgi import Receive, Send
-from chirp.realtime.events import EventStream, SSEEvent, _SignalUpdate
+from chirp.realtime.events import (
+    DirectEventStream,
+    EventStream,
+    FragmentDelta,
+    SSEEvent,
+    _SignalUpdate,
+)
 from chirp.templating.returns import Fragment
 
 if TYPE_CHECKING:
@@ -61,12 +67,13 @@ async def handle_sse(
     """Stream Server-Sent Events over an ASGI connection.
 
     1. Sends ``http.response.start`` with ``text/event-stream`` headers.
-    2. Launches two concurrent tasks:
+    2. Runs concurrent connection tasks:
        - **Event producer**: consumes the async generator, converts each
          yielded value to SSE wire format, and sends as ASGI body chunks.
        - **Disconnect monitor**: awaits ``http.disconnect`` from the client
          and cancels the producer.
-    3. Sends periodic heartbeat comments (``:``) on idle.
+    3. Sends periodic heartbeat comments (``:``) on idle. Direct streams
+       use a separate idle task so their producer can await the iterator inline.
 
     *captured_context* carries the request-scoped state (request, auth user,
     CSRF token, ``g``, CSP nonce) snapshotted at negotiation time, while the
@@ -106,13 +113,21 @@ async def handle_sse(
     if vary_fields:
         sse_headers.append((b"vary", ", ".join(vary_fields).encode("ascii")))
     sse_headers.extend(extra_headers)
-    await send(
-        {
-            "type": "http.response.start",
-            "status": 200,
-            "headers": sse_headers,
-        }
+    # The server captures the binding at response start. Keep it out of
+    # authorization, rendering, and the tasks spawned for each reader.
+    binding = (
+        event_stream.transport
+        if dialect == "htmx4" and isinstance(event_stream, DirectEventStream)
+        else None
     )
+    with binding() if binding is not None else contextlib.nullcontext():
+        await send(
+            {
+                "type": "http.response.start",
+                "status": 200,
+                "headers": sse_headers,
+            }
+        )
     if trace_sink is not None:
         trace_sink(
             "start",
@@ -145,10 +160,49 @@ async def handle_sse(
                 disconnected.set()
                 return
 
+    # Burrow can await the next value in this connection's producer.
+    # One long-lived idle timer replaces the per-event task and wait set.
+    direct = dialect == "htmx4" and isinstance(event_stream, DirectEventStream)
+    send_lock = asyncio.Lock() if direct else None
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + event_stream.heartbeat_interval
+
+    async def send_body(body: bytes) -> None:
+        nonlocal deadline
+        if send_lock is None:
+            await send({"type": "http.response.body", "body": body, "more_body": True})
+        else:
+            async with send_lock:
+                await send({"type": "http.response.body", "body": body, "more_body": True})
+                deadline = loop.time() + event_stream.heartbeat_interval
+
+    async def idle_heartbeats(lock: asyncio.Lock) -> None:
+        nonlocal deadline
+        while not disconnected.is_set():
+            await asyncio.sleep(max(0, deadline - loop.time()))
+            async with lock:
+                if disconnected.is_set() or loop.time() < deadline:
+                    continue
+                try:
+                    await send(
+                        {
+                            "type": "http.response.body",
+                            "body": b": heartbeat\n\n",
+                            "more_body": True,
+                        }
+                    )
+                except RuntimeError:
+                    if trace_sink is not None:
+                        trace_sink("send_failed", {"during": "heartbeat"})
+                    return
+                deadline = loop.time() + event_stream.heartbeat_interval
+                if trace_sink is not None:
+                    trace_sink("heartbeat", {})
+
     async def produce_events() -> None:
         """Consume generator and send SSE events.
 
-        Uses ``asyncio.wait`` with a timeout to send heartbeat comments
+        Ordinary streams use ``asyncio.wait`` with a timeout to send heartbeat comments
         when the generator is idle.  The pending ``__anext__()`` task
         survives across heartbeat intervals because ``asyncio.wait``
         does not cancel tasks on timeout (unlike ``wait_for``).
@@ -205,66 +259,94 @@ async def handle_sse(
         try:
             heartbeat_interval = event_stream.heartbeat_interval
             gen_iter = event_stream.generator.__aiter__()
+            needs_snapshot = False
 
             while not disconnected.is_set():
-                # Get or create the task for the next value
-                if pending_next is None:
-
-                    async def _next() -> Any:
-                        return await gen_iter.__anext__()
-
-                    pending_next = asyncio.create_task(_next())
-
-                # Wait with timeout — asyncio.wait does NOT cancel the
-                # task on timeout, so __anext__() survives across
-                # heartbeat intervals without needing asyncio.shield.
-                done, _ = await asyncio.wait(
-                    {pending_next},
-                    timeout=heartbeat_interval,
-                )
-
-                if not done:
-                    # Timeout: generator is idle — send heartbeat
-                    if disconnected.is_set():
-                        break
+                if direct:
                     try:
-                        await send(
-                            {
-                                "type": "http.response.body",
-                                "body": b": heartbeat\n\n",
-                                "more_body": True,
-                            }
-                        )
-                        if trace_sink is not None:
-                            trace_sink("heartbeat", {})
-                    except RuntimeError:
-                        if trace_sink is not None:
-                            trace_sink("send_failed", {"during": "heartbeat"})
-                        break  # Response already closed (client disconnected)
-                    continue
+                        value = await anext(gen_iter)
+                    except StopAsyncIteration:
+                        break
+                else:
+                    # Get or create the task for the next value
+                    if pending_next is None:
 
-                # Task completed — retrieve result
-                pending_next = None
-                try:
-                    value = done.pop().result()
-                except StopAsyncIteration:
-                    break
+                        async def _next() -> Any:
+                            return await gen_iter.__anext__()
+
+                        pending_next = asyncio.create_task(_next())
+
+                    # Wait with timeout — asyncio.wait does NOT cancel the
+                    # task on timeout, so __anext__() survives across
+                    # heartbeat intervals without needing asyncio.shield.
+                    done, _ = await asyncio.wait(
+                        {pending_next},
+                        timeout=heartbeat_interval,
+                    )
+
+                    if not done:
+                        # Timeout: generator is idle — send heartbeat
+                        if disconnected.is_set():
+                            break
+                        try:
+                            await send(
+                                {
+                                    "type": "http.response.body",
+                                    "body": b": heartbeat\n\n",
+                                    "more_body": True,
+                                }
+                            )
+                            if trace_sink is not None:
+                                trace_sink("heartbeat", {})
+                        except RuntimeError:
+                            if trace_sink is not None:
+                                trace_sink("send_failed", {"during": "heartbeat"})
+                            break  # Response already closed (client disconnected)
+                        continue
+
+                    # Task completed — retrieve result
+                    pending_next = None
+                    try:
+                        value = done.pop().result()
+                    except StopAsyncIteration:
+                        break
 
                 # Error boundary: per-event isolation.  A rendering failure
                 # in one block should not kill the entire stream.
                 try:
-                    sse_text = _format_event(
-                        value,
-                        default_event=event_stream.event_type,
-                        kida_env=kida_env,
-                        dialect=dialect,
-                    )
+                    frame = None
+                    if isinstance(value, FragmentDelta):
+                        if dialect == "htmx4" and not needs_snapshot:
+                            frame = value.frame
+                        else:
+                            value = value.full
+                    if frame is not None and frame.body is not None:
+                        body = frame.body
+                    else:
+                        payload = value
+                        if isinstance(value, FragmentDelta):
+                            payload = _render_delta(value, kida_env)
+                            if isinstance(payload, Fragment):
+                                # A private full-list fallback must never enter a shared slot.
+                                frame = None
+                                value = payload
+                        body = _format_event(
+                            payload,
+                            default_event=event_stream.event_type,
+                            kida_env=kida_env,
+                            dialect=dialect,
+                        ).encode("utf-8")
+                        if frame is not None:
+                            frame.body = body
+                    if isinstance(value, Fragment):
+                        needs_snapshot = False
                     if trace_sink is not None:
                         trace_sink(
                             "event",
-                            _trace_event_payload(value, sse_text, dialect=dialect),
+                            _trace_event_payload(value, body.decode("utf-8"), dialect=dialect),
                         )
                 except Exception as render_exc:
+                    needs_snapshot = True
                     from chirp.server.terminal_errors import log_error
 
                     log_error(render_exc)
@@ -288,15 +370,11 @@ async def handle_sse(
                             event="error",
                         ).encode()
 
-                if sse_text:
+                    body = sse_text.encode("utf-8")
+
+                if body:
                     try:
-                        await send(
-                            {
-                                "type": "http.response.body",
-                                "body": sse_text.encode("utf-8"),
-                                "more_body": True,
-                            }
-                        )
+                        await send_body(body)
                     except RuntimeError:
                         if trace_sink is not None:
                             trace_sink("send_failed", {"during": "event"})
@@ -344,13 +422,7 @@ async def handle_sse(
                     detail = "Internal server error"
                 error_event = SSEEvent(data=detail, event="error")
                 with contextlib.suppress(Exception):
-                    await send(
-                        {
-                            "type": "http.response.body",
-                            "body": error_event.encode().encode("utf-8"),
-                            "more_body": True,
-                        }
-                    )
+                    await send_body(error_event.encode().encode("utf-8"))
         finally:
             # Always clean up pending __anext__ task — whether we exited
             # normally, via CancelledError (disconnect), or via exception.
@@ -409,10 +481,12 @@ async def handle_sse(
     monitor_task = asyncio.create_task(monitor_disconnect())
 
     tasks = {producer_task, monitor_task}
+    if send_lock is not None:
+        tasks.add(asyncio.create_task(idle_heartbeats(send_lock)))
     try:
         try:
             # The worker owns the shared signal. Never cancel it on a client disconnect.
-            waiting: set[asyncio.Future[Any]] = {producer_task, monitor_task}
+            waiting: set[asyncio.Future[Any]] = set(tasks)
             if drain is not None:
                 waiting.add(drain)
             _, pending = await asyncio.wait(waiting, return_when=asyncio.FIRST_COMPLETED)
@@ -455,6 +529,31 @@ async def handle_sse(
         )
         if trace_sink is not None:
             trace_sink("closed", {})
+
+
+def _render_delta(value: FragmentDelta, env: Environment | None) -> SSEEvent | Fragment:
+    """Render all edits before sending. A failed batch degrades to a single complete list."""
+    if not value.edits:
+        return value.full
+    try:
+        return SSEEvent(data="".join(_row_partial(edit, env, value.render) for edit in value.edits))
+    except Exception:
+        logger.exception("Row block failed, rendering the complete list")
+        return value.full
+
+
+def _row_partial(
+    edit: Fragment, env: Environment | None, render: Callable[[Fragment], str] | None
+) -> str:
+    from chirp.templating.integration import render_fragment
+
+    if env is None or edit.target is None:
+        raise RuntimeError("Row updates require a Kida environment and a DOM target")
+    target = _validate_htmx4_sse_target(edit.target)
+    html = render(edit) if render is not None else render_fragment(env, edit)
+    if not html.strip():
+        raise RuntimeError(f"Empty row block {edit.block_name!r}")
+    return f'<hx-partial hx-target="#{target}" hx-swap="innerHTML">{html}</hx-partial>'
 
 
 def _format_event(
@@ -555,6 +654,9 @@ def _trace_event_payload(
         else:
             message_class = "named-fragment" if value.target else "html-swap"
             target = value.target
+    elif isinstance(value, FragmentDelta):
+        message_class = "row-partials"
+        swap = "innerHTML"
     elif isinstance(value, _SignalUpdate):
         message_class = "signal-partial" if dialect == "htmx4" else "named-signal"
         target = f'[data-chirp-signal="{value.name}"]' if dialect == "htmx4" else value.name

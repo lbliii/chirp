@@ -1,0 +1,1 @@
+The experimental SQLite watcher for scoped Chirp Shapes skips unrelated reads and reuses unchanged rows. Managed htmx 4 streams can share identical Kida row updates and encoded SSE bytes across authorized viewers on one worker. An optional Pounce binding also reuses verified HTTP/1 chunks. See `docs/burrow.md` for limits and benchmarks.
