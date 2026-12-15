@@ -77,8 +77,8 @@ carries the same version.
 
 Published releases also run an advisory downstream canary against repository
 `lbliii/furatena` at revision `49ebea7cfd484034d800d8ac5b47bd068ea6d84e`. The release workflow
-installs Furatena from its committed `uv.lock`, force-installs the built Chirp wheel without
-dependency resolution, verifies Chirp imports from that environment, and runs an 11-test slice
+installs Furatena from its committed `uv.lock`, force-installs the built Chirp wheel and Pounce 0.11.1
+without further dependency resolution, verifies Chirp imports from that environment, and runs an 11-test slice
 covering navigation, search, narrow htmx/OOB responses, SSE, static assets and mounts, static
 export, and structured checks.
 

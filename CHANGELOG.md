@@ -1,3 +1,14 @@
+## [0.15.1] — 2026-12-15
+
+### Added
+
+- The experimental SQLite watcher for scoped Chirp Shapes skips unrelated reads and reuses unchanged rows. Managed htmx 4 streams can share identical Kida row updates and encoded SSE bytes across authorized viewers on one worker. An optional Pounce binding also reuses verified HTTP/1 chunks. See `docs/burrow.md` for limits and benchmarks.
+
+### Changed
+
+- Chirp now requires Pounce 0.11.1 or newer for the optional Burrow transport. New projects and skills require Chirp 0.15.1 or newer in the 0.15 series.
+
+
 ## [0.15.0] — 2026-12-15
 
 ### Added
