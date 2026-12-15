@@ -18,7 +18,7 @@ README = ROOT / "README.md"
 COMPILER_DOC = ROOT / "docs/hypermedia-application-compiler.md"
 ARCHITECTURE = ROOT / "site/content/docs/about/architecture.md"
 HYPERMEDIA_MODEL = ROOT / "site/content/docs/about/core-concepts/hypermedia-model.md"
-FURATENA_CANARY_REVISION = "57910c00ee61a10b835b167cb47029a0a68eec81"
+FURATENA_CANARY_REVISION = "49ebea7cfd484034d800d8ac5b47bd068ea6d84e"
 
 REQUIRED_CAPABILITIES = {
     "standalone/todo": {

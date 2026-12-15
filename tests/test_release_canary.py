@@ -9,7 +9,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / ".github" / "workflows" / "python-publish.yml"
 POLICY = ROOT / "docs" / "release-policy.md"
-FURATENA_REVISION = "57910c00ee61a10b835b167cb47029a0a68eec81"
+FURATENA_REVISION = "49ebea7cfd484034d800d8ac5b47bd068ea6d84e"
 CANARY_TESTS = (
     "tests/test_fura_cli_standalone.py::test_init_app_passes_strict_content_check",
     "tests/test_fura_cli_standalone.py::test_author_page_chrome_routes_and_status_model",

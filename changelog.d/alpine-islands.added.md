@@ -1,1 +1,0 @@
-Use the optional `chirp.ext.alpine_islands` extension to add typed interactions to server-rendered pages. Chirp serves the declarations in one same-origin script, restores optional tab state on reload and checks that Alpine is enabled.
