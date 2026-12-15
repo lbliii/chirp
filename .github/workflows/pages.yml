@@ -56,7 +56,7 @@ jobs:
           bin="$RUNNER_TEMP/publisher/bin"
           uv pip install --python "$bin/python" playwright==1.66.0
           "$bin/playwright" install --with-deps chromium
-          "$bin/python" -m furatena.catalog.theme_audit site/pages --base-path /chirp
+          "$bin/python" -m furatena.catalog.theme_audit site/pages --base-path /chirp --expect-scene fura-edition
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v5
