@@ -62,7 +62,7 @@ Run `uv run pytest tests/cli/test_scaffold_htmx_browser.py` with Playwright and 
 
 ## Pounce dependency
 
-Chirp requires `bengal-pounce>=0.9.3` from PyPI. Version 0.9.3 fixes the HTTP/1.1 stall when a browser reuses a stylesheet connection for a finite SSE stream. The generated SSE browser test checks the greeting and terminal event on one subscription with both htmx 4.0.2 and the 2.0.10 rollback. [Pounce 0.9.3](https://pypi.org/project/bengal-pounce/0.9.3/) · [Keep-alive fix](https://github.com/lbliii/pounce/pull/328)
+Chirp requires `bengal-pounce>=0.11.1` from PyPI for the optional Burrow transport. This includes the fix from 0.9.3 for the HTTP/1.1 stall when a browser reuses a stylesheet connection for a finite SSE stream. The generated SSE browser test checks the greeting and terminal event on one subscription with both htmx 4.0.2 and the 2.0.10 rollback. [Pounce 0.9.3](https://pypi.org/project/bengal-pounce/0.9.3/) · [Keep-alive fix](https://github.com/lbliii/pounce/pull/328)
 
 Generated hypermedia projects track upstream Chirp in `tool.uv.sources`. In a new project, lock the dependencies and confirm the installed server version.
 
