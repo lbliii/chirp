@@ -1,16 +1,10 @@
 {% extends "layouts/docs_app.html" %}
-{% from "partials/docs_nav_icons.html" import docs_icon %}
 {% block page_root_inner %}
 <a class="skip-link" href="#page-content">Skip to main content</a>
+{% include "partials/docs_shell_nav.html" %}
 <div class="gossip-home" hx-boost="false">
   <div class="newsprint">
     <div class="edition">
-      <nav aria-label="Chirp">
-        <span>Python web framework</span>
-        <a href="/docs/">Docs</a>
-        <a href="https://github.com/lbliii/chirp">GitHub ↗</a>
-        <button type="button" class="nav-search-trigger" aria-label="Search documentation">{{ docs_icon("search") }}</button>
-      </nav>
       <div id="page-content">
         <h1 class="masthead">
           <svg viewBox="0 0 950 282" role="img" aria-label="{{ site_name }}" preserveAspectRatio="none">
@@ -35,7 +29,7 @@
             </h2>
           </div>
           <p class="deck">Rest of page claims it saw nothing.</p>
-          <p class="lede">Chirp updates one story at a time. The rest of the page stays put.</p>
+          <p class="lede">Chirp is a Python web framework. Write the page in HTML, then update just the part that changed.</p>
           <div class="actions">
             <button type="button" hidden data-update>Update this story <span aria-hidden="true">↻</span></button>
             <a href="/docs/get-started/search/">Get started →</a>
@@ -44,8 +38,9 @@
       </div>
     </div>
   </div>
+  {% include "partials/discover.html" %}
   <section class="guide">
-    <h2>Behind the headline</h2>
+    <h2>Build your first page</h2>
     {{ node | doc_body | boost_doc_links }}
   </section>
   {% include "partials/site_footer.html" %}

@@ -1,0 +1,36 @@
+{% let product = site_nav.documentation %}
+{% let cases = site_nav.develop %}
+<section class="feature-index">
+  <div class="spread">
+    <div class="section-heading">
+      <a class="stamp" href="/product/">Product →</a>
+      <h2>Inside the story.</h2>
+      <p>A route decides what to send. A template decides how it looks. Choose what the browser receives at each step.</p>
+      <a class="more" href="/product/">{{ product.overview_title }} →</a>
+    </div>
+    <div class="topics">
+      {% for link in product.links %}
+      <a href="{{ link.href }}"><span class="ordinal" aria-hidden="true">0{{ loop.index }}</span>
+        <div><h3>{{ link.label }}</h3><p>{{ link.blurb }}</p></div><span aria-hidden="true">↗</span>
+      </a>
+      {% end %}
+    </div>
+  </div>
+</section>
+{% include "partials/experiment.html" %}
+<section class="case-index">
+  <div class="spread">
+    <a class="stamp" href="/use-cases/">Use cases →</a>
+    <h2>The field reports.</h2>
+    <div class="case-list">
+    {% for link in cases.links %}
+      <a href="{{ link.href }}">
+        {% let subject = link.href %}
+        {% include "partials/illustration.html" %}
+        <h3>{{ link.label }} <span aria-hidden="true">→</span></h3>
+        <p>{{ link.blurb }}</p>
+      </a>
+    {% end %}
+    </div>
+  </div>
+</section>
