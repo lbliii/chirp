@@ -1,7 +1,7 @@
 """CSS and JS for debug error page."""
 
 _CSS = """\
-/* Opal glass language (chirp-ui themes/opal.tokens.json): midnight field,
+/* Opal glass language: midnight field,
    one key light from the upper left, rimmed chrome, opaque reading surfaces. */
 :root {
     color-scheme: dark;

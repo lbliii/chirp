@@ -6,7 +6,6 @@ default, so it runs (and tests) with no Ollama and no API keys.
 
 This fills the gap between two existing examples:
 
-- `chirpui/llm_playground` — ChirpUI-only, more to read before the AI part.
 - `standalone/ollama` — a real local LLM, but heavier (tools, agent loop, httpx).
 
 Start here if you are AI-curious and want the 5-minute path.

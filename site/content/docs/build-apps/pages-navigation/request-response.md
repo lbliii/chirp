@@ -204,7 +204,7 @@ with_header = base.with_header("X-Custom", "value")
 ```
 
 Immutability makes responses safe to pass through
-[[docs/build-apps/request-pipeline/_index|response-transforming middleware]]
+[[docs/build-apps/request-pipeline|response-transforming middleware]]
 without one layer accidentally clobbering another's headers.
 :::
 
@@ -263,7 +263,7 @@ For form POST success paths, prefer `FormAction` or `MutationResult` over
 :::{note} See also
 - [[docs/about/core-concepts/return-values|Return Values]] -- every type a handler can return, and how Chirp negotiates each
 - [[docs/build-apps/html-fragments/fragments|Fragments]] -- fragment-aware request handling and `Page` auto-negotiation
-- [[docs/build-apps/request-pipeline/_index|Middleware]] -- intercept and transform responses
+- [[docs/build-apps/request-pipeline|Middleware]] -- intercept and transform responses
 :::
 
 :::{related}

@@ -178,6 +178,6 @@ for both patterns.
 :::
 
 :::{note} See also
-- [[docs/build-apps/request-pipeline/_index|The request pipeline]] — where Early Hints fit in the response flow
+- [[docs/build-apps/request-pipeline|The request pipeline]] — where Early Hints fit in the response flow
 - [[docs/build-apps/streaming-updates/html-streaming|HTML streaming]] — the `Suspense` and `Stream` pages Early Hints pair with
 :::

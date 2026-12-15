@@ -28,10 +28,6 @@ _HTMX_INPLACE_REV = re.compile(
 # Legacy examples — track debt in issues; new examples must not be added here.
 _HTMX_TEST_EXEMPT = frozenset(
     {
-        "chirpui/contacts_shell",
-        "chirpui/llm_playground",
-        "chirpui/rag_demo",
-        "chirpui/sortable_reorder",
         "standalone/ollama",
         "standalone/optimistic_apply",
         "standalone/tools",

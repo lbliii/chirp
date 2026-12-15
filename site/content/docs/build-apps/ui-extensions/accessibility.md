@@ -18,7 +18,7 @@ This page shows what each check catches, how to promote it to a hard build failu
 
 ## Accessibility contract checks
 
-Five checks run wherever [[docs/quality/contracts-debugging/_index|`app.check()` validates contracts]] — at startup in debug mode, and in CI via `chirp check myapp:app`. The contract message names the offending template and the concrete fix. All five emit at `WARNING` severity, so they surface regressions without blocking an app mid-migration.
+Five checks run wherever [[docs/quality/contracts-debugging|`app.check()` validates contracts]] — at startup in debug mode, and in CI via `chirp check myapp:app`. The contract message names the offending template and the concrete fix. All five emit at `WARNING` severity, so they surface regressions without blocking an app mid-migration.
 
 :::{list-table}
 :header-rows: 1
@@ -90,12 +90,11 @@ The [[docs/examples/rag-demo|RAG demo]] uses this pattern for the streaming answ
 
 ```html
       <div sse-swap="answer" hx-target="this" aria-live="polite" aria-atomic="true">
-        <span class="chirpui-text-muted">Searching docs and generating answer…</span>
+        <span class="text-muted">Searching docs and generating answer…</span>
         {{ typing_indicator() }}
       </div>
 ```
 
-*Source: [`examples/chirpui/rag_demo/templates/ask.html`](https://github.com/lbliii/chirp/blob/main/examples/chirpui/rag_demo/templates/ask.html).*
 
 ## Forms
 

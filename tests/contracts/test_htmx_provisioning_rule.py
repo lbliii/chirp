@@ -88,7 +88,7 @@ class TestHtmxProvisioningRule:
     def test_framework_templates_are_skipped(self) -> None:
         sources = {
             "chirp/alpine.html": '<button hx-get="/x"></button>',
-            "chirpui/modal.html": '<div sse-connect="/e"></div>',
+            "chirp/components/modal.html": '<div sse-connect="/e"></div>',
         }
         assert check_htmx_provisioned(sources, htmx_config_enabled=False) == []
 

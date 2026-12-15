@@ -11,7 +11,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 EXAMPLES_ROOT = REPO_ROOT / "examples"
 INVENTORY_PATH = EXAMPLES_ROOT / "inventory.toml"
 
-LANES = frozenset({"standalone", "chirpui"})
+LANES = frozenset({"standalone"})
 STATUSES = frozenset({"canonical", "supporting", "experimental"})
 NETWORK_REQUIREMENTS = frozenset({"none", "optional", "required"})
 README_STATUSES = frozenset({"present", "missing"})
@@ -22,7 +22,6 @@ CAPABILITIES = frozenset(
         "api",
         "app-shell",
         "auth",
-        "chirpui",
         "contracts",
         "csrf",
         "data",
@@ -259,7 +258,6 @@ def expected_readmes(entries: tuple[ExampleEntry, ...]) -> dict[Path, str]:
     replacements = {
         EXAMPLES_ROOT / "README.md": render_catalog(entries),
         EXAMPLES_ROOT / "standalone" / "README.md": render_lane(entries, "standalone"),
-        EXAMPLES_ROOT / "chirpui" / "README.md": render_lane(entries, "chirpui"),
     }
     expected: dict[Path, str] = {}
     for path, replacement in replacements.items():

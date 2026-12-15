@@ -123,8 +123,7 @@ null and each row sets `"snippets": "unavailable"`. `component_snippets` on the
 document says `unavailable` or `kida`. The catalog stops at 500 rows and sets
 `"truncated": true` instead of failing.
 
-Template root paths are relative to the app. A chirp-ui loader is root
-`chirp-ui` with path `chirp_ui/templates`. App directories use root `app`.
+Configured template roots use relative paths. Application directories use root `app`.
 Rows are ordered by root, template, name, and line number. `source_path` is
 not emitted.
 
@@ -172,8 +171,6 @@ and a dashboard at `/dashboard`. It refuses to overwrite an existing directory.
   - Signed skill app (`skill.tool` + `use_skill`), secure stack, and Railway config.
 * - `--desktop`
   - A native-window project: offline assets, `[tool.perch]`, an icon placeholder directory, ASGI tests, and a `verify(window)` smoke file. Composes with `--ai` or `--stream`. See [[docs/quality/deployment/build-desktop-app|Build a desktop app with Chirp]].
-* - `--with-chirpui`
-  - Require [[docs/build-apps/ui-extensions/chirp-ui|chirp-ui]] templates; fail if it is not installed.
 :::
 
 Every scaffold — including `--minimal` — wires the secure-by-default stack
@@ -182,10 +179,7 @@ the secret key from `CHIRP_SECRET_KEY`, so a generated app passes `chirp check`
 out of the box.
 
 :::{note}
-Default generation is deterministic: merely installing chirp-ui never changes
-the files `chirp new` writes. `--with-chirpui` is the explicit compatibility
-choice and a hard requirement, not a hint; it exits with an error when chirp-ui
-is missing, so CI cannot silently produce a different scaffold.
+The generated files are independent of installed component packages.
 :::
 
 ## `chirp check` — validate contracts

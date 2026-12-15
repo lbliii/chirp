@@ -5,7 +5,7 @@ draft: false
 weight: 30
 lang: en
 type: doc
-tags: [routing, app-shell, golden-path, chirp-ui]
+tags: [routing, app-shell, golden-path]
 keywords: [route directory, _meta.py, sections, app-shell, golden path]
 category: guide
 ---
@@ -264,7 +264,7 @@ A dynamic `meta()` can return the same structured auth (a dict works too,
 identically to a static `META`.
 
 Register the permission names and policy callables during app setup so the
-[[docs/quality/contracts-debugging/categories#auth_spec|`auth_spec` contract check]]
+[[docs/quality/contracts-debugging/categories#auth_spec-declared-permissionspolicies-that-silently-fail|`auth_spec` contract check]]
 can validate every declared `auth` at startup:
 
 ```python
@@ -278,7 +278,7 @@ async). An `AuthSpec.policy` naming an unregistered policy fails loud — the
 `auth_spec` check flags it at startup and the gate `500`s at request time rather
 than silently denying. Gating a route via `RouteMeta.auth` also requires
 `AuthMiddleware` in the stack (see the
-[[docs/quality/contracts-debugging/categories#auth_middleware|`auth_middleware`]]
+[[docs/quality/contracts-debugging/categories#auth_middleware-auth-declaring-routes-need-authmiddleware|`auth_middleware`]]
 check).
 
 :::{note} See also

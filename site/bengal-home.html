@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+
+{% block content %}
+<article class="page prose">
+  <div class="page-content">
+    <img src="{{ asset_url('images/chirp-hypermedia-weaver-hero.webp') }}" alt="An active weaverbird weaving one template into page, fragment, streaming, and live-update surfaces." />
+    {{ content | safe }}
+  </div>
+</article>
+{% end %}

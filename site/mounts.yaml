@@ -1,0 +1,6 @@
+mounts:
+  - id: chirp
+    label: Chirp
+    content_root: content
+    default: true
+    extensions: [".md"]

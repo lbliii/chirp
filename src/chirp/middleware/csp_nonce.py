@@ -61,9 +61,7 @@ _INLINE_SCRIPT_OPEN = re.compile(
 def nonce_inline_scripts(html: str, nonce: str) -> str:
     """Add ``nonce="..."`` to inline ``<script>`` tags that lack ``src``/``nonce``.
 
-    Templates that ship inline bootstraps without ``{{ csp_nonce() }}`` (notably
-    chirp-ui's theme + shell runtime scripts) would otherwise be blocked by the
-    per-request nonce CSP that ``use_chirp_ui()`` auto-wires.
+    This covers inline bootstraps in templates under a per-request nonce CSP.
     """
     if not nonce:
         return html

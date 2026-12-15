@@ -1,0 +1,46 @@
+{% extends "layouts/docs_app.html" %}
+{% block page_root_inner %}
+<a class="skip-link" href="#page-content">Skip to main content</a>
+{% include "partials/docs_shell_nav.html" %}
+{% let product = site_nav.documentation %}
+{% let cases = site_nav.develop %}
+{% let section = product if node.url.startswith("/product/") else cases %}
+{% let related = cases if node.url.startswith("/product/") else product %}
+{% let subject = node.url %}
+<div class="gossip-home" hx-boost="false">
+  <article class="story" id="page-content">
+    <header class="story-head">
+      <div class="spread">
+        <div>
+          <a class="stamp" href="{{ section.overview_href }}">{{ section.menu_label }}</a>
+          <h1>{{ node.title }}</h1>
+          <p>{{ node.description }}</p>
+          <div class="story-actions">{% include "partials/story_actions.html" %}</div>
+        </div>
+        {% include "partials/illustration.html" %}
+      </div>
+    </header>
+    <div class="reading spread" id="example">
+      <div class="guide">{{ node | doc_body | boost_doc_links }}</div>
+      <aside>
+        <a class="stamp" href="{{ section.overview_href }}">{{ section.overview_title }} →</a>
+        {% for link in section.links %}
+        <a href="{{ link.href }}"{% if subject == link.href %} aria-current="page"{% end %}>{{ link.label }}</a>
+        {% end %}
+        <a href="/docs/get-started/">Get started →</a>
+      </aside>
+    </div>
+  </article>
+  <section class="related">
+    <div class="spread">
+      <a href="{{ related.overview_href }}" class="stamp">{{ related.menu_label }} →</a>
+      <div class="case-list">
+        {% for link in related.links %}
+        <a href="{{ link.href }}"><h3>{{ link.label }} →</h3><p>{{ link.blurb }}</p></a>
+        {% end %}
+      </div>
+    </div>
+  </section>
+  {% include "partials/site_footer.html" %}
+</div>
+{% end %}

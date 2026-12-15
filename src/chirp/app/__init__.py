@@ -208,6 +208,11 @@ class App:
         ``App()`` when CLI helpers or extensions replace fields (e.g. ``debug``,
         ``alpine``, ``dev_browser_reload``) before ``run()``/freeze.
         """
+        production = self._mutable_state.production
+        if production is not None and config != production.config:
+            raise ConfigurationError(
+                "Rebuild the production profile after changing the AppConfig settings."
+            )
         self.config = config
         self._compiler._config = config
         self._runtime._config = config
@@ -420,9 +425,7 @@ class App:
         """Override the HTML renderer used for shell-actions OOB transport.
 
         The OOB target id and wrap contract stay fixed (``chirp-shell-actions``).
-        Call during setup. ``use_chirp_ui`` registers the chirp-ui adapter so
-        existing shells keep their visual controls while core Chirp stays
-        UI-neutral by default.
+        Call during setup to supply an application template and block.
         """
         from chirp.shell_actions import ShellActionsRenderer
 
@@ -1111,6 +1114,12 @@ class App:
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         with _app_runtime.set(self._runtime_state):
+            production = self._mutable_state.production
+            if production is not None and scope["type"] == "http":
+                # Middleware returns before streams drain. Own cleanup through final send.
+                async with production.request_scope(self._mutable_state.db):
+                    await self._runtime.handle(scope, receive, send)
+                return
             await self._runtime.handle(scope, receive, send)
 
     def handle_sync(self, raw: object) -> object | None:

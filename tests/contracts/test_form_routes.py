@@ -100,7 +100,7 @@ class TestFormActionContracts:
         assert len(issues) == 0
 
     def test_chirp_templates_skipped(self, tmp_path):
-        """Internal chirp/ and chirpui/ templates are not checked."""
+        """Internal chirp/ templates are not checked."""
         app = App(AppConfig(template_dir=str(tmp_path)))
 
         @app.route("/internal", methods=["POST"])

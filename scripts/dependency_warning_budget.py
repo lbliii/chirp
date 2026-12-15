@@ -3,9 +3,8 @@
 Every allowed warning records a source, rationale, owner, and expiry. The
 default pytest lane (profile ``core``, including allowances written as
 ``dev``) fails when a dependency emits an unapproved migration warning or when
-an allowance is expired. Optional compatibility allowances (``chirp-ui-compat``)
-stay out of unrelated lanes, including the default summary, and are enforced
-when that lane is selected.
+an allowance is expired.
+Isolated lanes enforce their own allowances.
 
 Warnings raised from Chirp itself are not part of this budget and are not
 filtered. ``CHIRP_DEPENDENCY_WARNING_BUDGET`` points the checker at a fixture
@@ -44,8 +43,8 @@ MIGRATION_CATEGORIES = frozenset(
 )
 # Compatibility-only allowances are omitted outside their own lane so they do
 # not fail or clutter unrelated output. Other profiles do not get that pass.
-COMPAT_PROFILES = frozenset({"chirp-ui-compat"})
-ACTIVE_LANE_ALIASES = {"chirp-ui-compat-shells": "chirp-ui-compat"}
+COMPAT_PROFILES: frozenset[str] = frozenset()
+ACTIVE_LANE_ALIASES: dict[str, str] = {}
 # CI overlays that are not supported install profiles (decision #908). An
 # allowance may name one so its warnings stay on that lane.
 ISOLATED_LANES = frozenset({"query-interop"})

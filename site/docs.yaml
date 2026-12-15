@@ -1,0 +1,90 @@
+presentation:
+  layout: docs
+  overrides: [gossip]
+  trusted_capabilities:
+  - scripts
+brand: true
+site:
+  name: Chirp
+  tagline: Python web framework
+  description: "Build interactive web apps with Python and HTML. Serve complete pages, update individual sections, validate forms and stream live changes."
+  mark: C
+  home:
+    cta_primary:
+      label: Build the search page
+      href: /docs/get-started/search/
+    cta_secondary:
+      label: Explore typed returns
+      href: /docs/about/core-concepts/return-values/
+  navigation:
+    documentation:
+      menu_label: Product
+      dropdown_href: /product/
+      overview:
+        href: /product/
+        kicker: Product
+        title: Explore Chirp
+        blurb: Follow one interaction from a Python handler to the browser.
+      links:
+      - href: /product/pages/
+        label: Pages and fragments
+        blurb: Render a whole page or replace one part of it.
+        icon: book-open
+      - href: /product/forms/
+        label: Forms and validation
+        blurb: Keep entered values when a field needs attention.
+        icon: book-open
+      - href: /product/live-updates/
+        label: Streaming and events
+        blurb: Show slow sections as they finish and live changes as they happen.
+        icon: book-open
+    develop:
+      menu_label: Use cases
+      dropdown_href: /use-cases/
+      overview:
+        href: /use-cases/
+        kicker: Use cases
+        title: See Chirp in use
+        blurb: Search a catalog, edit a shared board or load a dashboard.
+      links:
+      - href: /use-cases/catalog/
+        label: Live search
+        blurb: Filter a catalog without moving the cursor.
+        icon: book-open
+      - href: /use-cases/board/
+        label: Shared task board
+        blurb: Save a card and update the counts in another tab.
+        icon: book-open
+      - href: /use-cases/dashboard/
+        label: Progressive dashboard
+        blurb: Read incoming orders while the revenue report runs.
+        icon: book-open
+# Keep the product walkthroughs searchable without making them reader sections.
+catalog:
+  append_unlisted: false
+  sections:
+  - id: get-started
+  - id: about
+  - id: build-apps
+  - id: tutorials
+  - id: examples
+  - id: quality
+  - id: reference
+    icon: article
+  - id: api
+
+mounts: mounts.yaml
+compose:
+  collection:
+    data: data/collections.yaml
+
+# Explicit slugs keep the product layout in frozen catalogs.
+overrides:
+  product: views/story.html
+  product/pages: views/story.html
+  product/forms: views/story.html
+  product/live-updates: views/story.html
+  use-cases: views/story.html
+  use-cases/catalog: views/story.html
+  use-cases/board: views/story.html
+  use-cases/dashboard: views/story.html

@@ -132,7 +132,7 @@ A hypermedia-native chirp application uses:
 | Interactivity | **htmx** | Fragment swaps, SSE, form handling |
 | Real-time | **SSE** | Server-push via EventStream |
 | Local state | **Alpine.js** | When needed — toggles, drag-drop, client validation |
-| Styling | **CSS** | Your design system, or chirp-ui as a companion |
+| Styling | **CSS** | Your design system |
 
 No build step. No node_modules. No client-side routing. No state management library. No GraphQL. No REST serialization layer.
 

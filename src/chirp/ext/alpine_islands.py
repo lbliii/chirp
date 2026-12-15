@@ -30,8 +30,8 @@ What ``register`` does:
 * serves ``/_chirp/alpine-islands.js``: the runtime plus every declaration as
   JSON, with a content-hash ETag, same-origin, so a strict CSP needs neither
   ``unsafe-inline`` nor ``unsafe-eval`` (it works with ``alpine_csp=True``);
-* injects one ``<script defer>`` tag for it into full pages, nonced when CSP
-  nonces are on;
+* injects the script into full pages before deferred Alpine starts,
+  including a nonce when CSP nonces are on;
 * registers a contract check: Alpine must be on and every declaration must stay
   inside the closed vocabulary and the limits.
 
@@ -45,14 +45,16 @@ written. Without storage the island keeps state in memory for the page's life.
 ``window.ChirpState`` (load, save, clear) is the same store, so other per-tab
 persistence (Plume's @keep) can share one key scheme.
 
-Registration works whatever the script order: declarations queue until
-``alpine:init``, and if Alpine already started, they are added and any skipped
-roots are started. If Alpine never loads, the page gets the class
+Chirp injects the declarations before its deferred Alpine scan. If you supply
+your own scripts, load the declarations before Alpine starts. If Alpine never
+loads, the page gets the class
 ``chirp-islands-offline`` on <html> and keeps its server-rendered state.
 """
 
 import hashlib
+import html
 import json
+import math
 import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
@@ -103,7 +105,9 @@ class IslandSpec:
 
 
 def _number(v: Any) -> bool:
-    return isinstance(v, int | float) and not isinstance(v, bool)
+    return (isinstance(v, int) and not isinstance(v, bool)) or (
+        isinstance(v, float) and math.isfinite(v)
+    )
 
 
 def _fits(t: list[Any], v: Any) -> bool:
@@ -142,8 +146,10 @@ def validate_spec(spec: IslandSpec) -> list[str]:
     p: list[str] = []
     c = spec.config
     n = spec.name
-    if not NAME.match(n):
-        p.append(f"island name {n!r} must be lower_snake_case, at most 40 characters")
+    if not isinstance(n, str) or not NAME.fullmatch(n):
+        return [f"island name {n!r} must be lower_snake_case, at most 40 characters"]
+    if not isinstance(c, Mapping):
+        return [f"{n}: config must be a table"]
     allowed = {
         "fields",
         "init",
@@ -162,12 +168,21 @@ def validate_spec(spec: IslandSpec) -> list[str]:
     if len(fields) > LIMITS["fields"]:
         p.append(f"{n}: {len(fields)} state fields, the limit is {LIMITS['fields']}")
     for f, t in fields.items():
-        if not FIELD.match(f) or f in _RESERVED or _HANDLER.match(f) or _GETTER.match(f):
+        if (
+            not isinstance(f, str)
+            or not FIELD.fullmatch(f)
+            or f in _RESERVED
+            or _HANDLER.match(f)
+            or _GETTER.match(f)
+        ):
             p.append(f"{n}: field name {f!r} is not allowed")
         if not _type_ok(t):
             p.append(f'{n}.{f}: type must be ["str", max], ["int"|"float", min, max] or ["bool"]')
     if p:
         return p
+    for key in ("init", "handlers", "getters"):
+        if not isinstance(c.get(key, {}), Mapping):
+            return [f"{n}: {key} must be a table"]
     init = c.get("init", {})
     for f, t in fields.items():
         if f not in init:
@@ -178,8 +193,10 @@ def validate_spec(spec: IslandSpec) -> list[str]:
     hist = c.get("history")
     if hist is not None and (
         not isinstance(hist, Mapping)
-        or hist.get("of") not in fields
+        or not isinstance(hist.get("of"), str)
+        or hist["of"] not in fields
         or not isinstance(hist.get("depth"), int)
+        or isinstance(hist["depth"], bool)
         or not 1 <= hist["depth"] <= LIMITS["history_depth"]
     ):
         p.append(f"{n}: history must be {{of: <field>, depth: 1..{LIMITS['history_depth']}}}")
@@ -187,7 +204,7 @@ def validate_spec(spec: IslandSpec) -> list[str]:
     if len(handlers) > LIMITS["handlers"]:
         p.append(f"{n}: {len(handlers)} handlers, the limit is {LIMITS['handlers']}")
     for h, eff in handlers.items():
-        if not _HANDLER.match(h) or not isinstance(eff, Mapping):
+        if not isinstance(h, str) or not _HANDLER.fullmatch(h) or not isinstance(eff, Mapping):
             p.append(f"{n}: handler {h!r} must be named h0..h99 and be a table")
             continue
         p += _check_handler(n, h, eff, fields, hist)
@@ -196,14 +213,15 @@ def validate_spec(spec: IslandSpec) -> list[str]:
         p.append(f"{n}: {len(getters)} bindings, the limit is {LIMITS['getters']}")
     names = set(fields) | {"can_undo", "can_redo"}
     for g, s in getters.items():
-        ok = bool(_GETTER.match(g)) and isinstance(s, list) and bool(s)
+        ok = isinstance(g, str) and bool(_GETTER.fullmatch(g)) and isinstance(s, list) and bool(s)
         if ok and s[0] == "not":
-            ok = len(s) == 2 and s[1] in names
+            ok = len(s) == 2 and isinstance(s[1], str) and s[1] in names
         elif ok and s[0] == "class":
             ok = (
                 len(s) == 4
                 and isinstance(s[1], str)
                 and bool(CLASS_NAME.match(s[1]))
+                and isinstance(s[2], str)
                 and s[2] in names
                 and isinstance(s[3], bool)
             )
@@ -216,7 +234,9 @@ def validate_spec(spec: IslandSpec) -> list[str]:
     if c.get("key_by", "app") not in KEY_BY:
         p.append(f"{n}: key_by must be one of {', '.join(KEY_BY)}")
     seeded = c.get("seeded", [])
-    if not isinstance(seeded, list) or any(f not in fields for f in seeded):
+    if not isinstance(seeded, list) or any(
+        not isinstance(f, str) or f not in fields for f in seeded
+    ):
         p.append(f"{n}: seeded must list declared fields")
     if not isinstance(c.get("version", ""), str):
         p.append(f"{n}: version must be a string")
@@ -230,6 +250,10 @@ def _check_handler(
     do = eff.get("do")
     if do not in ACTIONS:
         return [f"{n}.{h}: action {do!r} is not one of {', '.join(ACTIONS)}"]
+    if any(not isinstance(key, str) for key in eff):
+        return [f"{n}.{h}: action keys must be strings"]
+    if "field" in eff and not isinstance(eff["field"], str):
+        return [f"{n}.{h}: field must be a declared field name"]
     extra = set(eff) - {"do", "field", "to", "from", "by", "fields"}
     if extra:
         p.append(f"{n}.{h}: unknown keys {sorted(extra)}")
@@ -289,7 +313,7 @@ _RUNTIME = r"""/* chirp alpine-islands runtime: declared islands only, no expres
     },
     save: function (key, value) {
       var raw = JSON.stringify(value);
-      if (raw.length > MAX_BYTES) { State.clear(key); warn(key + " is over " + MAX_BYTES + " bytes and was not kept"); return false; }
+      if (new TextEncoder().encode(raw).byteLength > MAX_BYTES) { State.clear(key); warn(key + " is over " + MAX_BYTES + " bytes and was not kept"); return false; }
       var k = keep(); if (k) { try { k.put(key, value); } catch (e) {} return true; }
       try { if (ss) { ss.setItem(PREFIX + key, raw); } else { mem[key] = raw; } } catch (e) { mem[key] = raw; }
       return true;
@@ -300,7 +324,7 @@ _RUNTIME = r"""/* chirp alpine-islands runtime: declared islands only, no expres
   function fit(t, v) {
     var k = t[0];
     if (k === "bool") { return typeof v === "boolean" ? [true, v] : [false]; }
-    if (k === "str") { return typeof v === "string" ? [true, v.length > t[1] ? v.slice(0, t[1]) : v] : [false]; }
+    if (k === "str") { return typeof v === "string" ? [true, v.length > t[1] ? Array.from(v).slice(0, t[1]).join("") : v] : [false]; }
     var n = typeof v === "number" ? v : (typeof v === "string" && v.trim() !== "" ? Number(v) : NaN);
     if (!isFinite(n)) { return [false]; }
     if (k === "int") { n = Math.round(n); }
@@ -339,7 +363,7 @@ _RUNTIME = r"""/* chirp alpine-islands runtime: declared islands only, no expres
         });
         if (def.keep === "tab") {
           var saved = State.load(key());
-          if (saved && saved.v === (def.version || "") && saved.s) {
+          if (saved && saved.v === (def.version || "") && saved.s && typeof saved.s === "object") {
             names.forEach(function (n) { if (n in saved.s) { var r = fit(fields[n], saved.s[n]); if (r[0]) { self[n] = r[1]; } } });
           }
           var flush = function () {
@@ -428,13 +452,18 @@ class AlpineIslands:
         self.persist_max_bytes = max(64, min(int(persist_max_bytes), LIMITS["persist_max_bytes"]))
         self.offline_after_ms = int(offline_after_ms)
         self._specs: dict[str, IslandSpec] = {}
+        self._mounted_script: str | None = None
         for spec in islands:
             self.add(spec)
 
     def add(self, spec: IslandSpec) -> None:
         """Register one island. A bad declaration raises and nothing is registered."""
+        if self._mounted_script is not None:
+            raise IslandSpecError(
+                "Register all island declarations before mounting AlpineIslands on the application."
+            )
         problems = validate_spec(spec)
-        if spec.name in self._specs:
+        if not problems and spec.name in self._specs:
             where = self._specs[spec.name].source
             problems.append(
                 f"island {spec.name!r} is registered twice"
@@ -451,8 +480,17 @@ class AlpineIslands:
         return tuple(self._specs.values())
 
     def script(self) -> str:
+        if self._mounted_script is not None:
+            return self._mounted_script
         defs = {name: dict(spec.config) for name, spec in sorted(self._specs.items())}
-        payload = json.dumps(defs, sort_keys=True, separators=(",", ":")).replace("</", "<\\/")
+        try:
+            payload = json.dumps(
+                defs, sort_keys=True, allow_nan=False, separators=(",", ":")
+            ).replace("</", "<\\/")
+        except (TypeError, ValueError) as exc:
+            raise IslandSpecError(
+                f"Island declarations must contain only valid JSON data. Check the supplied values ({exc})."
+            ) from exc
         runtime = _RUNTIME.replace("__MAX_BYTES__", str(self.persist_max_bytes)).replace(
             "__OFFLINE_MS__", str(self.offline_after_ms)
         )
@@ -462,10 +500,12 @@ class AlpineIslands:
         return '"' + hashlib.sha256(self.script().encode()).hexdigest()[:16] + '"'
 
     def script_tag(self, nonce: str = "", prefix: str = "") -> str:
-        nonce_attr = f' nonce="{nonce}"' if nonce else ""
-        src = prefix.rstrip("/") + self.path
+        nonce_attr = f' nonce="{html.escape(nonce, quote=True)}"' if nonce else ""
+        src = html.escape(prefix.rstrip("/") + self.path, quote=True)
         version = self.etag().strip('"')
-        return f'<script defer src="{src}?v={version}" data-chirp="alpine-islands"{nonce_attr}></script>'
+        # HTMLInject runs after Chirp emits Alpine. A second deferred tag would
+        # run after Alpine scans x-data, too late to register the components.
+        return f'<script src="{src}?v={version}" data-chirp="alpine-islands"{nonce_attr}></script>'
 
     # -- Chirp plugin protocol -------------------------------------------
 
@@ -480,6 +520,7 @@ class AlpineIslands:
             raise IslandSpecError(
                 f"islands script is {size} bytes, the limit is {LIMITS['script_max_bytes']}."
             )
+        self._mounted_script = body
         etag = self.etag()
         base = prefix.rstrip("/")
 

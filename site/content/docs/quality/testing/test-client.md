@@ -36,7 +36,7 @@ Entering the client runs application startup, including the configured migration
 
 Application startup also applies `AppConfig.audit_sink` to the process-wide security audit sink. If your test installs its own sink, configure each participating app with `AppConfig(audit_sink="custom")` so startup preserves it.
 
-A cold chirp-ui contract probe applies its audit configuration only while checking the page. An application already serving requests in the same process continues to use its configured sink.
+A cold page probe applies its audit configuration only while checking the page. An application already serving requests in the same process continues to use its configured sink.
 
 ## HTTP Methods
 
@@ -255,5 +255,5 @@ coverage for DOM swaps, history, focus, and View Transition behavior.
 - [[docs/quality/testing/assertions|Assertions]] -- fragment, OOB, and SSE assertion helpers
 - [[docs/build-apps/html-fragments/fragments|Fragments]] -- how fragment rendering works
 - [[docs/build-apps/streaming-updates/server-sent-events|Server-Sent Events]] -- testing SSE endpoints with `client.sse()`
-- [[docs/quality/testing/_index|Testing overview]] -- the full testing toolkit
+- [[docs/quality/testing|Testing overview]] -- the full testing toolkit
 :::

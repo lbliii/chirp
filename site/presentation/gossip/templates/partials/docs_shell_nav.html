@@ -1,0 +1,37 @@
+{% from "partials/docs_nav_icons.html" import docs_icon %}
+<header class="gossip-bar" hx-boost="false">
+  <a class="identity" href="/">{% include "partials/mark.html" %}{{ site_name }}</a>
+  <nav aria-label="Primary" class="sections">
+    {% for menu in [site_nav.documentation, site_nav.develop] %}
+    <details name="explore">
+      <summary>{{ menu.menu_label }}</summary>
+      <div class="directory">
+        <a class="overview" href="{{ menu.overview_href }}">
+          <strong>{{ menu.overview_title }}&nbsp;→</strong>
+          <span>{{ menu.overview_blurb }}</span>
+        </a>
+        <div>
+          {% for link in menu.links %}
+          <a href="{{ link.href }}"><strong>{{ link.label }}</strong><span>{{ link.blurb }}</span></a>
+          {% end %}
+        </div>
+      </div>
+    </details>
+    {% end %}
+    <details name="explore">
+      <summary>Docs</summary>
+      <div class="directory">
+        <a class="overview" href="/docs/"><strong>Documentation&nbsp;→</strong><span>Browse all {{ site_name }} guides and references.</span></a>
+        <div>
+          <a href="/docs/get-started/"><strong>Get started</strong><span>Install {{ site_name }} and run an example.</span></a>
+          <a href="/docs/reference/"><strong>Reference</strong><span>Look up APIs and configuration.</span></a>
+          <a href="/releases/"><strong>Releases</strong><span>See what changed between versions.</span></a>
+        </div>
+      </div>
+    </details>
+  </nav>
+  <a class="away" href="https://github.com/lbliii/chirp">GitHub ↗</a>
+  <button type="button" class="nav-search-trigger" aria-label="Search documentation">{{ docs_icon("search") }}</button>
+  <button type="button" class="mode" role="switch" aria-label="Dark mode" aria-checked="false" data-fura-theme-switch>{{ docs_icon("sun") }}{{ docs_icon("moon") }}</button>
+</header>
+  <script src="/docs-presentation/gossip/scripts/navigation.js" defer nonce="{{ csp_nonce() }}"></script>

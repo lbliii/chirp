@@ -719,7 +719,7 @@ Alpine.js and htmx scripts are injected by **config flags**, not by middleware y
 wire yourself. Set one flag and Chirp owns the script tag (CDN URL, CSP nonce, and
 deduplication) for you.
 
-- **Alpine.js** — set `AppConfig(alpine=True)` (also enabled by `use_chirp_ui(app)`).
+- **Alpine.js** — set `AppConfig(alpine=True)`.
   Chirp injects the Alpine CDN bundle before `</body>` on buffered and streaming
   HTML, and registers the `alpine_json_config` template global. Details:
   [[docs/build-apps/ui-extensions/alpine|Alpine.js injection]].
@@ -729,8 +729,6 @@ deduplication) for you.
   Alpine injector. The default `4.0.2` bundle loads core, `htmx-2-compat`, and `hx-sse`.
   An explicit `2.0.10` pin selects the legacy core. The earlier exact pin
   `4.0.0-beta5` remains available. Unsupported v4 pins fail during freeze.
-  `use_chirp_ui(app)` does not auto-enable it because the chirp-ui layouts already
-  ship their own htmx tag.
 
 ::::{dropdown} Injection-pipeline internals
 :icon: settings
@@ -740,9 +738,7 @@ Alpine.js CDN bundle and its inline helper block before the first `</body>` on
 **buffered** full-page HTML and on **`StreamingResponse`** HTML streams (for
 example `Suspense`). It skips injection when the response already contains
 `data-chirp="alpine"` before `</body>`, and respects fragment / render-intent
-gating for non-streaming bodies. When `use_chirp_ui(app)` is active, a separate
-full-page injector also adds `chirpui-alpine.js` for named chirp-ui controllers,
-including on streaming HTML.
+gating for non-streaming bodies.
 
 The htmx injector mirrors `AlpineInject` exactly: buffered + `StreamingResponse`
 HTML, explicit jsDelivr `/dist` paths, one live per-request CSP nonce across the
@@ -756,7 +752,7 @@ only by their dedicated injectors.
 
 ::::{note} See also
 - [[docs/build-apps/request-pipeline/custom|Write your own middleware]]
-- [[docs/build-apps/request-pipeline/_index|How the middleware pipeline orders requests]]
+- [[docs/build-apps/request-pipeline|How the middleware pipeline orders requests]]
 - [[docs/about/core-concepts/configuration|secret_key and AppConfig]]
 ::::
 

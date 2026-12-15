@@ -12,7 +12,7 @@ Flags at ``app.check()``:
   → always **ERROR**
 
 Registered from :func:`chirp.skill.mount.use_skill` via
-``app.register_contract_check`` (chirp_ui pattern). The auth rule uses the
+``app.register_contract_check``. The auth rule uses the
 middleware registrations captured for the current check.
 """
 

@@ -360,8 +360,6 @@ not the everyday request loop.
   - MCP tool registration and event types.
 * - `cache_view`, `get_cache`, `DeferredCache`
   - View caching and the deferred-render cache.
-* - `use_chirp_ui`
-  - Wire the ChirpUI component library into an app. See [[docs/build-apps/ui-extensions/chirp-ui|ChirpUI]].
 :::
 
 ::::{/dropdown}

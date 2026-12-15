@@ -13,8 +13,8 @@ category: tutorial
 This journey answers a practical question: how do Chirp's individual
 hypermedia primitives compose into a real application?
 
-It uses five maintained examples instead of inventing another showcase. Each
-stage isolates one new pressure; Lucky Cat is the integrated capstone. The
+It uses four maintained examples. Each
+stage isolates one new pressure; Kanban combines forms and live updates. The
 examples remain separate applications so you can read and test each concern
 without carrying tutorial-only code into the next one.
 
@@ -25,7 +25,7 @@ From a clean clone:
 ```bash
 git clone https://github.com/lbliii/chirp.git
 cd chirp
-uv sync --group dev --extra auth --extra passkeys --extra sessions --extra ui
+uv sync --group dev --extra auth --extra passkeys --extra sessions
 uv run python -m examples.inventory --check
 ```
 
@@ -41,11 +41,11 @@ Run this focused slice before taking the longer journey:
 uv run pytest \
   examples/standalone/todo/test_app.py::TestTodoOperations::test_plain_add_redirects_after_persisting \
   examples/standalone/todo/test_app.py::TestTodoOperations::test_empty_text_returns_422 \
-  examples/chirpui/kanban_shell/test_app.py::TestBoard::test_index_boosted_fragment_keeps_page_content_contract \
-  examples/chirpui/kanban_shell/test_app.py::TestSSE::test_sse_includes_oob_swaps \
+  examples/standalone/kanban/test_app.py::TestBoard::test_index_fragment \
+  examples/standalone/kanban/test_app.py::TestSSE::test_sse_includes_oob_swaps \
   -q --tb=short
 
-PYTHONPATH=src:. uv run chirp check examples.chirpui.kanban_shell.app:app
+PYTHONPATH=src:. uv run chirp check examples.standalone.kanban.app:app
 
 uv run pytest \
   tests/test_app/test_hypermedia_program.py::test_program_compiles_stable_route_template_block_target_graph \
@@ -59,36 +59,30 @@ That bounded loop proves each layer rather than asking you to trust a diagram:
 
 - Todo executes SQLite-backed mutation and `ValidationError` paths through one
   template.
-- Kanban exercises boosted outlet selection and post-load SSE/OOB updates.
+- Kanban exercises fragment negotiation and post-load SSE/OOB updates.
 - `chirp check` validates the assembled route/template/target contract.
 - The compiler and transition tests show that the internal immutable program
   and runtime observations share stable transition identities.
 - `chirp freeze` exports only the deliberately static-compatible example; the
   SQL, mutation, session, and SSE applications remain live ASGI programs.
-
-For the visual half of the loop, start Lucky Cat with `CHIRP_DEBUG=1`, press
-`Ctrl+Shift+D`, and compare its compiled transition IDs across normal,
-boosted, targeted, mutation, Suspense, and SSE requests. The longer sections
-below explain each piece and the three deliberate failure drills.
+Run the Kanban app in debug mode and open DevTools with `Ctrl+Shift+D`. Compare a full page load with the request that adds a task.
 
 ## The path
 
 | Stage | Executable reference | New application pressure | Proof |
 |---|---|---|---|
 | 1 | [`standalone/todo`](https://github.com/lbliii/chirp/tree/main/examples/standalone/todo) | SQLite migrations and typed queries; one template negotiates full-page and named-block responses; CSRF, validation, htmx fragments, and a plain-POST redirect | `uv run pytest examples/standalone/todo -q` |
-| 2 | [`chirpui/kanban_shell`](https://github.com/lbliii/chirp/tree/main/examples/chirpui/kanban_shell) | Filesystem pages, a persistent shell, boosted navigation, OOB mutations, auth, and SSE | `uv run pytest examples/chirpui/kanban_shell -q` |
+| 2 | `examples/standalone/kanban` | Forms, authentication and out-of-band updates | `uv run pytest examples/standalone/kanban -q` |
 | 3 | [`standalone/dashboard_live`](https://github.com/lbliii/chirp/tree/main/examples/standalone/dashboard_live) | SQLite-backed Suspense followed by post-load `EventStream` fragments | `uv run pytest examples/standalone/dashboard_live -q` |
-| 4 | [`chirpui/lucky_cat`](https://github.com/lbliii/chirp/tree/main/examples/chirpui/lucky_cat) | Secure dual-mode mutations, shell OOB state, signals, targeted fragments, Suspense, SSE, DevTools, browser tests, and deploy posture | `uv run pytest examples/chirpui/lucky_cat -q` |
-| 5 | [`standalone/freeze_site`](https://github.com/lbliii/chirp/tree/main/examples/standalone/freeze_site) | Optional static projection for routes whose output does not require live state | `uv run pytest examples/standalone/freeze_site -q` |
+| 4 | [`standalone/freeze_site`](https://github.com/lbliii/chirp/tree/main/examples/standalone/freeze_site) | Optional static projection for routes whose output does not require live state | `uv run pytest examples/standalone/freeze_site -q` |
 
 Run the focused journey suite at any point:
 
 ```bash
 uv run pytest \
   examples/standalone/todo \
-  examples/chirpui/kanban_shell \
+  examples/standalone/kanban \
   examples/standalone/dashboard_live \
-  examples/chirpui/lucky_cat \
   examples/standalone/freeze_site \
   -q --tb=short
 ```
@@ -119,26 +113,9 @@ uv run pytest \
   -q
 ```
 
-## 2. Add a shell without adding an API layer
+## 2. Update a board and its stats
 
-Kanban Shell keeps server-rendered HTML as the transport. Read these paths in
-order:
-
-1. `pages/page.py` returns `Page` with both the narrow block and shell outlet.
-2. `app.py` returns `ValidationError`, `Fragment`, and `OOB` from mutations.
-3. `test_app.py` proves full, targeted, boosted, mutation, and SSE modes.
-
-The boosted test is important: it verifies that `#main` receives an outlet
-fragment, never a complete HTML document.
-
-```bash
-uv run pytest \
-  examples/chirpui/kanban_shell/test_app.py::TestBoard::test_index_full_page \
-  examples/chirpui/kanban_shell/test_app.py::TestBoard::test_index_fragment \
-  examples/chirpui/kanban_shell/test_app.py::TestBoard::test_index_boosted_fragment_keeps_page_content_contract \
-  examples/chirpui/kanban_shell/test_app.py::TestAddTask::test_add_returns_oob \
-  -q
-```
+Submit a task in `examples/standalone/kanban`. The response can update a card and the counters in the same round trip. Compare the fragment and the update with `uv run pytest examples/standalone/kanban/test_app.py::TestAddTask::test_add_returns_oob -q`.
 
 ## 3. Separate first paint from post-load updates
 
@@ -152,37 +129,6 @@ That distinction is architectural, not stylistic. Use `Stream` for progressive
 first-byte HTML, `Suspense` for shell plus deferred blocks, and `EventStream`
 for post-load SSE.
 
-## 4. Inspect the integrated application
-
-Lucky Cat composes the preceding patterns and adds secure sessions, auth,
-signals, browser evidence, and deployment files. Run it with debug tooling:
-
-```bash
-CHIRP_DEBUG=1 PYTHONPATH=src:. uv run python examples/chirpui/lucky_cat/app.py
-```
-
-Open the application, press `Ctrl+Shift+D`, and inspect
-`window.ChirpHtmxDebug`. Compare a normal navigation, a boosted navigation, a
-narrow market-chart swap, a trade mutation, the portfolio Suspense response,
-and an SSE update. The response shape changes; the template/block contract does
-not.
-
-Then run static and behavioral evidence together:
-
-```bash
-PYTHONPATH=src:. uv run chirp check examples.chirpui.kanban_shell.app:app
-uv run pytest examples/chirpui/lucky_cat/test_app.py -q
-```
-
-The browser smoke remains required for DOM behavior that static analysis cannot
-prove. Install its opt-in dependencies before running it locally:
-
-```bash
-uv sync --group dev --group browser --extra auth --extra passkeys --extra sessions --extra ui
-uv run playwright install chromium
-uv run pytest examples/chirpui/lucky_cat/test_browser_smoke.py -q
-```
-
 ## Runtime routes versus static projection
 
 Static export is an optional projection, not Chirp's deployment model.
@@ -193,7 +139,7 @@ Static export is an optional projection, not Chirp's deployment model.
 | Todo `/todos*` | Runtime-required | Writes, CSRF, validation, and redirects require the live app. |
 | Dashboard `GET /` | Runtime-required | Initial HTML awaits live database queries through Suspense. |
 | Dashboard `/events` | Runtime-required | It is a post-load SSE stream. |
-| Kanban and Lucky Cat mutations, auth, signals, Suspense, and SSE | Runtime-required | They depend on request/session state or ongoing server work. |
+| Kanban mutations, auth and SSE | Runtime-required | They depend on request/session state or ongoing server work. |
 | Freeze Site content routes | Static-compatible | Content is deterministic and the example declares freeze inputs explicitly. |
 
 Use Freeze Site to learn the eligible path:
@@ -212,35 +158,11 @@ example. Restore the named file after each drill.
 
 ### Full document in a boosted target
 
-In `examples/chirpui/kanban_shell/pages/page.py`, temporarily import `Template`
-and replace the final `Page(...)` with
-`Template("page.html", board=board, columns=columns, all_tasks=get_tasks(), active_filters=active_filters)`.
-Then run:
-
-```bash
-uv run pytest \
-  examples/chirpui/kanban_shell/test_app.py::TestBoard::test_index_boosted_fragment_keeps_page_content_contract \
-  -q
-```
-
-The route-smoke failure names the boosted intent, `main` target, and observed
-full-document shape. Restore `Page`: it carries the shell outlet and named block
-negotiation that `Template` does not.
+Run `uv run pytest tests/test_testing_helpers.py -k test_boosted_full_document_failure_names_target_and_shape`. Check that the failure identifies the target and the response shape. A boosted navigation must return the wrapper selected by the layout.
 
 ### Missing OOB block
 
-In `_stats_fragment()` inside `examples/chirpui/kanban_shell/app.py`, change
-`header_stats_oob` to `missing_stats_oob`, then run:
-
-```bash
-uv run pytest \
-  examples/chirpui/kanban_shell/test_app.py::TestAddTask::test_add_returns_oob \
-  -q
-```
-
-The request fails loudly instead of emitting an empty OOB wrapper. Restore the
-declared block name (or add that named block to the same template); do not mark
-the region optional to hide a typo.
+Run `uv run pytest tests/contracts/test_oob_pipeline_e2e.py -k test_oob_with_missing_block_fails_loud_pr90`. Compare the declared target with the emitted block name before making any region optional.
 
 ### Mutating form without CSRF state
 
@@ -255,12 +177,6 @@ The `csrf_form` finding identifies `index.html` and tells you to restore
 `csrf_field()`, add the configured hidden input, or explicitly exempt the route.
 Restore the field; a meta tag used only by JavaScript is not a no-JavaScript
 form fallback.
-
-```bash
-git restore examples/chirpui/kanban_shell/pages/page.py \
-  examples/chirpui/kanban_shell/app.py \
-  examples/standalone/todo/templates/index.html
-```
 
 ## Downstream proof
 

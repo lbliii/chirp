@@ -17,7 +17,7 @@ the request and after your handler returns, so it's where cross-cutting work
 lives: logging, auth, rate limiting, timing, security headers.
 
 A middleware is any async callable matching `async def mw(request, next) ->
-Response`. Call `await next(request)` to pass control down [[docs/build-apps/request-pipeline/_index|the request pipeline]],
+Response`. Call `await next(request)` to pass control down [[docs/build-apps/request-pipeline|the request pipeline]],
 then inspect or replace what comes back.
 
 Reach for custom middleware when the work applies to many routes. For one route,
@@ -199,6 +199,6 @@ async def add_security_headers(request: Request, next: Next) -> Response:
 
 ## Next steps
 
-- [[docs/build-apps/request-pipeline/_index|Request Pipeline]] — how the chain composes and orders
+- [[docs/build-apps/request-pipeline|Request Pipeline]] — how the chain composes and orders
 - [[docs/build-apps/request-pipeline/builtin|Built-in Middleware]] — what ships with Chirp
 - [[docs/about/thread-safety|Thread Safety]] — free-threading patterns for shared state

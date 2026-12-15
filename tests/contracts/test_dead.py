@@ -13,7 +13,6 @@ from chirp.contracts import (
     Severity,
     check_hypermedia_surface,
     contract,
-    rules_chirpui_css_verify,
 )
 
 
@@ -23,7 +22,7 @@ def _user_dead(result: CheckResult) -> list[ContractIssue]:
     def is_builtin(tmpl: str | None) -> bool:
         if not tmpl:
             return True
-        return tmpl.startswith(("chirp/", "chirpui", "themes/"))
+        return tmpl.startswith(("chirp/", "themes/"))
 
     return [i for i in result.issues if i.category == "dead" and not is_builtin(i.template)]
 
@@ -229,7 +228,7 @@ async def home():
         nested = tmp_path / "templates" / "partials"
         nested.mkdir(parents=True)
         (nested / "x.html").write_text(
-            '{% block content %}<div class="chirpui-alias-typo">x</div>{% endblock %}',
+            '{% block content %}<div class="chirp-modal">x</div>{% endblock %}',
             encoding="utf-8",
         )
         env = Environment(
@@ -238,12 +237,6 @@ async def home():
             )
         )
         app = App(AppConfig(skip_contract_checks=True, template_dir=str(tmp_path)), kida_env=env)
-        app.set_contract_check_data("chirpui_components", frozenset({"card.html"}))
-        monkeypatch.setattr(
-            rules_chirpui_css_verify,
-            "_known_chirpui_css_classes",
-            lambda: frozenset({"chirpui-known"}),
-        )
         custom_names: set[str] = set()
 
         def capture_snapshot(snapshot: ContractCheckSnapshot, result: CheckResult) -> None:
@@ -257,7 +250,7 @@ async def home():
             return "ok"
 
         result = check_hypermedia_surface(app)
-        css_issues = [issue for issue in result.issues if issue.category == "chirpui_css_verify"]
+        css_issues = [issue for issue in result.issues if issue.category == "macro_css"]
 
         assert _user_dead(result) == []
         assert result.templates_scanned == 1

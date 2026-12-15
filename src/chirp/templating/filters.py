@@ -17,17 +17,17 @@ from kida.template import Markup
 
 
 def bem(block: str, variant: str = "", modifier: str = "", cls: str = "") -> str:
-    """Build chirpui BEM class string: chirpui-{block} chirpui-{block}--{variant} etc.
+    """Build BEM class string: {block} {block}--{variant} etc.
 
     Example:
         class="{{ "alert" | bem(variant=variant, cls=cls) }}"
-        → "chirpui-alert chirpui-alert--success my-class"
+        → "alert alert--success my-class"
     """
-    parts = [f"chirpui-{block}"]
+    parts = [block]
     if variant:
-        parts.append(f"chirpui-{block}--{variant}")
+        parts.append(f"{block}--{variant}")
     if modifier:
-        parts.append(f"chirpui-{block}--{modifier}")
+        parts.append(f"{block}--{modifier}")
     if cls:
         parts.append(cls)
     return " ".join(parts)
@@ -331,7 +331,7 @@ BUILTIN_GLOBALS: dict[str, Any] = {
     "island_attrs": island_attrs,
     "optimistic_attrs": optimistic_attrs,
     "primitive_attrs": primitive_attrs,
-    # Always expose shell_actions so chirp-ui's ``shell_actions is defined``
+    # Always expose shell_actions so the template's ``shell_actions is defined``
     # check (kida 0.2.8 strict undefined variables) works even when no route
     # contributes shell actions. Per-request context overrides this None default.
     "shell_actions": None,

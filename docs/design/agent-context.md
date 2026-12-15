@@ -76,13 +76,13 @@ contract, not the argv.
   },
   "template_roots": [
     {"id": "app", "path": "templates"},
-    {"id": "chirp-ui", "path": "<relative path chirp gives the loader>"}
+    {"id": "widgets", "path": "widgets/templates"}
   ],
   "components": []
 }
 ```
 
-Each component is the Kida row plus `"root": "app"` or `"root": "chirp-ui"`.
+Each component carries the Kida row and the id of its template root.
 Order is `(root, template, name, lineno)`. Route and check summaries stay
 in the #878 blocks and are not copied.
 
@@ -115,9 +115,7 @@ syntax to paste. Do not tell the agent to guess Jinja.
 
 - A scaffolded app and Sunwell's demo fixture: schema-valid JSON, stable
   key order.
-- A component from the app templates and a component from Chirp UI both
-  appear, with different `root` values, and their `import` / `call`
-  strings match Kida's row for that loader name.
+- Component import and call snippets match the Kida catalog for each registered loader.
 - Output contains no `os.environ` value and no absolute home path.
 - `chirp --version --json` `versions` equals the numbers in the human line.
 - `dialect_digest` is `null` until Kida's syntax command exists, and a

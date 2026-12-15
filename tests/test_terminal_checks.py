@@ -27,7 +27,7 @@ def _registry_with(*contracts: PageShellContract) -> FragmentTargetRegistry:
 
 
 SAMPLE_CONTRACT = PageShellContract(
-    name="chirpui_page_shell",
+    name="app_page_shell",
     targets=(
         PageShellTarget(
             target_id="main",
@@ -90,7 +90,7 @@ class TestFormatterVerboseDump:
                 color=False,
             )
         )
-        assert "chirpui_page_shell" in out
+        assert "app_page_shell" in out
         assert "Fragment targets" in out
 
     def test_verbose_dump_shows_every_target(self) -> None:

@@ -79,7 +79,7 @@ def check_shell_mode_blocks(
             continue
         try:
             template = kida_env.get_template(template_name)
-            blocks = template.block_metadata()
+            blocks = template.list_blocks()
         except Exception:
             continue
         missing = [b for b in required if b not in blocks]

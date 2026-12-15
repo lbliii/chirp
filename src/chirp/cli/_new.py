@@ -37,7 +37,6 @@ from chirp.cli.templates import (
     SHELL_ITEMS_LAYOUT_HTML,
     SHELL_ITEMS_PAGE_HTML,
     SHELL_ITEMS_PAGE_PY,
-    SHELL_LAYOUT_CHIRPUI_HTML,
     SHELL_LAYOUT_HTML,
     SHELL_PAGE_HTML,
     SHELL_PAGE_PY,
@@ -56,29 +55,22 @@ from chirp.cli.templates import (
     STREAM_TEST_APP_PY,
     STYLE_CSS,
     TEST_APP_PY,
-    THEME_CSS_STUB,
     THEME_JS,
     THEME_PY,
     TOKENS_CSS,
-    V2_APP_CHIRPUI_PY,
     V2_APP_PY,
     V2_CONFTEST_PY,
     V2_CONTEXT_PY,
-    V2_DASHBOARD_CHIRPUI_HTML,
     V2_DASHBOARD_HTML,
     V2_DASHBOARD_PAGE_PY,
-    V2_INDEX_CHIRPUI_HTML,
     V2_INDEX_HTML,
     V2_INDEX_PAGE_PY,
-    V2_LAYOUT_CHIRPUI_HTML,
     V2_LAYOUT_HTML,
-    V2_LOGIN_CHIRPUI_HTML,
     V2_LOGIN_HTML,
     V2_LOGIN_PAGE_PY,
     V2_MODELS_PY,
     V2_PANEL_COMPONENT_HTML,
     V2_PATTERN_ACCOUNT_SUMMARY_HTML,
-    V2_STYLE_CHIRPUI_CSS,
     V2_TEST_APP_PY,
 )
 from chirp.cli.templates.desktop import (
@@ -104,23 +96,6 @@ from chirp.cli.templates.scaffold import (
     PROJECT_PATHS_PY,
     PROJECT_README,
 )
-from chirp.cli.templates.shell import (
-    SHELL_APP_CHIRPUI_PY,
-    SHELL_ITEMS_PAGE_CHIRPUI_HTML,
-    SHELL_ITEMS_PAGE_CHIRPUI_PY,
-    SHELL_PAGE_CHIRPUI_HTML,
-    SHELL_PAGE_CHIRPUI_PY,
-)
-
-
-def _has_chirpui() -> bool:
-    """Return True if chirp-ui is installed."""
-    try:
-        import chirp_ui  # noqa: F401
-
-        return True
-    except ImportError:
-        return False
 
 
 def _write_app_theme_assets(static_dir: Path) -> None:
@@ -178,8 +153,6 @@ def _finish_project_metadata(
         extras.append("forms")
     if getattr(args, "skill", False):
         extras.append("skill")
-    if getattr(args, "with_chirpui", False):
-        extras.append("ui")
     source = re.sub(r"bengal-chirp\[[^]]+\]", "bengal-chirp[" + ",".join(extras) + "]", source)
     if managed_htmx:
         source += (
@@ -219,7 +192,6 @@ def _desktop_conflict(args: argparse.Namespace) -> str | None:
             ("sse", "--sse"),
             ("shell", "--shell"),
             ("skill", "--skill"),
-            ("with_chirpui", "--with-chirpui"),
         )
         if getattr(args, attr, False)
     ]
@@ -252,13 +224,6 @@ def create_project(args: argparse.Namespace) -> None:
     conflict = _desktop_conflict(args)
     if conflict:
         print(f"Error: {conflict}", file=sys.stderr)
-        raise SystemExit(1)
-
-    if getattr(args, "with_chirpui", False) and not _has_chirpui():
-        print(
-            "Error: --with-chirpui requires chirp-ui (pip install 'chirp[ui]' or chirp-ui)",
-            file=sys.stderr,
-        )
         raise SystemExit(1)
 
     project_dir = Path(args.name)
@@ -294,13 +259,11 @@ def create_project(args: argparse.Namespace) -> None:
         _create_shell(
             project_dir,
             args.name,
-            with_chirpui=getattr(args, "with_chirpui", False),
         )
     else:
         _create_v2(
             project_dir,
             args.name,
-            with_chirpui=getattr(args, "with_chirpui", False),
         )
 
     _finish_project_metadata(project_dir, args, managed_htmx=managed_htmx)
@@ -335,9 +298,8 @@ def create_project(args: argparse.Namespace) -> None:
         print("  Dashboard: http://localhost:8000/dashboard")
 
 
-def _create_v2(project_dir: Path, name: str, *, with_chirpui: bool) -> None:
+def _create_v2(project_dir: Path, name: str) -> None:
     """Generate the v2 project layout (auth + dashboard + primitives)."""
-    use_chirpui = with_chirpui
     pages_dir = project_dir / "pages"
     static_dir = project_dir / "static"
     tests_dir = project_dir / "tests"
@@ -348,64 +310,53 @@ def _create_v2(project_dir: Path, name: str, *, with_chirpui: bool) -> None:
     pages_dir.mkdir(parents=True)
     static_dir.mkdir(parents=True)
     tests_dir.mkdir(parents=True)
-    if not use_chirpui:
-        (templates_dir / "components" / "chrome").mkdir(parents=True)
-        (templates_dir / "patterns").mkdir(parents=True)
-        (templates_dir / "_partials").mkdir(parents=True)
+    (templates_dir / "components" / "chrome").mkdir(parents=True)
+    (templates_dir / "patterns").mkdir(parents=True)
+    (templates_dir / "_partials").mkdir(parents=True)
 
-    if use_chirpui:
-        (project_dir / "app.py").write_text(V2_APP_CHIRPUI_PY)
-    else:
-        (project_dir / "app.py").write_text(V2_APP_PY)
+    (project_dir / "app.py").write_text(V2_APP_PY)
 
     (pages_dir / "_layout.html").write_text(
-        V2_LAYOUT_CHIRPUI_HTML if use_chirpui else V2_LAYOUT_HTML,
+        V2_LAYOUT_HTML,
     )
     (pages_dir / "page.py").write_text(V2_INDEX_PAGE_PY)
     (pages_dir / "page.html").write_text(
-        V2_INDEX_CHIRPUI_HTML if use_chirpui else V2_INDEX_HTML,
+        V2_INDEX_HTML,
     )
 
     login_dir = pages_dir / "login"
     login_dir.mkdir()
     (login_dir / "page.py").write_text(V2_LOGIN_PAGE_PY)
     (login_dir / "page.html").write_text(
-        V2_LOGIN_CHIRPUI_HTML if use_chirpui else V2_LOGIN_HTML,
+        V2_LOGIN_HTML,
     )
 
     dashboard_dir = pages_dir / "dashboard"
     dashboard_dir.mkdir()
     (dashboard_dir / "page.py").write_text(V2_DASHBOARD_PAGE_PY)
     (dashboard_dir / "page.html").write_text(
-        V2_DASHBOARD_CHIRPUI_HTML if use_chirpui else V2_DASHBOARD_HTML,
+        V2_DASHBOARD_HTML,
     )
 
-    if not use_chirpui:
-        (templates_dir / "components" / "chrome" / "panel.html").write_text(
-            V2_PANEL_COMPONENT_HTML,
-        )
-        (templates_dir / "patterns" / "account_summary.html").write_text(
-            V2_PATTERN_ACCOUNT_SUMMARY_HTML,
-        )
-        (templates_dir / "_partials" / ".gitkeep").write_text("")
-        (project_dir / "theme.py").write_text(THEME_PY, encoding="utf-8")
-        (pages_dir / "_context.py").write_text(V2_CONTEXT_PY, encoding="utf-8")
-        _write_app_theme_assets(static_dir)
-    else:
-        style = V2_STYLE_CHIRPUI_CSS
-        (static_dir / "style.css").write_text(style.format())
+    (templates_dir / "components" / "chrome" / "panel.html").write_text(
+        V2_PANEL_COMPONENT_HTML,
+    )
+    (templates_dir / "patterns" / "account_summary.html").write_text(
+        V2_PATTERN_ACCOUNT_SUMMARY_HTML,
+    )
+    (templates_dir / "_partials" / ".gitkeep").write_text("")
+    (project_dir / "theme.py").write_text(THEME_PY, encoding="utf-8")
+    (pages_dir / "_context.py").write_text(V2_CONTEXT_PY, encoding="utf-8")
+    _write_app_theme_assets(static_dir)
 
     (tests_dir / "conftest.py").write_text(V2_CONFTEST_PY)
     (tests_dir / "test_app.py").write_text(V2_TEST_APP_PY.format(name=name))
 
     _write_scaffold_extras(project_dir, name)
-    if use_chirpui:
-        (static_dir / "theme.css").write_text(THEME_CSS_STUB, encoding="utf-8")
 
 
-def _create_shell(project_dir: Path, name: str, *, with_chirpui: bool) -> None:
+def _create_shell(project_dir: Path, name: str) -> None:
     """Generate project with persistent app shell (topbar, sidebar)."""
-    use_chirpui = with_chirpui
     pages_dir = project_dir / "pages"
     static_dir = project_dir / "static"
 
@@ -413,33 +364,23 @@ def _create_shell(project_dir: Path, name: str, *, with_chirpui: bool) -> None:
     pages_dir.mkdir(parents=True)
     static_dir.mkdir(parents=True)
 
-    (project_dir / "app.py").write_text(SHELL_APP_CHIRPUI_PY if use_chirpui else SHELL_APP_PY)
+    (project_dir / "app.py").write_text(SHELL_APP_PY)
     (pages_dir / "_context.py").write_text(SHELL_CONTEXT_PY)
     (pages_dir / "_layout.html").write_text(
-        SHELL_LAYOUT_CHIRPUI_HTML if use_chirpui else SHELL_LAYOUT_HTML,
+        SHELL_LAYOUT_HTML,
     )
-    (pages_dir / "page.py").write_text(SHELL_PAGE_CHIRPUI_PY if use_chirpui else SHELL_PAGE_PY)
-    (pages_dir / "page.html").write_text(
-        SHELL_PAGE_CHIRPUI_HTML if use_chirpui else SHELL_PAGE_HTML
-    )
+    (pages_dir / "page.py").write_text(SHELL_PAGE_PY)
+    (pages_dir / "page.html").write_text(SHELL_PAGE_HTML)
 
     items_dir = pages_dir / "items"
     items_dir.mkdir()
-    if not use_chirpui:
-        (items_dir / "_layout.html").write_text(SHELL_ITEMS_LAYOUT_HTML)
-    (items_dir / "page.py").write_text(
-        SHELL_ITEMS_PAGE_CHIRPUI_PY if use_chirpui else SHELL_ITEMS_PAGE_PY
-    )
-    (items_dir / "page.html").write_text(
-        SHELL_ITEMS_PAGE_CHIRPUI_HTML if use_chirpui else SHELL_ITEMS_PAGE_HTML
-    )
+    (items_dir / "_layout.html").write_text(SHELL_ITEMS_LAYOUT_HTML)
+    (items_dir / "page.py").write_text(SHELL_ITEMS_PAGE_PY)
+    (items_dir / "page.html").write_text(SHELL_ITEMS_PAGE_HTML)
 
     (project_dir / "theme.py").write_text(THEME_PY, encoding="utf-8")
     _write_scaffold_extras(project_dir, name)
-    if use_chirpui:
-        (static_dir / "theme.css").write_text(THEME_CSS_STUB, encoding="utf-8")
-    else:
-        _write_app_theme_assets(static_dir)
+    _write_app_theme_assets(static_dir)
 
 
 def _create_minimal(project_dir: Path, name: str) -> None:

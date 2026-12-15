@@ -46,14 +46,9 @@ def test_authored_sources_have_no_old_baseline_or_noncanonical_core_url() -> Non
 
 
 @pytest.mark.issue(543)
-def test_browser_smoke_preserves_chirp_ui_floor_after_final_sync() -> None:
+def test_browser_smoke_uses_synced_dependencies() -> None:
     workflow = CI_WORKFLOW.read_text(encoding="utf-8")
-
-    chromium = workflow.index("      - name: Install Chromium")
-    floor = workflow.index("      - name: Pin Lucky Cat browser compatibility floor")
     smoke = workflow.index("      - name: Browser smoke")
-
-    assert chromium < floor < smoke
-    # Allow env blocks (e.g. CHIRP_CAPABILITY_LANE) between the step name and
-    # the pytest invocation without tightening the pin→smoke ordering check.
-    assert "uv run --no-sync pytest" in workflow[floor : smoke + 500]
+    assert workflow.index("      - name: Install Chromium") < smoke
+    assert "uv run --no-sync pytest" in workflow[smoke : smoke + 500]
+    assert "chirp-ui" not in workflow

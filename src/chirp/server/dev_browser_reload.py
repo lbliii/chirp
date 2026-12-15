@@ -11,6 +11,7 @@ import asyncio
 import json
 import threading
 from collections.abc import AsyncIterator
+from contextvars import Context
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
 
@@ -172,51 +173,132 @@ def _iter_tracked_files(roots: list[Path], suffixes: tuple[str, ...]) -> list[Pa
                 for p in root.rglob(f"*{suffix}")
                 if not any(part in _SKIP_DIRS for part in p.parts)
             )
-    return files
+    # A template directory is often already under the working directory.
+    return list(dict.fromkeys(files))
 
 
-async def _reload_event_stream(
-    config: AppConfig,
-    planner: _TemplateReloadPlannerLike | None = None,
-) -> AsyncIterator[SSEEvent]:
-    """Yield SSE reload events when watched files change."""
-    roots = _watch_roots(config)
-    suffixes = tuple(x.lower() for x in config.reload_include)
-    if not suffixes:
-        return
-    mtimes: dict[str, float] = {}
-    tracked_files: list[Path] = []
-    tick = 0
-    # Re-scan the tree periodically so new files are picked up; avoid rglob every tick.
-    rescan_every = 48  # ~21s at 0.45s sleep
+_POLL_INTERVAL = 0.45
+_RECENT_INTERVAL = 0.06
+_RECENT_TTL = 3.0
+_RECENT_LIMIT = 8
+type _Batch = tuple[SSEEvent, ...]
+type _Mailbox = asyncio.Queue[_Batch | None]
 
-    while True:
-        await asyncio.sleep(0.45)
-        tick += 1
-        if tick % rescan_every == 1 or not tracked_files:
-            tracked_files = _iter_tracked_files(roots, suffixes)
-        changed_suffixes: set[str] = set()
-        changed_paths: list[Path] = []
-        for path in tracked_files:
-            key = str(path.resolve())
+
+class _ReloadScanner:
+    """A single producer owns these timestamps and runs scans serially off-loop."""
+
+    def __init__(self, config: AppConfig) -> None:
+        self.roots = _watch_roots(config)
+        self.suffixes = tuple(x.lower() for x in config.reload_include)
+        self.files: list[Path] = []
+        self.mtimes: dict[Path, float] = {}
+        self.tick = 0
+
+    def scan(self, recent: tuple[Path, ...] | None) -> list[Path]:
+        if recent is None:
+            if self.tick % 48 == 0 or not self.files:
+                self.files = _iter_tracked_files(self.roots, self.suffixes)
+                self.mtimes = {p: self.mtimes[p] for p in self.files if p in self.mtimes}
+            self.tick += 1
+        changed = []
+        for path in self.files if recent is None else recent:
             try:
-                m = path.stat().st_mtime
-            except OSError:
+                stamp = path.stat().st_mtime
+            except OSError:  # silent: An editor may replace the file between scans.
                 continue
-            old = mtimes.get(key)
-            if old is None:
-                mtimes[key] = m
-            elif m > old:
-                mtimes[key] = m
-                changed_suffixes.add(path.suffix.lower())
-                changed_paths.append(path)
-        if changed_suffixes:
-            for event in _template_reload_plan_events(changed_paths, planner):
-                yield event
-            if changed_suffixes <= {".css"}:
-                yield SSEEvent(data="css", event="css")
+            previous = self.mtimes.get(path)
+            if previous is None or stamp > previous:
+                self.mtimes[path] = stamp
+                if previous is not None:
+                    changed.append(path)
+        return changed
+
+
+async def _reload_batches(
+    config: AppConfig, planner: _TemplateReloadPlannerLike | None
+) -> AsyncIterator[_Batch]:
+    scanner = await asyncio.to_thread(_ReloadScanner, config)
+    if not scanner.suffixes:
+        return
+    clock = asyncio.get_running_loop().time
+    due = clock() + _POLL_INTERVAL
+    recent: dict[Path, float] = {}
+    while True:
+        delay = max(0.0, due - clock())
+        await asyncio.sleep(min(delay, _RECENT_INTERVAL) if recent else delay)
+        now = clock()
+        recent = {p: expiry for p, expiry in recent.items() if expiry > now}
+        full = now >= due
+        if not full and not recent:
+            continue
+        changed = await asyncio.to_thread(scanner.scan, None if full else tuple(recent))
+        if full:
+            due = clock() + _POLL_INTERVAL
+        if changed:
+            for path in changed:
+                if path in recent or len(recent) < _RECENT_LIMIT:
+                    recent[path] = clock() + _RECENT_TTL
+            events = await asyncio.to_thread(_template_reload_plan_events, changed, planner)
+            kind = "css" if all(p.suffix.lower() == ".css" for p in changed) else "reload"
+            yield (*events, SSEEvent(data=kind, event=kind))
+
+
+def _offer(mailbox: _Mailbox, batch: _Batch | None) -> None:
+    """Keep at most one pending batch. CSS must never displace a full refresh."""
+    if mailbox.full():
+        pending = mailbox.get_nowait()
+        if batch and pending and batch[-1].event == "css":
+            batch = pending
+    mailbox.put_nowait(batch)
+
+
+class _ReloadHub:
+    """One scanner per app and event loop, only while browsers are listening."""
+
+    def __init__(self, config: AppConfig) -> None:
+        self.config = config
+        self._lock = threading.Lock()
+        self._groups: dict[asyncio.AbstractEventLoop, tuple[set[_Mailbox], asyncio.Task[None]]] = {}
+
+    async def _publish(
+        self, clients: set[_Mailbox], planner: _TemplateReloadPlannerLike | None
+    ) -> None:
+        try:
+            async for batch in _reload_batches(self.config, planner):
+                for mailbox in clients:
+                    _offer(mailbox, batch)
+        finally:
+            for mailbox in clients:
+                _offer(mailbox, None)
+
+    async def stream(self, planner: _TemplateReloadPlannerLike | None) -> AsyncIterator[SSEEvent]:
+        loop = asyncio.get_running_loop()
+        mailbox: _Mailbox = asyncio.Queue(maxsize=1)
+        # Only the group index crosses threads. Queues and client sets stay on their loop.
+        with self._lock:
+            group = self._groups.get(loop)
+            if group is None or group[1].done():
+                clients = {mailbox}
+                task = loop.create_task(self._publish(clients, planner), context=Context())
+                self._groups[loop] = (clients, task)
             else:
-                yield SSEEvent(data="reload", event="reload")
+                clients, task = group
+                clients.add(mailbox)
+        try:
+            while (batch := await mailbox.get()) is not None:
+                for event in batch:
+                    yield event
+            await task  # Propagate a failed scan to the stream.
+        finally:
+            clients.remove(mailbox)
+            if not clients:
+                with self._lock:
+                    current = self._groups.get(loop)
+                    if current is not None and current[1] is task:
+                        del self._groups[loop]
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
 
 
 def _template_reload_plan_events(
@@ -291,6 +373,7 @@ def make_dev_reload_pending_route(
     planner: _TemplateReloadPlannerLike | None = None
     planner_ready = False
     planner_lock = threading.Lock()
+    hub = _ReloadHub(config)
 
     def _planner() -> _TemplateReloadPlannerLike | None:
         nonlocal planner, planner_ready
@@ -301,7 +384,7 @@ def make_dev_reload_pending_route(
             return planner
 
     def _handler() -> EventStream:
-        return EventStream(_reload_event_stream(config, _planner()))
+        return EventStream(hub.stream(_planner()))
 
     return PendingRoute(
         DEV_RELOAD_SSE_PATH,

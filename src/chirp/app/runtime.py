@@ -1,5 +1,7 @@
 """ASGI runtime dispatch for App."""
 
+import asyncio
+import threading
 from collections.abc import Callable
 
 from chirp._internal.asgi import Receive, Scope, Send
@@ -11,12 +13,30 @@ from .lifecycle import LifecycleCoordinator
 from .state import MutableAppState, RuntimeAppState
 
 
+class _WorkerDrains(threading.local):
+    """Each Pounce worker runs its hooks and requests on the same loop."""
+
+    def __init__(self) -> None:
+        self.signals: dict[tuple[int, int], asyncio.Future[str]] = {}
+
+    @staticmethod
+    def key(worker: Scope) -> tuple[int, int]:
+        return worker.get("worker_id", 0), worker.get("generation", 0)
+
+    def __call__(self, scope: Scope) -> asyncio.Future[str] | None:
+        worker = scope.get("extensions", {}).get("pounce.worker")
+        if not worker or "worker_id" not in worker:
+            return None
+        return self.signals.get(self.key(worker))
+
+
 class ASGIRuntime:
     """Dispatches ASGI scopes to lifecycle or request handling."""
 
     __slots__ = (
         "_compiled_handler",
         "_config",
+        "_drains",
         "_ensure_frozen",
         "_lifecycle",
         "_mutable",
@@ -31,6 +51,7 @@ class ASGIRuntime:
         lifecycle: LifecycleCoordinator,
         ensure_frozen: Callable[[], None],
     ) -> None:
+        self._drains = _WorkerDrains()
         self._config = config
         self._mutable = mutable_state
         self._runtime = runtime_state
@@ -44,6 +65,7 @@ class ASGIRuntime:
             self._compiled_handler = create_request_handler(
                 router=self._runtime.router,
                 middleware=self._runtime.middleware,
+                production=self._mutable.production,
                 tool_registry=self._runtime.tool_registry,
                 mcp_path=self._config.mcp_path,
                 mcp_connect_default=self._config.mcp_connect_default,
@@ -71,7 +93,14 @@ class ASGIRuntime:
         if scope["type"] == "lifespan":
             await self._lifecycle.handle_lifespan(scope, receive, send)
             return
+        if scope["type"] == "pounce.worker.draining":
+            signal = self._drains.signals.get(self._drains.key(scope))
+            if signal is not None and not signal.done():
+                reason = scope.get("reason")
+                signal.set_result(reason if reason in ("reload", "shutdown") else "worker drain")
+            return
         if scope["type"] == "pounce.worker.shutdown":
+            self._drains.signals.pop(self._drains.key(scope), None)
             await self._lifecycle.handle_worker_shutdown()
             return
 
@@ -79,6 +108,9 @@ class ASGIRuntime:
             self._ensure_frozen()
         if scope["type"] == "pounce.worker.startup":
             await self._lifecycle._on_worker_startup()
+            self._drains.signals[self._drains.key(scope)] = (
+                asyncio.get_running_loop().create_future()
+            )
             return
 
         assert self._runtime.router is not None
@@ -103,6 +135,7 @@ class ASGIRuntime:
             mcp_path=self._config.mcp_path,
             sse_heartbeat_interval=self._config.sse_heartbeat_interval,
             sse_retry_ms=self._config.sse_retry_ms,
+            worker_drain=self._drains,
             sse_close_event=self._config.sse_close_event,
             max_request_body_size=self._config.max_request_body_size,
             max_upload_size=self._config.max_upload_size,

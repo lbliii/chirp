@@ -79,9 +79,9 @@ class TestDuplicateStaticIds:
         assert issues[0].severity == Severity.WARNING
         assert 'id="panel"' in issues[0].message
 
-    def test_skips_chirpui_templates(self):
+    def test_skips_framework_templates(self):
         issues = check_duplicate_static_ids(
-            {"chirpui/shell.html": '<div id="x"></div><div id="x"></div>'}
+            {"chirp/components/shell.html": '<div id="x"></div><div id="x"></div>'}
         )
         assert issues == []
 

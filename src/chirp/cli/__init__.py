@@ -114,7 +114,6 @@ def _schemas() -> dict[str, dict[str, Any]]:
                 "ai": _flag("Scaffold AI chat and its secure supporting stack."),
                 "skill": _flag("Scaffold a signed skill app (skill.tool + secure stack)."),
                 "desktop": _flag("Generate a desktop project that opens with chirp desktop run."),
-                "with_chirpui": _flag("Require ChirpUI templates."),
             },
             "name",
         ),

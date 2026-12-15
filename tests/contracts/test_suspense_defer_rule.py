@@ -99,9 +99,9 @@ class TestSuspenseDeferRule:
         )
         assert issues == []
 
-    def test_chirpui_templates_are_skipped(self) -> None:
+    def test_framework_templates_are_skipped(self) -> None:
         sources = {
-            "chirpui/widget.html": "{% if stats is deferred %}<span>x</span>{% endif %}",
+            "chirp/components/widget.html": "{% if stats is deferred %}<span>x</span>{% endif %}",
             "chirp/internal.html": "{% if stats is deferred %}<span>x</span>{% endif %}",
         }
         assert check_suspense_undiscoverable(sources, _env(sources)) == []

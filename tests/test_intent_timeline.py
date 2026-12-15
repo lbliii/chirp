@@ -1,5 +1,6 @@
 """Regression proof for private Intent Timeline capture (#647)."""
 
+import asyncio
 import json
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import FrozenInstanceError
@@ -204,3 +205,47 @@ def test_production_default_allocates_no_capture_store() -> None:
     app._ensure_frozen()
     assert app._runtime_state.debug_wiring.trace_store is None
     assert build_runtime_debug_wiring(AppConfig(debug=False)).trace_store is None
+
+
+@pytest.mark.parametrize(
+    ("reason", "expected"), [("reload", "reload"), ("private-value", "worker drain")]
+)
+async def test_stream_drain_diagnostic_is_bounded(reason, expected):
+    from chirp.realtime.events import EventStream
+
+    app = App(AppConfig(debug=True))
+    ready = asyncio.Event()
+
+    @app.route("/events", referenced=True)
+    async def event_route():
+        async def stream():
+            yield "one"
+            await asyncio.Event().wait()
+
+        return EventStream(stream())
+
+    async def receive():
+        await asyncio.Event().wait()
+
+    async def send(message):
+        if message["type"] == "http.response.body":
+            ready.set()
+
+    worker = {"worker_id": 3, "generation": 1}
+    await app({"type": "pounce.worker.startup", **worker}, receive, send)
+    request = {
+        "type": "http",
+        "method": "GET",
+        "path": "/events",
+        "headers": [(b"host", b"localhost")],
+        "extensions": {"pounce.worker": worker},
+    }
+    async with asyncio.timeout(3), asyncio.TaskGroup() as group:
+        group.create_task(app(request, receive, send))
+        await ready.wait()
+        await app({"type": "pounce.worker.draining", "reason": reason, **worker}, receive, send)
+    await app({"type": "pounce.worker.shutdown", **worker}, receive, send)
+    records = app._runtime_state.debug_wiring.trace_store.snapshot().observations
+    events = [record for record in records if record.channel == "sse"]
+    assert [record.phase for record in events[-2:]] == ["drain", "closed"]
+    assert _observation_mapping(events[-2])["data"] == {"during": expected}

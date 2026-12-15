@@ -166,7 +166,6 @@ shape may still evolve before 1.0:
 | Cache | `DeferredCache`, `get_cache`, `cache_view` |
 | Health probes | `HealthCheck` (register via `app.add_health_check`; auto-mounted `/health` + `/ready`) |
 | Secure-by-default stack | `secure_stack` (optional `auth=AuthConfig(...)` and `audit=AuditConfig(...)` legs) |
-| Optional UI bridge | `use_chirp_ui` |
 | Experimental browser-agent forms | `WebMCPForm`; opt in through `FormContract.webmcp`, then render the frozen `webmcp_form_attrs()` and `webmcp_control_attrs()` template globals |
 
 `WebMCPForm` implements only the declarative form vocabulary pinned to WebMCP
@@ -188,6 +187,7 @@ Their qualified import paths are supported provisionally:
 
 | Module | Names | Boundary |
 |------|-------|----------|
+| `chirp.production` | `ProductionProfile`, `Tenant`, `RequestResource` | Opt-in root app assembly. Applications authorize tenant membership and scope their queries. Chirp validates the middleware and route registrations and holds resources until response delivery ends. Guest reads recognize optional identity. Stateless reads always resolve an anonymous tenant and need no sessions extra in a read-only app. |
 | `chirp.ext.milo` | `MiloContext`, `MiloContextProvider`, `MiloMCPAppAdapter`, `MiloMCPAppBinding`, `use_milo` | Verifies exact Milo command allowlists, MCP App tool/resource links, and immutable Chirp template/block bindings at freeze; `MiloMCPAppAdapter.render_resource(operation_id)` invokes the bound context provider per read and renders the named block through `Fragment` / `App.render`. |
 | `chirp.skill` | `Envelope`, `sign_envelope`, `verify_envelope`, `Skill`, `SkillContractRecord`, `use_skill`, `Manifest`, `assemble_manifest`, `compute_content_digest`, `SkillRegistry`, `mount_skills`, `DEFAULT_DISCOVERY_PATH`, `DEFAULT_INVOCATION_LOG_PATH`, `mount_console`, `DEFAULT_CONSOLE_PATH`, `ReliabilityScore`, `ReliabilityStore`, `EnvKeystore`, `KeyStatus`, `KEY_STATUS_TOOL`, `SecretLeakError`, `assert_no_secret_leak`, `register_key_status_tool` | Signed skill-tool results with Ed25519 sign/verify; negotiate() emits the wire JSON. Tool handlers are wrapped on mount onto the app MCP registry. use_skill registers the skill as a freeze domain (milo register_domain precedent); at app.freeze() the immutable Manifest is finalized with a content_digest over tool schemas + template sources + public key. `@skill.tool(..., scopes=(...))` enforces AuthSpec(scopes=...) via enforce_auth (declare scopes with app.register_scope). SkillRegistry / mount_skills store skills by name, mount each via use_skill onto one aggregated `/mcp`, register a discovery route (default `/skills`) that lists manifests as JSON, and by default bridge `ToolEventBus` into a live invocation-log `EventStream` at `/invocations/live` (`invocation_log_path=None` disables). Console mount adds hypermedia browse + skill detail pages (Page/Fragment) showing manifest, contract summary, and smoke reliability score; the detail live-log hook sse-connects to the invocation log when mounted. EnvKeystore resolves provider keys from env by name (manifest declares names only); `key-status` reports presence without values and runs a leak guard so secrets never enter Envelope/MCP responses — wire into the console via `EnvKeystore.as_key_status_fn()`. Peer dep: optional `chirp[skill]` (`cryptography`). |
 | `chirp.skill.smoke` | `CorpusPrompt`, `score_answer`, `run_smoke`, `make_fixture_skill`, `FIXTURE_CORPUS` | Publish-oracle smoke harness: golden NL corpus per tool + faithful-answer scorer (Agentic-COBOL). Refusal / capability-catalog / section-skip answers fail. Not re-exported from top-level `chirp`. |
@@ -242,12 +242,11 @@ hardens and documents that surface:
 | Dynamic template reachability | Keep provisional | The setup declaration is validated and immutable, but registry patterns may broaden before 1.0. |
 | Experimental HTTP QUERY | Keep provisional | Explicit ASGI routes now have request/response enforcement, discovery, typed-render proof, opt-in body-aware caching, literal-client startup checks, inspection metadata, a canonical complex-search example, and a tested browser/server/proxy matrix. Client/filesystem ergonomics and stable promotion remain gated. |
 | Signals (server reactive values) | Keep provisional | The private memory/Redis data plane ships behind existing `redis_url` (see [`RFC 023`](rfcs/023-private-signal-backplane.md)), with cross-instance and free-threaded proof. No public bus API, custom adapter hook, replay contract, or distributed source leadership is approved. |
-| Shell actions | Keep provisional | They depend on the ChirpUI app-shell contract and should stabilize with that integration. |
+| Shell actions | Keep provisional | Applications can supply a renderer while Chirp owns the OOB target. |
 | Tool registry/events | **Stabilized (2026-06-22)** | Phase 1 (#421/#430): MCP server surface, event bus, OTel spans, and integration tests meet the stable bar. Protocol `2026-07-28` is the shipped Streamable HTTP core: stateless `/mcp` (per-request `params._meta`, no session), optional `server/discover`, and SEP-2243 routing-header validation (`MCP-Protocol-Version` / `Mcp-Method` / `Mcp-Name`; mismatch → JSON-RPC `HeaderMismatch` `-32020`). |
 | LLM + AI errors | **Stabilized (2026-06-22)** | Phase 1 (#421/#430): top-level lazy imports, unit tests, OTel spans; `stream_to_fragments` / `stream_with_sources` remain `chirp.ai` helpers until a follow-up. |
 | Phase 2 AI loop (`AgentRun`, `stream_events`, `ConversationStore`, MCP client) | **Provisional (2026-06-22)** | Shipped in #431–#437; documented under `chirp.ai` / `chirp.tools.client`; promote after example refactors and soak time. |
 | Cache helpers | Keep provisional | Backend behavior and cache-key semantics need a public contract before stabilization. |
-| `use_chirp_ui` bridge | Keep provisional | It couples this package to `chirp-ui` runtime and manifest behavior. |
 
 ## `chirp.ai` Module Surface
 
@@ -384,6 +383,42 @@ from chirp.middleware import (
 `SecurityHeadersMiddleware`, `AuthMiddleware`, `CORSMiddleware`,
 `AllowedHostsMiddleware`, `StaticFiles`, `CSPNonceMiddleware`, `HTMLInject` — are
 also `chirp.middleware` exports.)
+
+## Declared Alpine islands
+
+Use the optional `chirp.ext.alpine_islands` extension for a small interactive
+region on a server-rendered page. Plume mounts the extension for pages with
+`@islands`. In a Chirp app, register the declarations before serving requests.
+
+```python
+from chirp import App, AppConfig
+from chirp.ext.alpine_islands import AlpineIslands, IslandSpec
+
+app = App(AppConfig(alpine=True, managed_assets="bundle"))
+counter = IslandSpec("counter", {
+    "fields": {"n": ["int", 0, 3]},
+    "init": {"n": 0},
+    "handlers": {"h0": {"do": "increment", "field": "n"}},
+    "keep": "tab",
+})
+app.mount("/", AlpineIslands([counter]))
+```
+
+Use the generated component and handler names in the page template.
+
+```html
+<div x-data="plume_counter">
+  <button type="button" x-on:click="h0">Add</button>
+  <output x-text="n">0</output>
+</div>
+```
+
+The count stops at three. Reload the tab to restore it. Omit `keep` to
+start fresh on reload. Declarations are visible in a shared script, so
+keep secrets and user-specific data out of them. Chirp injects this script
+into full pages before Alpine initializes. Fragments reuse the page runtime.
+Invalid declarations raise `IslandSpecError`. Run `app.check()` to catch
+a missing `alpine=True` setting.
 
 ## Middleware Ordering
 

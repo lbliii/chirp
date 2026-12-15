@@ -1,11 +1,10 @@
-{% extends "chirpui/app_shell_layout.html" %}
-{% block brand %}{{ current_path or "App" }}{% end %}
-{% block sidebar %}
-{% from "chirpui/sidebar.html" import sidebar, sidebar_link, sidebar_section %}
-{% call sidebar() %}
-{% call sidebar_section("Main") %}
-{{ sidebar_link("/", "Home") }}
-{{ sidebar_link("/items", "Items") }}
-{% end %}
-{% end %}
+{# target: body #}
+{# outlet: main #}
+{% extends "chirp/layouts/shell.html" %}
+{% block shell %}
+<nav aria-label="Main" hx-boost="true" hx-target="#main" hx-select="#page-content">
+  <a href="/">Home</a>
+  <a href="/items">Items</a>
+</nav>
+<main id="main"><div id="page-content">{% block content %}{% end %}</div></main>
 {% end %}

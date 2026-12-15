@@ -120,12 +120,9 @@ type TabMatchMode = Literal["exact", "prefix"]
 
 @dataclass(frozen=True, slots=True)
 class TabItem:
-    """A tab item for section navigation (Chirp ``Section`` + chirp-ui route tabs).
+    """A tab item for section navigation (Chirp ``Section``).
 
-    Optional fields match the dict shape consumed by ``render_route_tabs`` /
-    ``tab_is_active`` in chirp-ui: ``match`` controls active state for nested URLs.
-    See ``SHELL-TABS-CONTRACT.md`` in chirp-ui for the full shell to route-tabs
-    data flow.
+    The match field controls active state for nested URLs.
     """
 
     label: str
@@ -148,7 +145,7 @@ class Section:
     """A named section with tab items and breadcrumb prefix.
 
     Register via ``app.register_section()`` before ``mount_pages()``; tab items
-    flow to chirp-ui ``render_route_tabs`` through ``resolve_section_context``.
+    flow to templates through ``resolve_section_context``.
     """
 
     id: str

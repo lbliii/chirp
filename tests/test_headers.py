@@ -62,6 +62,26 @@ class TestHeaders:
         assert h.get_list("Accept") == ["*/*"]
         assert h.get_list("X-Missing") == []
 
+    def test_mixed_case_duplicates_keep_first_value_and_raw_order(self) -> None:
+        h = _h(("X-Tag", ""), ("Accept", "text/plain"), ("x-tag", "café"))
+        assert h["X-TAG"] == h.get("x-Tag", "fallback") == ""
+        assert "X-tag" in h
+        assert h.get_list("x-tag") == ["", "café"]
+        assert list(h) == ["x-tag", "accept"]
+        assert h.raw == ((b"X-Tag", b""), (b"Accept", b"text/plain"), (b"x-tag", b"caf\xe9"))
+        absent = object()
+        assert h.get("missing", absent) is absent
+        with pytest.raises(KeyError) as exc:
+            h["Missing"]
+        assert exc.value.args == ("Missing",)
+
+    def test_header_values_are_local_to_each_request(self) -> None:
+        first = _h(("Host", "first.test"), ("Cookie", "a=b"))
+        second = _h(("Host", "second.test"))
+        assert second.get("cookie") is None
+        assert first["host"] == "first.test"
+        assert second["host"] == "second.test"
+
     def test_raw_property(self) -> None:
         raw = ((b"a", b"1"), (b"b", b"2"))
         h = Headers(raw)

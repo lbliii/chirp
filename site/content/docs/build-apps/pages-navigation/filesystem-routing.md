@@ -105,7 +105,7 @@ def get():
     return Page("documents/page.html", "content", items=load_items())
 ```
 
-You can also return `Suspense` for instant first paint with deferred blocks — see [[docs/build-apps/streaming-updates/_index|Suspense for instant first paint]]. The layout chain applies automatically.
+You can also return `Suspense` for instant first paint with deferred blocks — see [[docs/build-apps/streaming-updates|Suspense for instant first paint]]. The layout chain applies automatically.
 
 ### Other .py files
 

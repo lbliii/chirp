@@ -3,7 +3,6 @@
 import json
 import shutil
 import subprocess
-from types import SimpleNamespace
 
 import pytest
 
@@ -78,6 +77,23 @@ class TestValidateSpec:
         problems = validate_spec(spec)
         assert any(needle in p for p in problems), problems
 
+    @pytest.mark.parametrize(
+        "over",
+        [
+            {"init": None},
+            {"handlers": []},
+            {"handlers": {"h0": {"do": "set", "field": [], "from": "value"}}},
+            {"handlers": {"h0": {"do": "increment", "field": "n", "by": float("nan")}}},
+            {"getters": {"g0": ["not", {}]}},
+            {"history": {"of": [], "depth": 2}},
+            {"history": {"of": "note", "depth": True}},
+            {"seeded": [[]]},
+        ],
+    )
+    def test_malformed_data_raises_an_island_diagnostic(self, over) -> None:
+        with pytest.raises(IslandSpecError, match="counter"):
+            AlpineIslands([counter(**over)])
+
     def test_str_needs_a_bounded_length(self) -> None:
         spec = IslandSpec("x", {"fields": {"t": ["str", LIMITS["str_max"] + 1]}, "init": {"t": ""}})
         assert validate_spec(spec)
@@ -144,7 +160,7 @@ class TestServing:
         async with TestClient(page_app(islands)) as client:
             page = await client.get("/")
             assert 'data-chirp="alpine-islands"' in page.text
-            assert 'src="/_chirp/alpine-islands.js?v=' in page.text
+            assert '<script src="/_chirp/alpine-islands.js?v=' in page.text
             js = await client.get("/_chirp/alpine-islands.js")
             assert js.status == 200
             assert "ChirpIslands" in js.text
@@ -169,19 +185,26 @@ class TestServing:
 
 
 class TestContractCheck:
-    def test_alpine_off_is_an_error(self) -> None:
-        islands = AlpineIslands([counter()])
+    def test_alpine_off_is_an_error(self, capsys) -> None:
         app = App(config=AppConfig(alpine=False))
-        result = SimpleNamespace(issues=[])
-        islands._contract_check(app)(None, result)
-        assert any("Alpine is off" in i.message for i in result.issues)
+        app.mount("/", AlpineIslands([counter()]))
+        with pytest.raises(SystemExit) as error:
+            app.check()
+        assert error.value.code == 1
+        assert "Alpine is off" in capsys.readouterr().out
 
     def test_alpine_on_is_clean(self) -> None:
-        islands = AlpineIslands([counter()])
-        app = App(config=AppConfig(alpine=True))
-        result = SimpleNamespace(issues=[])
-        islands._contract_check(app)(None, result)
-        assert result.issues == []
+        page_app(AlpineIslands([counter()])).check()
+
+    def test_mounted_script_matches_the_version_in_subsequent_pages(self) -> None:
+        values = {"n": 0, "note": "", "open": False}
+        islands = AlpineIslands([counter(init=values)])
+        page_app(islands)
+        original = islands.script_tag()
+        values["n"] = 5
+        assert islands.script_tag() == original
+        with pytest.raises(IslandSpecError, match="before mounting"):
+            islands.add(IslandSpec("another", counter().config))
 
 
 _NODE_HARNESS = r"""
@@ -205,7 +228,7 @@ function run(seedNote) {
     querySelectorAll: () => [], documentElement: { classList: { add() {} } },
     dispatchEvent() {},
   };
-  const ctx = { window, document, location: { pathname: "/notes/a" }, setTimeout, clearTimeout, CustomEvent: function () {}, JSON, Math, Number, Object, isFinite };
+  const ctx = { window, document, TextEncoder, location: { pathname: "/notes/a" }, setTimeout, clearTimeout, CustomEvent: function () {}, JSON, Math, Number, Object, isFinite };
   vm.createContext(ctx);
   vm.runInContext(script, ctx);
   window.Alpine = { data: (n, f) => { registered[n] = f; } };
@@ -215,11 +238,14 @@ function run(seedNote) {
   c.$el = { getAttribute: n => (n === "data-plume-seed-note" ? seedNote : null), setAttribute() {} };
   c.$watch = (n, f) => { watchers[n] = f; };
   c.init();
+  c.state = window.ChirpState;
   return c;
 }
 const out = {};
+storage.set("chirp:state:v1:island:counter", JSON.stringify({ v: "v1", s: "invalid" }));
 let a = run("from server");
 out.seeded = a.note;
+out.oversize = a.state.save("large", "é".repeat(1100));
 a.h0(); a.h0(); a.h0();
 a.h1({ target: { value: "draft one" } });
 a.h1({ target: { value: "x".repeat(50) } });
@@ -259,6 +285,7 @@ def test_runtime_persists_across_a_full_reload() -> None:
     assert proc.returncode == 0, proc.stderr
     out = json.loads(proc.stdout)
     assert out["seeded"] == "from server"
+    assert out["oversize"] is False
     assert out["truncated"] == 20
     assert out["undone"] == "draft one"
     assert out["canUndo"] is True

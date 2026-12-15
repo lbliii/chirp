@@ -32,23 +32,26 @@ class Headers(Mapping[str, str]):
 
     _raw: tuple[tuple[bytes, bytes], ...]
 
-    __slots__ = ("_raw",)
+    __slots__ = ("_first", "_raw")
 
     def __init__(self, raw: tuple[tuple[bytes, bytes], ...] = ()) -> None:
-        object.__setattr__(self, "_raw", raw)
+        self._raw = raw
+        # One request-local index, built before publication and never mutated.
+        # Reverse traversal keeps the first value even for mixed-case duplicates.
+        self._first = {name.lower(): value for name, value in reversed(raw)}
 
     def __getitem__(self, key: str) -> str:
         key_lower = key.lower().encode("latin-1")
-        for name, value in self._raw:
-            if name.lower() == key_lower:
-                return value.decode("latin-1")
-        raise KeyError(key)
+        value = self._first.get(key_lower)
+        if value is None:
+            raise KeyError(key)
+        return value.decode("latin-1")
 
     def __contains__(self, key: object) -> bool:
         if not isinstance(key, str):
             return False
         key_lower = key.lower().encode("latin-1")
-        return any(name.lower() == key_lower for name, _ in self._raw)
+        return key_lower in self._first
 
     def __iter__(self) -> Iterator[str]:
         seen: set[str] = set()
@@ -76,10 +79,8 @@ class Headers(Mapping[str, str]):
 
     def get(self, key: str, default: object = None) -> object:
         """Return the first value for *key*, or *default* if missing."""
-        try:
-            return self[key]
-        except KeyError:
-            return default
+        value = self._first.get(key.lower().encode("latin-1"))
+        return default if value is None else value.decode("latin-1")
 
     def get_list(self, key: str) -> list[str]:
         """Return all values for *key* (e.g. multiple ``Set-Cookie``)."""

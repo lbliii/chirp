@@ -26,9 +26,9 @@ help:
 	@echo "  make check-internal-imports - reject new cross-subpackage private imports"
 	@echo "  make preflight   - fast pre-push invariants"
 	@echo "  make graphify-baseline - write docs/audits/graphify-baseline.md (report, not a gate; notes stay in graphify-baseline-notes.md)"
-	@echo "  make site-serve  - Bengal dev server"
+	@echo "  make site-serve  - Furatena dev server"
 	@echo "  make site-build  - build docs site locally"
-	@echo "  make bengal s    - any Bengal subcommand (e.g. make bengal ARGS='s')"
+	@echo "  make bengal s    - legacy Bengal command (e.g. make bengal ARGS='s')"
 	@echo ""
 	@echo "Release:"
 	@echo "  make changelog / changelog-draft / changelog-check"
@@ -41,7 +41,7 @@ help:
 install:
 	@echo "Syncing dependencies (Python pin: $$(cat .python-version))..."
 	uv sync --group dev --group docs
-	@echo "✓ Ready. Run: make site-serve  (or: cd site && ./bengal s)"
+	@echo "✓ Ready. Run: make site-serve after setting up .publisher (docs/architecture-guide.md)"
 
 test:
 	$(UV_RUN) pytest -q --tb=short
@@ -65,10 +65,10 @@ graphify-baseline:
 	$(UV_RUN) python scripts/graphify_baseline.py --package src/chirp --graphify --out docs/audits/graphify-baseline.md
 
 site-serve:
-	./scripts/bengal-site serve --environment local
+	PYTHON_GIL=0 .publisher/.venv/bin/fura --app-root site serve --author
 
 site-build:
-	./scripts/bengal-site build --environment local
+	PYTHON_GIL=0 .publisher/.venv/bin/fura --app-root site export --fresh
 
 # Usage: make bengal ARGS="s"   or   make bengal ARGS="build --environment local"
 bengal:

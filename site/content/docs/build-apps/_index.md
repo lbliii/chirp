@@ -18,7 +18,7 @@ Build Apps is the working surface of Chirp: how to do each thing you build
 with — pages and routing, HTML fragments and OOB swaps, forms, streaming, shell
 UI, and the request pipeline. It is written for someone who already has an app
 running and knows the basics. If you are starting from zero, begin with
-[[docs/get-started/_index|Get Started]] first. Pick the area you are working in
+[[docs/get-started|Get Started]] first. Pick the area you are working in
 below.
 
 :::{cards}
@@ -52,7 +52,7 @@ Form parsing, validation, query helpers, migrations, and optional data extras.
 :::{card} UI and Extensions
 :icon: wrench
 :link: /chirp/docs/build-apps/ui-extensions/
-Shells, accessibility, Alpine, chirp-ui, islands, and tools.
+Shells, accessibility, Alpine, islands, and tools.
 :::{/card}
 
 :::{card} Request Pipeline

@@ -184,13 +184,12 @@ Region updates (shell OOB swaps, Suspense deferred blocks) **must** resolve to a
 block that exists in the target template. Missing blocks raise
 `chirp.errors.BlockNotFoundError` rather than emitting empty swaps that would
 silently wipe live DOM content. Use `optional=True` only when the region is
-legitimately absent from some layouts (e.g. shell regions for apps without
-`chirp-ui`):
+legitimately absent from some layouts, such as an optional breadcrumb trail:
 
 ```python
 app.register_oob_region(
     "breadcrumbs_oob",
-    target_id="chirpui-topbar-breadcrumbs",
+    target_id="app-breadcrumbs",
     optional=True,   # silent-skip when layout does not define this block
 )
 ```
@@ -257,7 +256,7 @@ Each run captures its category overrides together with its registered checks. Ch
 
 ### Plugin convention
 
-Packages should register checks inside their `register()` or setup function — no magic discovery. See `chirp.ext.chirp_ui` for a real-world example (validates component imports).
+Packages register checks explicitly in their setup function.
 
 ## Build and test
 

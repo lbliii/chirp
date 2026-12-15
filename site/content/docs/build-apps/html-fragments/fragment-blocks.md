@@ -18,7 +18,7 @@ Some template regions only ever appear as the answer to an htmx swap — a succe
 
 The choice is between two kida directives, and one question decides it: **does the region exist on the page when it first loads?**
 
-- `{% block name %}...{% endblock %}` — the region renders **both** inline (as part of a full page) **and** as a [[docs/build-apps/html-fragments/_index|swap target]].
+- `{% block name %}...{% endblock %}` — the region renders **both** inline (as part of a full page) **and** as a [[docs/build-apps/html-fragments|swap target]].
 - `{% fragment name %}...{% end %}` — the region renders **only** as a swap target. The body is suppressed during full-template renders and emits content only when addressed by `Fragment("page.html", "name", ...)`, the `/_frag{path}?_b=name` dispatcher, or a page shell contract.
 
 Both directives produce the same AST node in kida — `{% fragment %}` is a `{% block %}` with a `fragment` flag set. Chirp's block metadata, OOB registry, page shell contracts, and `Fragment(...)` dispatch all treat them identically. The only difference is **what gets rendered at root**.
@@ -87,7 +87,7 @@ The swap-only blocks in that template are exactly the candidates for `{% fragmen
 ## Suspense deferred blocks
 
 :::{warning} Do not convert Suspense slots to `{% fragment %}`
-[[docs/build-apps/streaming-updates/_index|Suspense]] renders the shell first, then streams each deferred block as an OOB swap once its awaitable resolves. A deferred slot **is** on the page at load — it shows a skeleton. Mark it `{% fragment %}` and the shell renders an empty div instead, silently defeating the shell-first UX.
+[[docs/build-apps/streaming-updates|Suspense]] renders the shell first, then streams each deferred block as an OOB swap once its awaitable resolves. A deferred slot **is** on the page at load — it shows a skeleton. Mark it `{% fragment %}` and the shell renders an empty div instead, silently defeating the shell-first UX.
 :::
 
 Use a regular `{% block %}` with a loading check. The shell sets each deferred key to a sentinel value, so test it with `{% if key is deferred %}` rather than a bare truthiness check:
@@ -102,7 +102,7 @@ Use a regular `{% block %}` with a loading check. The shell sets each deferred k
 {% endblock %}
 ```
 
-See [[docs/build-apps/streaming-updates/_index|Streaming & updates]] for the full deferred-block pattern.
+See [[docs/build-apps/streaming-updates|Streaming & updates]] for the full deferred-block pattern.
 
 ## Migration recipe
 
@@ -171,5 +171,5 @@ Chirp treats fragment blocks identically to regular blocks everywhere — block 
 - [[docs/quality/contracts-debugging/oob-registry|OOB Registry & Fail-Loud Rendering]]
 - [[docs/build-apps/ui-extensions/app-shell|App Shells]]
 - [[docs/build-apps/streaming-updates/server-sent-events|Server-Sent Events]] — each yielded `Fragment` targets a swap-only block
-- [kida `{% fragment %}` directive docs](https://lbliii.github.io/kida/docs/directives/fragment/)
+- [Kida block and fragment modifiers](https://lbliii.github.io/kida/docs/syntax/inheritance/#block-and-fragment-modifiers)
 :::

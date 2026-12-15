@@ -34,7 +34,7 @@ def check_reactive_block_existence(
             checked.add(key)
             try:
                 template = env.get_template(ref.template_name)
-                blocks = template.block_metadata()
+                blocks = template.list_blocks()
                 if ref.block_name not in blocks:
                     issues.append(
                         ContractIssue(

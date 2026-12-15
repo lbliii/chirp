@@ -1,0 +1,22 @@
+{% if node.url == "/product/pages/" %}
+  <a class="story-action" href="#example">Compare responses ↓</a>
+  <a href="/docs/about/core-concepts/return-values/">Read the guide →</a>
+{% elif node.url == "/product/forms/" %}
+  <a class="story-action" href="#example">Follow a submission ↓</a>
+  <a href="/docs/build-apps/forms-data/forms-validation/">Read the guide →</a>
+{% elif node.url == "/product/live-updates/" %}
+  <a class="story-action" href="#example">Choose a timeline ↓</a>
+  <a href="/docs/build-apps/streaming-updates/realtime-decision-tree/">Read the guide →</a>
+{% elif node.url == "/use-cases/catalog/" %}
+  <a class="story-action" href="#example">Try a search ↓</a>
+  <a href="/docs/get-started/search/">Read the guide →</a>
+{% elif node.url == "/use-cases/board/" %}
+  <a class="story-action" href="#example">Follow the move ↓</a>
+  <a href="/docs/tutorials/full-application-journey/">Read the guide →</a>
+{% elif node.url == "/use-cases/dashboard/" %}
+  <a class="story-action" href="#example">Trace the first load ↓</a>
+  <a href="/docs/examples/suspense-dashboard/">Read the guide →</a>
+{% else %}
+  <a class="story-action" href="#example">Explore {{ section.menu_label | lower }} ↓</a>
+  <a href="/docs/get-started/">Get started →</a>
+{% end %}

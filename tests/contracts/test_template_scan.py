@@ -116,7 +116,7 @@ class TestExtractTargets:
         assert targets[0] == ("action", "/login", "POST")
 
     def test_form_action_get(self):
-        html = '<form action="/skills" method="get" class="chirpui-form"></form>'
+        html = '<form action="/skills" method="get" class="app-form"></form>'
         targets = extract_targets_from_source(html)
         assert targets[0] == ("action", "/skills", "GET")
 

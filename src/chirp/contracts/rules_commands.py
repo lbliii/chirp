@@ -53,7 +53,7 @@ def check_commandfor_targets(
     issues: list[ContractIssue] = []
     validated = 0
     for template_name, source in template_sources.items():
-        if template_name.startswith(("chirp/", "chirpui/")):
+        if template_name.startswith("chirp/"):
             continue
         for match in _COMMANDFOR_PATTERN.finditer(source):
             target_id = match.group(2).strip()
@@ -89,7 +89,7 @@ def check_command_values(
     """
     issues: list[ContractIssue] = []
     for template_name, source in template_sources.items():
-        if template_name.startswith(("chirp/", "chirpui/")):
+        if template_name.startswith("chirp/"):
             continue
         for match in _COMMAND_PATTERN.finditer(source):
             value = match.group(2).strip().lower()

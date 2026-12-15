@@ -26,7 +26,6 @@ from chirp import (
     TitleHandoff,
     apply_handoff,
 )
-from chirp.ext.chirp_ui import use_chirp_ui
 from chirp.http.handoff import (
     ANNOUNCEMENTS_ELEMENT_ID,
     CHIRP_FOCUS_EVENT,
@@ -37,7 +36,6 @@ from chirp.http.request import Request
 from chirp.pages.shell_actions import ShellActionsRenderer, shell_actions_fragment
 from chirp.server.negotiation import negotiate
 from chirp.shell_actions import (
-    SHELL_ACTIONS_CHIRPUI_TEMPLATE,
     SHELL_ACTIONS_TARGET,
     SHELL_ACTIONS_TEMPLATE,
 )
@@ -102,9 +100,6 @@ def neutral_env(tmp_path: Path):
         "</main>",
         encoding="utf-8",
     )
-    # create_environment ambient-loads chirp-ui when installed. For the
-    # neutral contract we still use it (chirp-ui may be present), but the
-    # default renderer must not *import* chirpui templates.
     return create_environment(AppConfig(template_dir=tmp_path), filters={}, globals_={}), tmp_path
 
 
@@ -240,19 +235,10 @@ class TestNeutralShellActionsRender:
             )
 
 
-class TestChirpUICompatibilityAdapter:
-    def test_use_chirp_ui_registers_chirpui_renderer(self, tmp_path: Path) -> None:
-        app = App(AppConfig(template_dir=tmp_path, debug=True, skip_contract_checks=True))
-        use_chirp_ui(app)
-        renderer = app._mutable_state.shell_actions_renderer
-        assert isinstance(renderer, ShellActionsRenderer)
-        assert renderer.template == SHELL_ACTIONS_CHIRPUI_TEMPLATE
-
-
 class TestHypermediaHandoff:
     def test_title_and_announce_oob_markup(self) -> None:
         title = title_oob_html(TitleHandoff(title="Projects"))
-        assert 'id="chirpui-document-title"' in title
+        assert 'id="chirp-document-title"' in title
         assert 'hx-swap-oob="true"' in title
         assert "Projects" in title
 
@@ -278,7 +264,7 @@ class TestHypermediaHandoff:
         assert CHIRP_FOCUS_EVENT in payload
         assert payload[CHIRP_FOCUS_EVENT]["target"] == "#page-heading"
         assert payload[CHIRP_FOCUS_EVENT]["fallback"] == "#main"
-        assert 'id="chirpui-document-title"' in response.text
+        assert 'id="chirp-document-title"' in response.text
         assert "Dashboard" in response.text
         assert "Loaded dashboard" in response.text
         assert f'id="{ANNOUNCEMENTS_ELEMENT_ID}"' in response.text
@@ -465,7 +451,7 @@ class TestHandoffFullPlainAndHtmxPaths:
         pages.mkdir()
         (pages / "_layout.html").write_text(
             "<!DOCTYPE html><html><head>"
-            '<title id="chirpui-document-title">{{ page_title ?? "App" }}</title>'
+            '<title id="chirp-document-title">{{ page_title ?? "App" }}</title>'
             '{% from "chirp/handoff.html" import live_region, handoff_runtime_script %}'
             '{% from "chirp/macros/shell_actions.html" import shell_actions_bar %}'
             "{{ handoff_runtime_script() }}"

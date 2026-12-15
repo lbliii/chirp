@@ -285,7 +285,7 @@ falls into one of these is intentionally not checked:
   behind an arg name do not.
 - **Opaque Shapes** — `SELECT *` / expression projections / CTE / UNION resolve to
   `columns == ()`, an explicit escape hatch with no field claims.
-- **Framework templates** — anything under `chirp/` or `chirpui/` is skipped.
+- **Framework templates** — anything under `chirp/` is skipped.
 
 Only the *first* attribute of a dotted path is ever checked: `board.meta.created`
 checks `meta`, never `created`. The one-line takeaway: **genuine typos still fire;
@@ -610,7 +610,7 @@ ignored.
 - [[docs/build-apps/forms-data/database|Database]] — the SQL-in, frozen-out layer Shapes build on
 - [[docs/build-apps/forms-data/forms-validation|Forms and validation]] — validating the data on the way in
 - [[docs/quality/contracts-debugging/categories|Contract categories]] — `shapecheck` severity and overrides
-- [[docs/build-apps/forms-data/_index|Forms & data]] — the section overview
+- [[docs/build-apps/forms-data|Forms & data]] — the section overview
 :::
 
 :::{related}

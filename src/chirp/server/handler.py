@@ -77,6 +77,7 @@ from chirp.tools.registry import ToolRegistry
 if TYPE_CHECKING:
     from chirp.app.htmx_manifest import HtmxProvisioningManifest
     from chirp.app.hypermedia_program import HypermediaProgram
+    from chirp.app.production import TenantMiddleware
     from chirp.app.state import RuntimeDebugWiring
 
 
@@ -239,6 +240,7 @@ def create_request_handler(
     health_path: str | None = None,
     ready_path: str | None = None,
     probe_state: Any | None = None,
+    production: TenantMiddleware | None = None,
     hypermedia_program: HypermediaProgram | None = None,
     htmx_manifest: HtmxProvisioningManifest | None = None,
 ) -> Callable[[Request], Any]:
@@ -259,9 +261,11 @@ def create_request_handler(
         methods = frozenset(str(method) for method in getattr(route, "methods", ()))
         explorer_route_keys.add((path, methods))
     route_table = router.route_table
+    has_query_routes = False
     for route in route_table:
         if route.query_media_types is None:
             continue
+        has_query_routes = True
         key = (route.path, route.methods)
         if key not in explorer_route_keys:
             explorer_routes.append(route)
@@ -413,9 +417,12 @@ def create_request_handler(
                 tool_registry,
                 connect_default=mcp_connect_default,
             )
-        query_discovery = prepare_query_discovery(router, req)
-        if query_discovery is not None:
-            return query_discovery
+        # Only a declared QUERY resource needs a second trie walk for
+        # Accept-Query and implicit OPTIONS, including on non-QUERY methods.
+        if has_query_routes:
+            query_discovery = prepare_query_discovery(router, req)
+            if query_discovery is not None:
+                return query_discovery
         fragment_target = req._cache.get(FRAGMENT_DISPATCH_CACHE_KEY)
         if isinstance(fragment_target, FragmentDispatchTarget):
             match = fragment_target.match
@@ -447,7 +454,12 @@ def create_request_handler(
             return response.with_vary("HX-Request", "HX-Request-Type")
         return response
 
-    chain = compile_middleware_chain(middleware, dispatch)
+    if production is None:
+        chain = compile_middleware_chain(middleware, dispatch)
+    else:
+        chain = production.compile_chain(
+            router, middleware, dispatch, tool_path=mcp_path if tool_registry else None
+        )
 
     async def dispatch_with_fragment_resolution(req: Request) -> AnyResponse:
         # Ops probes short-circuit BEFORE the middleware chain: /health and
@@ -460,6 +472,10 @@ def create_request_handler(
                 return probe
         if not is_fragment_dispatch_request(req):
             return await chain(req)
+        if production is not None and req.method not in {"GET", "HEAD"}:
+            # Fragment resolution turns the target into a GET. Never convert
+            # an unsafe method into a guest read.
+            return Response("Method Not Allowed", status=405, content_type="text/plain")
         target = resolve_fragment_dispatch_target(router, req)
         target.request._cache[FRAGMENT_DISPATCH_CACHE_KEY] = target
         g.chirp_fragment_block = target.block_name
@@ -484,6 +500,7 @@ async def handle_request(
     sse_heartbeat_interval: float = 15.0,
     sse_retry_ms: int | None = None,
     sse_close_event: str | None = None,
+    worker_drain: Callable[[Scope], asyncio.Future[str] | None] | None = None,
     max_request_body_size: int | None = None,
     max_upload_size: int | None = None,
     upload_spool_threshold: int | None = None,
@@ -647,6 +664,7 @@ async def handle_request(
                     debug=debug,
                     retry_ms=sse_retry_ms,
                     close_event=sse_close_event,
+                    drain=worker_drain(scope) if worker_drain is not None else None,
                     allow_origin=stream.allow_origin,
                     vary_client_dialect=(
                         htmx_manifest is not None and htmx_manifest.tier == "4-preview"

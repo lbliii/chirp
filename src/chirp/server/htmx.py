@@ -3,7 +3,7 @@
 Mirrors the Alpine injection path (``src/chirp/server/alpine.py``). When
 ``AppConfig(htmx=True)`` Chirp injects the htmx core ``<script>`` before
 ``</body>`` via :class:`~chirp.middleware.inject.StreamingHTMLInject`, dedup-aware
-on ``data-chirp="htmx"`` so a document that already ships htmx (chirp-ui
+on ``data-chirp="htmx"`` so a document that already ships htmx (the built-in
 ``shell.html``/``boost.html``, the v2 scaffold) is left untouched.
 
 CDN footgun (mirrors Alpine): the script ``src`` **must** use the explicit

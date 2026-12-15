@@ -34,8 +34,8 @@ jobs:
             uv-${{ runner.os }}-contract-diff-
             uv-${{ runner.os }}-
 
-      - name: Install dependencies (ChirpUI extra)
-        run: uv sync --no-sources --group dev --extra ui
+      - name: Install dependencies
+        run: uv sync --no-sources --group dev
 
       - name: Check and report the hypermedia contract diff
         env:
@@ -51,6 +51,6 @@ jobs:
             report_args+=(--dry-run)
           fi
           uv run python scripts/contract_diff_pr_comment.py \
-            --app examples.chirpui.forum_shell.app:app \
+            --app examples.standalone.contacts.app:app \
             --base "origin/$BASE_REF" \
             --fail-on-new-errors "${report_args[@]}"

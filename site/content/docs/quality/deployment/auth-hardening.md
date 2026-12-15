@@ -32,6 +32,11 @@ mutating route is an **ERROR in production**, a **WARNING in staging**, and
 same ground from two angles — see [[docs/quality/contracts-debugging/categories|the contract categories]].
 :::
 
+For tenant-aware apps, the [[docs/quality/deployment/production-profile|production profile]]
+assembles sessions, authentication, CSRF and security headers. Supply the
+membership check and register your routes on the app it builds. Skip the
+manual middleware registrations below when using that profile.
+
 ## Minimal hardened setup
 
 Copy this stack, then read the per-item rationale below. The registration order
@@ -280,5 +285,5 @@ it — SMTP, a provider API, or a queue.
 - [[docs/quality/deployment/production|Production deployment]] — the rest of the ship-to-prod checklist
 - [[docs/quality/contracts-debugging/categories|Contract categories]] — the env-aware severity model these items map to
 - [[docs/quality/contracts-debugging/route-contract|The route and security-stack contract]] — how `app.check()` enforces the secure-by-default stack
-- [[docs/quality/testing/_index|Testing]] — verify your hardened stack before you ship
+- [[docs/quality/testing|Testing]] — verify your hardened stack before you ship
 :::

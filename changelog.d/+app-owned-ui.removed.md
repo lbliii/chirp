@@ -1,0 +1,1 @@
+Breaking change. Removed the ChirpUI adapter, `ui` extra, `--with-chirpui` scaffolds and package-specific diagnostics. See [the migration guide](docs/ui-migration.md) before upgrading existing shells.

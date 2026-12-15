@@ -52,8 +52,7 @@ PK = PasskeyConfig(
 )
 ```
 
-On Railway or any HTTPS deploy, set both env vars to your public hostname — see
-`examples/chirpui/lucky_cat/passkey_config.py`.
+On an HTTPS deployment use your public hostname and the matching HTTPS origin.
 
 ## BYO credential store
 
@@ -187,7 +186,6 @@ production-only posture failures elsewhere in the security stack.
 | Example | What it proves |
 |---|---|
 | `examples/standalone/passkeys_minimal/` | Slim password + passkey reference (#463) |
-| `examples/chirpui/lucky_cat/` | Product-shaped login + settings enrollment (#464) |
 
 Browser e2e with a virtual authenticator: `pytest -m passkeys_e2e` on
 `passkeys_minimal/test_browser_smoke.py` (#465).

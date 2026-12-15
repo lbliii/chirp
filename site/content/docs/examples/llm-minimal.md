@@ -21,7 +21,6 @@ describes the transport × client matrix and you want a runnable reference.
 
 :::{note}
 Related examples: [[docs/examples/sse|SSE]] (EventStream only),
-`chirpui/llm_playground/` (ChirpUI shell variant),
 `examples/standalone/llm_streaming_kida/` (Kida templates).
 :::
 

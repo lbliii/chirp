@@ -22,7 +22,7 @@ should paint progressively on first load, use
 
 :::{note} See also
 
-- [[docs/build-apps/streaming-updates/_index|Streaming and real-time overview]] — the canonical Stream vs Suspense vs EventStream decision table.
+- [[docs/build-apps/streaming-updates|Streaming and real-time overview]] — the canonical Stream vs Suspense vs EventStream decision table.
 - [[docs/build-apps/streaming-updates/html-streaming|HTML streaming]] — progressive first-paint without a long-lived connection.
 - [[docs/build-apps/streaming-updates/sse-patterns|SSE patterns]] — pub/sub, broadcast, and presence recipes built on `EventStream`.
 :::

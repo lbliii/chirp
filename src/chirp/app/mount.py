@@ -73,6 +73,7 @@ _UNSUPPORTED_FIELDS: tuple[tuple[str, str], ...] = (
     ("live_blocks", "live blocks"),
     ("sections", "sections"),
     ("pending_domains", "registered domains"),
+    ("production", "production profile"),
 )
 """``(attribute_name, human_description)`` pairs that must be empty on the sub-app.
 

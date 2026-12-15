@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "bengal-chirp"
-version = "0.13.1"
+version = "0.14.1"
 description = "Hypermedia-native Python framework with typed returns and contract checks for server-rendered UIs"
 readme = "README.md"
 requires-python = ">=3.14"
@@ -77,8 +77,6 @@ ai-bedrock = ["botocore>=1.34", "httpx>=0.27.0"]
 # Markdown rendering (patitas + rosettes syntax highlighting — same ecosystem)
 markdown = ["patitas[syntax]>=0.4.0"]
 
-# chirp-ui component library (CSS, themes, layout macros)
-ui = ["chirp-ui>=0.11.4"]
 
 # Config from env (python-dotenv for local .env loading)
 config = ["python-dotenv>=1.0.0"]
@@ -229,9 +227,6 @@ python-version = "3.14"
 [tool.ty.analysis]
 # Optional deps; allow when not installed
 allowed-unresolved-imports = [
-    "chirp_ui",
-    "chirp_ui.filters",
-    "chirp_ui.components",
     "asyncpg",
     "patitas",
     "argon2",
@@ -327,9 +322,9 @@ exclude_lines = [
 
 [dependency-groups]
 docs = [
-    "bengal>=0.5.0", # Legacy static site path (deprecated for Pages deploy)
+    "bengal>=0.5.0",
+    "patitas>=0.4,<0.5", # Bengal 0.5 serializes Path context with newer parsers.
     "lunr>=0.7.0",   # Pre-built search index
-    "chirp-ui>=0.11.4", # Bengal chirp-theme package (bengal.themes entry point)
     "jsonschema>=4.0.0", # DCP catalog.json validation
 ]
 dev = [
@@ -356,7 +351,6 @@ dev = [
     "itsdangerous>=2.2.0",
     "webauthn>=2.8,<3",         # Lucky Cat passkey tests are part of the example suite
     "patitas[syntax]>=0.4.0",   # Markdown + syntax highlighting for ollama example tests
-    "chirp-ui>=0.11.4",         # Layout macros for llm_playground example tests
 ]
 browser = [
     "playwright==1.61.0",       # Chrome for Testing 149 WebMCP/fallback lane; install with: uv sync --group dev --group browser
@@ -422,11 +416,11 @@ install-smoke-list = { cmd = "python scripts/install_smoke.py --list", help = "L
 # Build & Release
 dist = { shell = "rm -rf dist/ dist-desktop/ && uv build --out-dir dist/ && uv build desktop --out-dir dist-desktop/ && ls -la dist/ dist-desktop/", help = "Build Chirp and desktop distributions" }
 
-# Docs site (always uses project venv Bengal, not a global `bengal` install).
+# Docs site (see docs/architecture-guide.md for the isolated Furatena checkout).
 # env/python.env sets PYTHON_GIL=0; .python-version pins 3.14t (see config/python.env).
-site-build = { cwd = "site", cmd = "uv run --group docs bengal build --environment local", envfile = "config/python.env", help = "Build docs site locally (Bengal from docs group)" }
-site-build-prod = { cwd = "site", cmd = "uv run --group docs bengal build --environment production", envfile = "config/python.env", help = "Build docs site for production (/chirp baseurl)" }
-site-serve = { cwd = "site", cmd = "uv run --group docs bengal serve --environment local", envfile = "config/python.env", help = "Serve docs site with hot reload (http://127.0.0.1:5173)" }
+site-build = { cmd = ".publisher/.venv/bin/fura --app-root site export --fresh", envfile = "config/python.env", help = "Run Furatena export" }
+site-build-prod = { cmd = ".publisher/.venv/bin/fura --app-root site export --fresh --base-path /chirp --base-url https://lbliii.github.io/chirp", envfile = "config/python.env", help = "Run Furatena export" }
+site-serve = { cmd = ".publisher/.venv/bin/fura --app-root site serve --author", envfile = "config/python.env", help = "Run Furatena serve" }
 bengal = { cwd = "site", cmd = "uv run --group docs bengal", envfile = "config/python.env", help = "Run Bengal in site/ with free-threaded defaults (e.g. poe bengal s)" }
 
 # Changelog (towncrier)

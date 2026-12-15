@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from typing import Any, Literal
 
 from chirp.errors import ConfigurationError
+from chirp.templating.analysis import discoverable_roots
 from chirp.templating.suspense import DeferExecutionPlan, plan_defer_execution
 
 from .hypermedia_program import HypermediaProgram, SourceOrigin, stable_identity
@@ -265,19 +266,6 @@ def _declared_defer_keys(source: str) -> set[str]:
     return keys
 
 
-def _depends_on_roots(env: Any, template_name: str) -> set[str] | None:
-    try:
-        template = env.get_template(template_name)
-        metadata = template.block_metadata()
-    except Exception:
-        return None
-    roots: set[str] = set()
-    for block_meta in metadata.values():
-        for dep_path in getattr(block_meta, "depends_on", ()):
-            roots.add(dep_path.split(".")[0])
-    return roots
-
-
 def _resolve_deferred_keys(
     *,
     env: Any,
@@ -296,7 +284,7 @@ def _resolve_deferred_keys(
         if context_keys:
             return frozenset(declared & set(context_keys)) or frozenset(declared)
         return frozenset(declared)
-    roots = _depends_on_roots(env, template_name)
+    roots = discoverable_roots(env, template_name)
     if roots is None:
         return frozenset(context_keys)
     return frozenset(set(context_keys) & roots)

@@ -27,7 +27,6 @@ def new_command(
     ai: bool = False,
     skill: bool = False,
     desktop: bool = False,
-    with_chirpui: bool = False,
 ) -> None:
     """Create a new project.
 
@@ -40,7 +39,6 @@ def new_command(
         ai: Scaffold AI chat and its secure supporting stack.
         skill: Scaffold a signed skill app (skill.tool + secure stack).
         desktop: Generate a desktop project that opens with chirp desktop run.
-        with_chirpui: Require ChirpUI templates.
     """
     from chirp.cli._new import create_project
 
@@ -54,7 +52,6 @@ def new_command(
             ai=ai,
             skill=skill,
             desktop=desktop,
-            with_chirpui=with_chirpui,
         )
     )
 

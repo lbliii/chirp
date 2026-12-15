@@ -163,7 +163,6 @@ _API_STATUS: dict[str, str] = {
     "get_cache": "provisional",
     "reactive_stream": "provisional",
     "secure_stack": "provisional",
-    "use_chirp_ui": "provisional",
     "WebMCPForm": "provisional",
     # Debug / advanced introspection
     "PageComposition": "debug",
@@ -280,7 +279,6 @@ __all__ = [
     "requires",
     "resolve_navigation_swap",
     "secure_stack",
-    "use_chirp_ui",
 ]
 
 
@@ -412,7 +410,6 @@ _LAZY_IMPORTS: dict[str, tuple[str, str]] = {
     # Plugin
     "ChirpPlugin": ("chirp.plugin", "ChirpPlugin"),
     # Extensions
-    "use_chirp_ui": ("chirp.ext.chirp_ui", "use_chirp_ui"),
 }
 
 

@@ -40,6 +40,6 @@ Server config files (`pounce.toml`) and the Python `app.run()` form are covered 
 :::
 
 :::{note} See also
-- [[docs/quality/_index|Quality and Operations]] — back to the quality overview
+- [[docs/quality|Quality and Operations]] — back to the quality overview
 - [[docs/quality/deployment/auth-hardening|Auth Hardening]] — secure-by-default wiring before launch
 :::

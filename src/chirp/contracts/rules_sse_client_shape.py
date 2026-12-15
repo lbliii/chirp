@@ -158,7 +158,7 @@ def check_sse_token_swap_mode(
     issues: list[ContractIssue] = []
 
     for template_name, source in template_sources.items():
-        if template_name.startswith(("chirp/", "chirpui/")):
+        if template_name.startswith("chirp/"):
             continue
         connect_urls = _static_sse_connect_urls(source)
         if not connect_urls:
@@ -207,7 +207,7 @@ def check_sse_eager_connect(template_sources: dict[str, str]) -> list[ContractIs
     """Info when a full page statically connects to SSE on first paint."""
     issues: list[ContractIssue] = []
     for template_name, source in template_sources.items():
-        if template_name.startswith(("chirp/", "chirpui/")):
+        if template_name.startswith("chirp/"):
             continue
         if _EAGER_INTENTIONAL.search(source):
             continue

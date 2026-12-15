@@ -14,7 +14,7 @@ Get Chirp installed, add optional extras when you need them, and scaffold a
 running project. Chirp ships routing, templates (Kida), return-type content
 negotiation, middleware, forms, validation, sessions, auth helpers, streaming
 HTML, SSE, static files, testing tools, and hypermedia contract checks in one
-framework. Optional PyPI extras add multipart parsing, argon2, chirp-ui,
+framework. Optional PyPI extras add multipart parsing, argon2,
 PostgreSQL access, LLM streaming, and Redis — see the table below.
 
 ## Prerequisites
@@ -70,9 +70,7 @@ Open `http://127.0.0.1:8000` in your browser.
 
 ## Optional extras
 
-Most new apps start with `chirp new`, which expects forms, sessions, and often
-`[ui]`. The table below lists PyPI extras you add when a feature is not already
-pulled in by your scaffold or deployment image:
+Choose the extras required by your application.
 
 | Extra | Provides | Install |
 |-------|----------|---------|
@@ -96,7 +94,6 @@ uv add "bengal-chirp[forms,sessions,testing]"
 | `data-pg` | [[docs/build-apps/forms-data/database|PostgreSQL access]] | In-tree pure-Python pelt driver (no extra dependency) |
 | `ai` | LLM streaming over raw HTTP | `httpx` |
 | `markdown` | Markdown rendering with syntax highlighting | `patitas[syntax]` |
-| `ui` | [[docs/build-apps/ui-extensions/chirp-ui|chirp-ui component library]] | `chirp-ui` |
 | `config` | Load config from a local `.env` file | `python-dotenv` |
 | `redis` | Redis-backed sessions and rate limiting | `redis` |
 | `all` | The common extras together | `forms` + `sessions` + `auth` + `testing`/`ai` + `data-pg` + `markdown` |
@@ -130,7 +127,6 @@ After installation the `chirp` command is available:
 | `chirp new <name> --shell` | Scaffold with a persistent app shell (topbar + sidebar) |
 | `chirp new <name> --sse` | Scaffold with SSE boilerplate (`EventStream`, `sse_scope`) |
 | `chirp new <name> --desktop` | Scaffold a native-window project with offline assets |
-| `chirp new <name> --with-chirpui` | Require ChirpUI templates (fail if `chirp-ui` is not installed) |
 | `chirp dev <app>` | Development server with browser reload on template/CSS changes |
 | `chirp run <app>` | Start the server (e.g. `chirp run myapp:app`) |
 | `chirp check <app>` | [[docs/quality/contracts-debugging/categories|Validate hypermedia contracts]] from the command line |

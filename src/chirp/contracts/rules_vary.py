@@ -34,7 +34,7 @@ def check_vary_coverage(
     """
     issues: list[ContractIssue] = []
     for template_name, source in template_sources.items():
-        if template_name.startswith(("chirp/", "chirpui/")):
+        if template_name.startswith("chirp/"):
             continue
         if _IS_FRAGMENT_PATTERN.search(source) or _HX_REQUEST_PATTERN.search(source):
             issues.append(

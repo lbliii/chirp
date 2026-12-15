@@ -78,127 +78,6 @@ if __name__ == "__main__":
     app.run()
 """
 
-V2_APP_CHIRPUI_PY = """\
-import os
-
-from project_paths import ROOT
-
-from chirp import secure_stack
-from itertools import count as _counter
-
-from chirp import (
-    App,
-    AppConfig,
-    EventStream,
-    Fragment,
-    OOB,
-    Redirect,
-    Request,
-    login_required,
-    logout,
-    use_chirp_ui,
-)
-from chirp.middleware.auth import AuthConfig
-from chirp.middleware.security_headers import SecurityHeadersConfig
-
-from models import load_user
-
-_DEFAULT_SECRET = "change-me-before-deploying"
-_secret = os.environ.get("CHIRP_SECRET_KEY", _DEFAULT_SECRET)
-
-# Env-driven so the generated app can run in any environment:
-#   CHIRP_ENV=production   selects the production security contract track and
-#                          makes session cookies Secure (secure="auto").
-#   CHIRP_DEBUG=1          enables dev tooling (defaults on outside production).
-_env = os.environ.get("CHIRP_ENV", "development")
-_debug = os.environ.get("CHIRP_DEBUG", "1" if _env != "production" else "0") not in (
-    "0",
-    "false",
-    "False",
-    "",
-)
-
-# chirp-ui components use inline Alpine expressions (x-data factory calls,
-# inline @click/x-show/:class), which the @alpinejs/csp build forbids. So we
-# run the normal Alpine build under a per-request nonce CSP instead:
-# csp_nonce_enabled=True auto-wires CSPNonceMiddleware (with 'unsafe-eval' for
-# Alpine), keeping the csp_nonce contract clean while Alpine stays functional.
-config = AppConfig.from_env(
-    htmx=True,
-    csp_nonce_enabled=True,
-    static_dir=ROOT / "static",
-    secret_key=_secret,
-    template_dir=ROOT / "pages",
-    env=_env,
-    debug=_debug,
-    islands=True,
-)
-app = App(config=config)
-
-if config.env != "development" and config.secret_key == _DEFAULT_SECRET:
-    msg = (
-        "Refusing to start in production with default secret key. "
-        "Set CHIRP_SECRET_KEY to a strong random value."
-    )
-    raise RuntimeError(msg)
-
-for middleware in secure_stack(config, auth=AuthConfig(load_user=load_user), headers=SecurityHeadersConfig(content_security_policy=None)):
-    app.add_middleware(middleware)
-
-use_chirp_ui(app)
-
-app.mount_pages(ROOT / "pages")
-
-
-@app.route("/logout", methods=["POST"])
-def do_logout():
-    logout()
-    return Redirect("/")
-
-
-@app.route("/time", referenced=True)
-async def time_stream(request: Request) -> EventStream:
-    import asyncio
-    from datetime import datetime
-
-    async def events():
-        while True:
-            yield Fragment(
-                "dashboard/page.html",
-                "time_block",
-                target="time_block",
-                now=datetime.now().isoformat(),
-            )
-            await asyncio.sleep(1)
-
-    return EventStream(events())
-
-
-_refresh_counter = _counter(1)
-
-
-@app.route("/dashboard/refresh", methods=["POST"])
-@login_required
-def refresh_dashboard() -> OOB:
-    from datetime import datetime
-
-    n = next(_refresh_counter)
-    stamp = f"Refreshed at {datetime.now().strftime('%H:%M:%S')}"
-    return OOB(
-        Fragment("dashboard/page.html", "refresh_counter", count=n),
-        Fragment(
-            "dashboard/page.html",
-            "refresh_stamp",
-            target="refresh-stamp",
-            swap="innerHTML",
-            stamp=stamp,
-        ),
-    )
-
-
-if __name__ == "__main__":
-    app.run()
-"""
 
 V2_MODELS_PY = """\
 import os
@@ -283,39 +162,6 @@ V2_LAYOUT_HTML = """\
 </html>
 """
 
-V2_LAYOUT_CHIRPUI_HTML = """\
-{# target: body #}
-{% extends "chirp/layouts/shell.html" %}
-{% block title %}App{% end %}
-{% block head %}
-<link rel="stylesheet" href="/static/chirpui.css">
-<link rel="stylesheet" href="/static/theme.css">
-<link rel="stylesheet" href="/static/style.css">
-{% end %}
-{% block shell %}
-    {% set user = current_user() %}
-    {% from "chirpui/layout.html" import container, stack, block %}
-    {% call container() %}
-    <nav class="chirpui-navbar" style="margin-bottom:1rem">
-        <a class="chirpui-navbar__brand" href="/">App</a>
-        <div class="chirpui-navbar__links chirpui-navbar__links--end">
-        {% if user.is_authenticated %}
-        <a href="/dashboard" class="chirpui-navbar__link">Dashboard</a>
-        <form hx-target="#page-root" hx-select="#page-root" method="post" action="/logout" style="margin:0;display:inline">
-            {{ csrf_field() }}
-            <button type="submit" class="chirpui-btn chirpui-btn--ghost chirpui-btn--sm">Logout</button>
-        </form>
-        {% else %}
-        <a href="/login" class="chirpui-navbar__link">Login</a>
-        {% end %}
-        </div>
-    </nav>
-    {% call stack() %}
-    <main>{% block content %}{% endblock %}</main>
-    {% end %}
-    {% end %}
-{% end %}
-"""
 
 V2_INDEX_PAGE_PY = """\
 from chirp import Page
@@ -338,19 +184,6 @@ V2_INDEX_HTML = """\
 {% end %}
 """
 
-V2_INDEX_CHIRPUI_HTML = """\
-{% block page_root %}
-<div id="page-root">
-{% block page_root_inner %}
-{% block page_content %}
-{% from "chirpui/layout.html" import page_header %}
-{% call page_header("Welcome", subtitle="Sign in to access the dashboard.") %}
-{% end %}
-{% end %}
-{% end %}
-</div>
-{% end %}
-"""
 
 V2_LOGIN_PAGE_PY = """\
 from chirp import Page, Redirect, Request, is_safe_url, login
@@ -403,36 +236,6 @@ V2_LOGIN_HTML = """\
 {% end %}
 """
 
-V2_LOGIN_CHIRPUI_HTML = """\
-{% block page_root %}
-<div id="page-root">
-{% block page_root_inner %}
-{% block page_content %}
-{% from "chirpui/layout.html" import page_header, stack, block %}
-{% from "chirpui/forms.html" import text_field %}
-{% call page_header("Login", subtitle="Sign in to continue") %}
-{% end %}
-{% if error %}
-<p class="chirpui-alert chirpui-alert--error">{{ error }}</p>
-{% end %}
-{% call stack() %}
-<form hx-target="#page-root" hx-select="#page-root" method="post" action="/login">
-    {{ csrf_field() }}
-    {% call block() %}
-    {% call text_field("username", label="Username", required=true) %}
-    {% end %}
-    {% call text_field("password", label="Password", type="password", required=true) %}
-    {% end %}
-    <button type="submit" class="chirpui-btn chirpui-btn--primary">Sign in</button>
-</form>
-{% end %}
-<p class="chirpui-text-muted">Development only: admin / password</p>
-{% end %}
-{% end %}
-{% end %}
-</div>
-{% end %}
-"""
 
 V2_DASHBOARD_PAGE_PY = """\
 from chirp import Page, get_user, login_required
@@ -493,89 +296,12 @@ V2_PATTERN_ACCOUNT_SUMMARY_HTML = """\
 {% end %}
 """
 
-V2_DASHBOARD_CHIRPUI_HTML = """\
-{% block page_root %}
-<div id="page-root">
-{% block page_root_inner %}
-{% block page_content %}
-{% from "chirpui/layout.html" import container, stack, block, page_header %}
-{% from "chirpui/card.html" import card %}
-{% from "chirpui/state_primitives.html" import draft_store, grid_state %}
-{% from "chirpui/fragment_island.html" import safe_region %}
-{% call page_header("Dashboard", subtitle="Welcome, " ~ user.name) %}
-{% end %}
-{% call stack() %}
-{% call block() %}
-{% call card(title="Welcome") %}
-<p>Signed in as <strong>{{ user.name }}</strong>.</p>
-<form hx-target="#page-root" hx-select="#page-root" method="post" action="/logout">
-    {{ csrf_field() }}
-    <button type="submit" class="chirpui-btn chirpui-btn--secondary">Logout</button>
-</form>
-{% end %}
-{% end %}
-{% call block() %}
-{% call card(title="Notes") %}
-{% call draft_store("dashboard_notes", mount_id="notes-root", cls="chirpui-card") %}
-<label for="notes">Notes</label>
-<textarea id="notes" name="notes" data-draft-field rows="4" style="width:100%;"></textarea>
-<p class="chirpui-text-muted">Last saved: <span data-draft-saved-at>never</span></p>
-{% end %}
-{% end %}
-{% end %}
-{% call block() %}
-{% call card(title="Sample Data") %}
-{% call grid_state("demo_grid", cols, mount_id="grid-root", cls="chirpui-card") %}
-<input aria-label="Filter rows" data-grid-filter type="text" placeholder="Filter..." style="width:100%;">
-<button type="button" data-grid-sort class="chirpui-btn chirpui-btn--secondary chirpui-btn--sm">Sort</button>
-<table>
-    <tbody data-grid-body>
-    <tr data-grid-row data-grid-id="1"><td data-grid-select><input aria-label="Select row" type="checkbox"></td><td>Alice</td><td>Admin</td></tr>
-    <tr data-grid-row data-grid-id="2"><td data-grid-select><input aria-label="Select row" type="checkbox"></td><td>Bob</td><td>User</td></tr>
-    <tr data-grid-row data-grid-id="3"><td data-grid-select><input aria-label="Select row" type="checkbox"></td><td>Carol</td><td>Editor</td></tr>
-    </tbody>
-</table>
-{% end %}
-{% end %}
-{% end %}
-{% call block() %}
-{% call card(title="OOB two-target swap") %}
-<p class="chirpui-text-muted">One POST updates both regions — main swap + hx-swap-oob.</p>
-{% call safe_region("refresh-counter") %}
-{% block refresh_counter %}<strong>Count: {{ count ?? 0 }}</strong>{% end %}
-{% end %}
-<div id="refresh-stamp" class="chirpui-text-muted">{% block refresh_stamp %}<small>{{ stamp ?? "Never refreshed" }}</small>{% end %}</div>
-<form hx-post="/dashboard/refresh" hx-target="#refresh-counter" hx-swap="innerHTML" style="margin:0">
-    {{ csrf_field() }}
-    <button type="submit" class="chirpui-btn chirpui-btn--sm">Refresh</button>
-</form>
-{% end %}
-{% end %}
-{% call block() %}
-{% call card(title="Live Clock") %}
-{% from "chirp/sse.html" import sse_scope %}
-{% call sse_scope("/time", swap="time_block", sink_class="clock-output") %}
-    {% block time_block %}<span>{{ now ?? "Connecting..." }}</span>{% end %}
-{% end %}
-{% end %}
-{% end %}
-{% end %}
-{% end %}
-{% end %}
-</div>
-{% end %}
-
-"""
 
 # Kept for backward-compatible imports; default scaffold writes layered CSS instead.
 V2_STYLE_CSS = """\
 /* Deprecated monolithic stylesheet — prefer static/css layered files. */
 """
 
-V2_STYLE_CHIRPUI_CSS = """\
-/* Minimal overrides when chirp-ui provides base styles */
-.clock-output:empty::before {{ content: "Connecting..."; }}
-"""
 
 V2_CONFTEST_PY = '''\
 """Pytest conftest — add project root to path for app import."""
@@ -724,46 +450,6 @@ async def test_logout():
         assert r3.status == 302
         r4 = await client.get("/dashboard", headers={{"Cookie": _extract_cookie(r3) or ""}})
         assert r4.status == 302
-
-
-async def test_dashboard_refresh_oob():
-    \"\"\"Sprint 5 demo: POST /dashboard/refresh returns OOB two-target swap.
-
-    Only wired in the chirpui variant; on the plain variant the route returns
-    404 and the test short-circuits.
-    \"\"\"
-    from app import app
-    async with TestClient(app) as client:
-        r1 = await client.get("/login")
-        csrf = _extract_csrf_token(r1.text)
-        cookie1 = _extract_cookie(r1)
-        r2 = await client.post(
-            "/login",
-            body=f"username=admin&password=password&_csrf_token={{csrf}}".encode(),
-            headers={{
-                "Content-Type": "application/x-www-form-urlencoded",
-                "Cookie": f"chirp_session={{cookie1}}",
-            }},
-        )
-        cookie = _extract_cookie(r2)
-        r_dash = await client.get("/dashboard", headers={{"Cookie": f"chirp_session={{cookie}}"}})
-        csrf2 = _extract_csrf_token(r_dash.text)
-        cookie_dash = _extract_cookie(r_dash) or cookie
-        r3 = await client.post(
-            "/dashboard/refresh",
-            body=f"_csrf_token={{csrf2}}".encode(),
-            headers={{
-                "Content-Type": "application/x-www-form-urlencoded",
-                "Cookie": f"chirp_session={{cookie_dash}}",
-            }},
-        )
-        if r3.status == 404:
-            return  # non-chirpui variant: route not registered
-        assert r3.status == 200
-        assert "Count: 1" in r3.text
-        assert 'id="refresh-stamp"' in r3.text
-        assert 'hx-swap-oob="innerHTML"' in r3.text
-        assert "Refreshed at" in r3.text
 
 
 async def test_csrf_required():

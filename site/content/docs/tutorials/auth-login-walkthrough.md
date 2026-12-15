@@ -283,7 +283,7 @@ that makes it lovable — `app.check()` verifies the whole posture at startup.
 
 ### The loop, end to end
 
-Driven with [[docs/quality/testing/_index|`TestClient`]] (carrying the session
+Driven with [[docs/quality/testing|`TestClient`]] (carrying the session
 cookie and scraping the CSRF token from each form), the observed flow:
 
 ```text
@@ -321,11 +321,11 @@ the pass signal. Here is the real output:
 
   ▲  Mutating htmx request has no explicit hx-target and may inherit a broad container target. This can replace large UI regions with partial responses. Consider Action() (204), hx-swap="none", or an explicit local hx-target.
      in login.html
-     Inherited broad target(s): #main (chirp/layouts/boost.html), #main (chirpui/app_layout.html)
+     Inherited broad target(s): #main (chirp/layouts/boost.html)
 
   ▲  Mutating htmx request has no explicit hx-target and may inherit a broad container target. This can replace large UI regions with partial responses. Consider Action() (204), hx-swap="none", or an explicit local hx-target.
      in dashboard.html
-     Inherited broad target(s): #main (chirp/layouts/boost.html), #main (chirpui/app_layout.html)
+     Inherited broad target(s): #main (chirp/layouts/boost.html)
 
   Forms
 

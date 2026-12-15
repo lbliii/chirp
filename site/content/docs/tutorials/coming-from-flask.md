@@ -254,7 +254,7 @@ Beyond Flask equivalents, Chirp offers:
 - [[docs/build-apps/html-fragments/fragments|Fragment rendering]] — `Fragment("page.html", "block_name")` renders a named block
 - [[docs/build-apps/streaming-updates/html-streaming|Streaming HTML]] — `Stream("page.html")` for progressive rendering
 - [[docs/build-apps/streaming-updates/server-sent-events|Server-Sent Events]] — `EventStream(generator())` for real-time updates
-- [[docs/quality/contracts-debugging/_index|Typed contracts]] — `app.check()` validates htmx references at startup
+- [[docs/quality/contracts-debugging|Typed contracts]] — `app.check()` validates htmx references at startup
 - [[docs/about/thread-safety|Free-threading]] — designed for Python 3.14t from day one
 
 ## Quick Reference

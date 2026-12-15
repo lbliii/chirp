@@ -84,7 +84,6 @@ META = RouteMeta(title="Projects", breadcrumb_label="Projects")
 The handler returns a `Page` so Chirp sends a fragment to htmx and a full page to a browser. The `RouteMeta` supplies the title and breadcrumb that the app shell renders around it.
 :::
 
-*Source: [`examples/chirpui/pages_shell/pages/projects`](https://github.com/lbliii/chirp/blob/main/examples/chirpui/pages_shell/pages/projects/page.py).*
 
 For dynamic metadata, export a `meta()` callable instead of the `META` constant — it receives path params:
 
@@ -124,11 +123,10 @@ app.register_section(Section(
 ))
 ```
 
-A route joins a section by setting `RouteMeta.section` to the section `id`. Chirp then resolves the section's `tab_items` and `breadcrumb_prefix` into the shell context for that route. The same tab list is exposed under **`route_tabs`** for chirp-ui's `render_route_tabs` macro. Each `TabItem` carries a `label`, `href`, optional `icon` and `badge`, and a `match` mode (`"exact"` or `"prefix"`) that controls active state for nested URLs.
+A route joins a section by setting `RouteMeta.section` to the section `id`. Chirp then resolves the section's `tab_items` and `breadcrumb_prefix` into the shell context for that route. The same tab list is exposed under **`route_tabs`** for templates. Each `TabItem` carries a `label`, `href`, optional `icon` and `badge`, and a `match` mode (`"exact"` or `"prefix"`) that controls active state for nested URLs.
 
 :::{note} See also
 - [[docs/build-apps/pages-navigation/route-directory|Route directory layout]] — the full file-by-file walkthrough.
-- The [shell, sections, and route-tabs contract](https://github.com/lbliii/chirp-ui/blob/main/docs/SHELL-TABS-CONTRACT.md) in the chirp-ui repo — delivery modes (`hx-target`, boost vs route-tab clicks) and the full checklist.
 :::
 
 ## Route Kinds
@@ -218,9 +216,9 @@ app.override_contract_severity("page_handlers", Severity.WARNING)
 :::{dropdown} How layouts and context resolve
 **Context cascade.** `_context.py` providers run root-first. Each receives path params, the accumulated parent context, and service providers. Child output overrides parent values; `shell_actions` merges deeply.
 
-**Layout chain.** Layouts inherit down the directory tree. Each `_layout.html` declares `{# target: element_id #}` — the DOM node it fills in a nested chain — and an optional `{# outlet: element_id #}` for the primary boosted-navigation outlet (for example `main` in a chirp-ui app shell). `LayoutChain.find_start_index_for_target` matches both, so a boosted `HX-Target` header can hit `#main` while the layout's own `target` stays `body`. Render depth depends on `HX-Target`: a full page renders every layout; a boosted request starts at the matching layout. See [[docs/build-apps/html-fragments/layout-patterns|Layout patterns]].
+**Layout chain.** Layouts inherit down the directory tree. Each `_layout.html` declares `{# target: element_id #}` — the DOM node it fills in a nested chain — and an optional `{# outlet: element_id #}` for the primary boosted-navigation outlet (for example `main` in an application shell). `LayoutChain.find_start_index_for_target` matches both, so a boosted `HX-Target` header can hit `#main` while the layout's own `target` stays `body`. Render depth depends on `HX-Target`: a full page renders every layout; a boosted request starts at the matching layout. See [[docs/build-apps/html-fragments/layout-patterns|Layout patterns]].
 
-**Shell context.** Chirp assembles `page_title`, `breadcrumb_items`, `tab_items`, `route_tabs`, and `current_path` from `RouteMeta`, then the section, then any handler override — in that order. For imperative handlers that return `Template(...)` or `Page(...)` directly, Chirp injects `current_path = request.path` when the handler does not provide it, so chirp-ui navigation macros with `match=` work for both routing styles.
+**Shell context.** Chirp assembles `page_title`, `breadcrumb_items`, `tab_items`, `route_tabs`, and `current_path` from `RouteMeta`, then the section, then any handler override — in that order. For imperative handlers that return `Template(...)` or `Page(...)` directly, Chirp injects `current_path = request.path` when the handler does not provide it, so active links work for both routing styles.
 
 **Viewmodel.** `_viewmodel.py` exports `viewmodel()` for complex view assembly. Its output merges after the context cascade and shell context.
 :::

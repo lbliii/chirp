@@ -484,19 +484,11 @@ async def test_connection_owned_source_stays_local_in_redis_mode(
 
 @pytest.mark.parametrize("backend", ["memory", "redis"])
 async def test_debug_probe_and_later_lifespans_can_publish_signals(monkeypatch, backend):
-    from types import SimpleNamespace
-
     from chirp.testing import TestClient
+    from tests.helpers.page_probe import register_probe
 
     probes = []
 
-    def check_alpine_runtime(html):
-        probes.append(html)
-        return SimpleNamespace(factories_used=("menu",), ok=True, problems=())
-
-    monkeypatch.setitem(
-        sys.modules, "chirp_ui", SimpleNamespace(check_alpine_runtime=check_alpine_runtime)
-    )
     broker = _Broker()
     _patch_redis(monkeypatch, broker)
     app = App(
@@ -507,7 +499,7 @@ async def test_debug_probe_and_later_lifespans_can_publish_signals(monkeypatch, 
             secret_key="shared-signal-test-secret",
         )
     )
-    app.set_contract_check_data("chirpui_components", ("menu",))
+    register_probe(app, probes)
 
     @app.signal("count")
     async def count():

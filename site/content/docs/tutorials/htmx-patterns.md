@@ -231,67 +231,11 @@ removes the element. This is the idiomatic way to delete a row: there is no
 "delete" return type, the empty body *is* the deletion.
 :::
 
-## Reorder list (drag and drop)
+## Reorder a list
 
-Reorder items with native HTML5 drag and drop — no Sortable.js. A hidden form
-carries the source and target indices; on drop, Alpine populates it and calls
-`htmx.trigger(form, 'submit')`. The handler returns a `Fragment` with the
-reordered list, and `hx-select` extracts the target element from the response.
+Start with a form that moves a task to a new column. Keep the task identifier in the URL, validate the destination on the server and include the CSRF field. A drag handler can submit that same form with `requestSubmit()`. Keep the submit button available to keyboard users.
 
-This pattern uses the [chirp-ui](https://github.com/lbliii/chirp-ui)
-`sortable_list` / `sortable_item` macros (`pip install chirp[ui]`).
-
-:::{tab-set}
-:::{tab-item} Template
-```html
-{% imports %}
-  {% from "chirpui/sortable_list.html" import sortable_list, sortable_item %}
-{% end %}
-
-<div id="recipe-content">
-  <form id="reorder-form" method="post" action="/reorder"
-        hx-post="/reorder" hx-target="#recipe-content"
-        hx-select="#recipe-content" hx-swap="outerHTML"
-        style="display:none">
-    {{ csrf_field() }}
-    <input type="hidden" name="from_idx" value="">
-    <input type="hidden" name="to_idx" value="">
-  </form>
-
-  {% call sortable_list() %}
-    {% for step in steps %}
-    {% call sortable_item(attrs_unsafe='draggable="true"') %}
-      {{ step.instruction }}
-    {% end %}
-    {% end %}
-  {% end %}
-</div>
-```
-:::{/tab-item}
-:::{tab-item} Handler
-```python
-from chirp import Fragment, Request
-
-@app.route("/reorder", methods=["POST"])
-async def reorder_route(request: Request):
-    form = await request.form()
-    from_idx = int(form.get("from_idx", 0))
-    to_idx = int(form.get("to_idx", 0))
-    reorder_steps(from_idx, to_idx)
-    return Fragment("page.html", "recipe_content", steps=get_steps())
-```
-:::{/tab-item}
-:::{/tab-set}
-
-*Source: [`examples/chirpui/sortable_reorder/app.py`](https://github.com/lbliii/chirp/blob/main/examples/chirpui/sortable_reorder/app.py).*
-
-:::{dropdown} Advanced: the drag-and-drop Alpine wiring
-The drop handler tracks a source index in the list's `dataset`, uses a per-item
-`overCount` to keep the drop indicator flicker-free, and triggers the hidden
-form on drop. The full wiring lives in chirp-ui's
-[DND-FRAGMENT-ISLAND](https://github.com/lbliii/chirp-ui/blob/main/docs/DND-FRAGMENT-ISLAND.md)
-guide; the `sortable_reorder` example above ships the complete, runnable version.
-:::{/dropdown}
+[Kanban source](https://github.com/lbliii/chirp/tree/main/examples/standalone/kanban)
 
 ## Form validation
 

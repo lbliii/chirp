@@ -1,6 +1,6 @@
 # Standalone Chirp Examples
 
-These examples are the baseline Chirp lane: no `chirp_ui`, no app shell, and no dependency on `delegation=True` for correctness.
+These examples are the baseline Chirp lane: no app shell, and no dependency on `delegation=True` for correctness.
 
 They are the reference point for:
 
@@ -25,9 +25,9 @@ PYTHONPATH=src python examples/standalone/hello/app.py
 - `sse`: fragment-driven server-sent events
 - `streaming`: `Stream()` with concurrent context loading
 - `llm_minimal`: smallest streaming-LLM example — simulated tokens, no Ollama
-- `ollama`: local LLM chat without ChirpUI
+- `ollama`: local LLM chat
 - `kanban`: auth, CSRF, OOB, and live updates without app shell
-- `docs_site`: DocsPlugin, autodoc, search, and tool docs without ChirpUI
+- `docs_site`: DocsPlugin, autodoc, search, and tool docs
 - `freeze_site`: markdown content and static output with layout composition
 - `production`: security stack
 
@@ -87,8 +87,4 @@ PYTHONPATH=src python examples/standalone/hello/app.py
 
 ## Validation Expectation
 
-If a standalone example requires a ChirpUI shell or `delegation=True`, treat that as a bug in the standalone support lane.
-
-Keep standalone and ChirpUI examples separate on purpose: standalone examples
-make the raw return-type and htmx contracts easy to reason about, while ChirpUI
-examples prove the same contracts inside app-shell and component composition.
+Each example must work with its declared dependencies and application templates.

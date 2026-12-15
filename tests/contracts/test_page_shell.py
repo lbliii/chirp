@@ -1,19 +1,45 @@
-"""Tests for page shell contract validation (ChirpUI)."""
+"""Tests for page shell contract validation (app)."""
 
 from chirp import App
 from chirp.config import AppConfig
 from chirp.contracts import check_hypermedia_surface
-from chirp.ext.chirp_ui import CHIRPUI_PAGE_SHELL_CONTRACT, use_chirp_ui
+from chirp.templating.fragment_target_registry import PageShellContract, PageShellTarget
 from tests.helpers.contract_fixtures import write_layout_page
+
+APP_SHELL = PageShellContract(
+    name="app-shell",
+    description="Canonical app page shell contract for app-shell and tabbed page layouts.",
+    targets=(
+        PageShellTarget(
+            target_id="main",
+            fragment_block="page_root",
+            description="Sidebar and boosted page navigation target.",
+            scope_name="shell",
+        ),
+        PageShellTarget(
+            target_id="page-root",
+            fragment_block="page_root_inner",
+            description="Tabbed page shell target that keeps page-root wrappers.",
+            scope_name="page",
+        ),
+        PageShellTarget(
+            target_id="page-content-inner",
+            fragment_block="page_content",
+            triggers_shell_update=False,
+            description="Narrow content swap target that skips shell updates.",
+            scope_name="content",
+        ),
+    ),
+)
 
 
 class TestPageShellContractValidation:
-    def test_use_chirp_ui_registers_page_shell_contract(self, tmp_path):
+    def test_app_registers_page_shell_contract(self, tmp_path):
         app = App(AppConfig(template_dir=str(tmp_path)))
-        use_chirp_ui(app)
+        app.register_page_shell_contract(APP_SHELL)
 
         registry = app._mutable_state.fragment_target_registry
-        assert registry.registered_contracts == (CHIRPUI_PAGE_SHELL_CONTRACT,)
+        assert registry.registered_contracts == (APP_SHELL,)
         assert registry.required_fragment_blocks == frozenset(
             {"page_root", "page_root_inner", "page_content"}
         )
@@ -26,7 +52,7 @@ class TestPageShellContractValidation:
         )
 
         app = App(AppConfig(template_dir=str(tmp_path)))
-        use_chirp_ui(app)
+        app.register_page_shell_contract(APP_SHELL)
 
         @app.route("/")
         def index():
@@ -64,7 +90,7 @@ class TestPageShellContractValidation:
         )
 
         app = App(AppConfig(template_dir=str(tmp_path)))
-        use_chirp_ui(app)
+        app.register_page_shell_contract(APP_SHELL)
 
         @app.route("/")
         def index():

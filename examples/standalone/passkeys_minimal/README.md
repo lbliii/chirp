@@ -51,4 +51,3 @@ via `pytest -m passkeys_e2e`.
 
 - [[docs/tutorials/passkeys-walkthrough|Passkeys walkthrough]]
 - [[docs/tutorials/auth-login-walkthrough|Auth login walkthrough]] — password golden path
-- `examples/chirpui/lucky_cat/` — product-shaped consumer (#464)

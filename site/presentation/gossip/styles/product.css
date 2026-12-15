@@ -1,0 +1,1136 @@
+@font-face {
+  font-family: "Gossip Headline";
+  src: url("../fonts/anton-latin-400-normal.woff2") format("woff2");
+  font-display: swap;
+}
+@font-face {
+  font-family: "Gossip Display";
+  font-weight: 900;
+  font-style: italic;
+  src: url("../fonts/bodoni-moda-latin-900-italic.woff2") format("woff2");
+  font-display: swap;
+}
+/* Keep navigation between the cover and the reader instant. Cross-document
+   transitions can stall the first reader interaction in Chromium. */
+@view-transition {
+  navigation: none;
+}
+
+/* Reader, search and home share the Docs layout tokens. */
+body.fura-root[data-fura-presentation] {
+  --bg: light-dark(#faf5ec, #1b171a);
+  --ink: light-dark(#141214, #fff7ef);
+  --accent: light-dark(#ac0053, #ff75b6);
+  --head: Georgia, serif;
+  --heading-weight: 700;
+  --sans: "Avenir Next", "Helvetica Neue", Arial, sans-serif;
+  --interface: var(--sans);
+  --mono: "SFMono-Regular", Menlo, Consolas, monospace;
+  --book: var(--sans);
+  --paper: var(--bg);
+  --top: var(--bg);
+  --card: color-mix(in srgb, var(--bg), var(--ink) 5%);
+  --quiet: color-mix(in srgb, var(--ink) 76%, var(--bg));
+  --hair: color-mix(in srgb, var(--ink) 23%, var(--bg));
+  --fine: var(--hair);
+  --muted: var(--quiet);
+  --jade: var(--accent);
+  --gold: var(--accent);
+  --selection: color-mix(in srgb, var(--accent) 13%, var(--bg));
+  --wash: var(--selection);
+  --reader-code-bg: var(--card);
+  --reader-string: light-dark(#146441, #9be2b7);
+  --reader-number: light-dark(#7337a0, #d4b0ff);
+  --reader-variable: var(--ink);
+  --reader-function: light-dark(#144dac, #a8c9ff);
+  --reader-comment: var(--quiet);
+}
+#page-root:has([data-reader-bar]) {
+  --bar-height: 68px;
+  background: var(--bg);
+  color: var(--ink);
+}
+#page-root:has(.docs-guide) .chirp-theme-docs-layout__hero .fura-hero__title {
+  flex-basis: 100%;
+  max-width: none;
+  letter-spacing: -0.034em;
+  text-wrap: balance;
+}
+#page-root:has(.docs-guide) .chirp-theme-docs-layout__hero {
+  padding-bottom: 8px;
+}
+#page-root:has(.docs-guide) .docs-content :not(pre) > code {
+  color: var(--accent);
+  background: var(--selection);
+}
+#page-root:has(.docs-guide) .chirp-theme-docs-layout__main {
+  --sheet: var(--bg);
+}
+/* Give the docs drawer the same origin as the site header. */
+@media screen {
+  #main:has([data-reader-bar]),
+  #page-root:has([data-reader-bar]) {
+    padding-top: 0;
+  }
+  #page-root:has([data-reader-bar]) .docs-content .fura-callout {
+    color: var(--ink);
+    background-color: color-mix(in srgb, var(--ink) 6%, var(--bg));
+    border-color: var(--hair);
+    border-inline-start-color: var(--accent);
+  }
+  #page-root:has([data-reader-bar]) .docs-content .fura-callout--info {
+    border-inline-start-color: light-dark(#2465a9, #9acaff);
+  }
+  #page-root:has([data-reader-bar])
+    .docs-content
+    :is(.fura-callout--warning, .fura-callout--caution) {
+    border-inline-start-color: light-dark(#9a5100, #ffbc76);
+  }
+  #page-root:has([data-reader-bar]) .docs-content .fura-callout--success {
+    border-inline-start-color: light-dark(#146441, #9be2b7);
+  }
+  #page-root:has([data-reader-bar]) .docs-content .fura-callout--error {
+    border-inline-start-color: light-dark(#aa2537, #ff9caa);
+  }
+  #page-root:has([data-reader-bar])
+    .docs-content
+    .fura-tab:not([aria-selected="true"]) {
+    color: var(--quiet);
+  }
+  #page-root:has([data-reader-bar]) :is(.rosettes, .fura-tabs, .fura-card) {
+    border-color: var(--hair);
+  }
+  #page-root:has([data-reader-bar]) .rosettes {
+    border: 0;
+    box-shadow: none;
+  }
+}
+@media screen and (width < 64rem) {
+  #page-root:has([data-reader-bar])
+    > .docs-sidebar-toggle[aria-controls="docs-sidebar"] {
+    margin: 0;
+    min-height: 0;
+    height: 40px;
+    top: 14px;
+  }
+  #page-root:has([data-reader-bar])
+    > .docs-sidebar-toggle[aria-expanded="true"] {
+    position: fixed;
+  }
+}
+@media screen {
+  /* The base rail assumes hovering over an icon. Keep section names visible on touchscreens. */
+  #page-root:has([data-reader-bar])
+    #docs-sidebar
+    .chirp-theme-doc-catalog__primary {
+    & .chirp-theme-doc-catalog-rail__group {
+      width: 100%;
+      row-gap: 3px;
+    }
+    & a.fura-filter-rail__item {
+      inline-size: 100%;
+      min-inline-size: 0;
+      grid-template-columns: minmax(0, 1fr);
+      padding: 6px 1px;
+      gap: 3px;
+      color: var(--quiet);
+    }
+    & a.fura-filter-rail__item:is([aria-current], :hover, :focus-visible) {
+      color: var(--accent);
+      background: var(--selection);
+    }
+    & a .fura-filter-rail__body,
+    & a .fura-filter-rail__label {
+      display: block;
+      position: static;
+      opacity: 1;
+      transform: none;
+      min-block-size: 0;
+      min-inline-size: 0;
+      max-inline-size: 100%;
+      padding: 0;
+      border: 0;
+      background: none;
+      box-shadow: none;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      text-align: center;
+      font: 600 12px/1.25 var(--sans);
+      color: inherit;
+    }
+  }
+}
+@media screen and (min-width: 64rem) {
+  /* The host hides the section tree up to and including 1024px. */
+  #page-root:has([data-reader-bar])
+    #docs-sidebar
+    .chirp-theme-doc-catalog__secondary {
+    display: block;
+  }
+  #page-root:has([data-reader-bar]) #docs-sidebar .chirp-theme-doc-catalog {
+    grid-template-columns: 92px minmax(0, 1fr);
+    gap: 8px;
+  }
+  #page-root:has([data-reader-bar])
+    #docs-sidebar
+    .chirp-theme-doc-catalog__primary {
+    padding: 4px 2px;
+    border-right: 1px solid var(--hair);
+  }
+}
+@media screen and (max-width: 720px) {
+  #page-root:has([data-reader-bar])
+    > .docs-sidebar-toggle[aria-controls="docs-sidebar"] {
+    top: 6px;
+  }
+  #page-root:has([data-reader-bar]) .docs-bar {
+    padding-left: 0;
+  }
+  #page-root:has([data-reader-bar]) .gossip-bar .identity {
+    margin-left: 36px;
+  }
+}
+
+#page-root .gossip-bar,
+#page-root .gossip-footer {
+  padding-inline: max(5vw, (100% - 1200px)/2);
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  background: var(--bg);
+  font: 600 15px/1.3 var(--interface);
+  color: var(--ink);
+  & a,
+  & button {
+    color: inherit;
+    text-decoration: none;
+  }
+  & a:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+}
+#page-root .gossip-bar {
+  height: 68px;
+  border-bottom: 1px solid var(--hair);
+  & .identity {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font:
+      italic 900 32px/1 "Gossip Display",
+      Georgia,
+      serif;
+    letter-spacing: -0.035em;
+    margin-right: auto;
+  }
+  & .identity svg {
+    width: 36px;
+    height: 36px;
+  }
+  & button {
+    display: grid;
+    place-items: center;
+    background: transparent;
+    cursor: pointer;
+    border: 0;
+    min-width: 34px;
+    min-height: 40px;
+    padding: 0;
+  }
+  & button:hover {
+    color: var(--accent);
+  }
+  & button svg {
+    width: 20px;
+    height: 20px;
+  }
+  & .mode[aria-checked="true"] svg:last-child,
+  & .mode[aria-checked="false"] svg:first-child {
+    display: none;
+  }
+}
+#page-root .gossip-footer {
+  border-top: 1px solid var(--hair);
+  padding-block: 26px;
+  flex-wrap: wrap;
+  font-size: 14px;
+  & span {
+    margin-left: auto;
+    color: var(--quiet);
+  }
+}
+@media (max-width: 700px) {
+  #page-root .gossip-bar {
+    gap: 10px;
+    padding-inline: 10px;
+    & .identity {
+      font-size: 23px;
+      gap: 4px;
+    }
+    & .identity svg {
+      width: 27px;
+    }
+    & .away {
+      display: none;
+    }
+  }
+  #page-root .gossip-footer {
+    gap: 14px;
+    & span {
+      margin: 0;
+      width: 100%;
+    }
+  }
+}
+@media (max-width: 355px) {
+  #page-root .gossip-bar {
+    gap: 4px;
+  }
+}
+#main:has(.gossip-home) {
+  padding-block: 0;
+}
+/* Home. Keep the handbook and the installation example in the selected reader palette. */
+#page-root .gossip-home {
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 17px/1.55 var(--sans);
+  & *,
+  & *::before,
+  & *::after {
+    box-sizing: border-box;
+  }
+  & :is(h1, h2, h3, p, figure, nav, header, section, article, pre) {
+    margin: 0;
+    padding: 0;
+    max-width: none;
+    letter-spacing: normal;
+    line-height: inherit;
+    color: inherit;
+  }
+  & a {
+    color: inherit;
+    text-decoration: none;
+  }
+  & a:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.22em;
+  }
+  & button {
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+    padding: 0;
+    background: none;
+    border: 0;
+  }
+  & :is(button, a):focus-visible {
+    outline: 3px solid currentColor;
+    outline-offset: 4px;
+  }
+  & button[hidden] {
+    display: none;
+  }
+  & .guide .code-header-inline {
+    background: var(--card);
+    color: var(--ink);
+  }
+  & .guide .code-block-wrapper {
+    background: var(--card);
+    box-shadow: none;
+    border: 1px solid var(--hair);
+  }
+  & .guide {
+    max-width: min(90%, 780px);
+    margin: 0 auto;
+    padding: clamp(34px, 6vw, 72px) 0;
+    overflow-wrap: anywhere;
+  }
+  & .guide h2 {
+    font: 700 clamp(28px, 4vw, 44px)/1.15 var(--head);
+    letter-spacing: -0.035em;
+    margin-bottom: 20px;
+  }
+  & .guide h2:not(:first-child) {
+    margin-top: 40px;
+    font-size: 28px;
+  }
+  & .guide p {
+    margin-block: 16px;
+  }
+  & .guide a {
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+  }
+  & .guide pre {
+    font: 14px/1.6 var(--mono);
+    overflow: auto;
+    background: var(--card);
+    padding: 16px;
+    max-width: 100%;
+    color: var(--ink);
+  }
+  & .guide :not(pre) > code {
+    font: 0.88em var(--mono);
+    background: var(--selection);
+    padding: 0.1em 0.24em;
+  }
+  & .guide code {
+    color: var(--ink);
+  }
+  & .guide table {
+    display: block;
+    overflow-x: auto;
+    max-width: 100%;
+    text-align: left;
+  }
+  & .guide :is(td, th) {
+    border-bottom: 1px solid var(--hair);
+    padding: 10px 16px 10px 0;
+  }
+}
+/* A fixed two-ink print cover. Day and night palettes take over below the fold. */
+#page-root .gossip-home {
+  --pink: #ff2588;
+  & .newsprint {
+    background: #f9f1e4;
+    color: #11100e;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' width='160' height='160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.83' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath filter='url(%23g)' opacity='.2' d='M0 0h160v160H0z'/%3E%3C/svg%3E");
+    border-bottom: 3px solid;
+  }
+  & .edition {
+    width: min(94%, 1040px);
+    margin: auto;
+    container-type: inline-size;
+  }
+  & .masthead {
+    position: relative;
+    border-bottom: clamp(6px, 1cqw, 10px) double;
+    overflow: visible;
+    z-index: 1;
+    padding-block: 1cqw;
+  }
+  & .masthead svg:first-child {
+    letter-spacing: -0.04em;
+    display: block;
+    overflow: visible;
+    width: 100%;
+    height: clamp(90px, 29cqw, 208px);
+    fill: currentColor;
+    font:
+      italic 900 270px "Gossip Display",
+      Georgia,
+      serif;
+  }
+  & .masthead svg:last-child {
+    position: absolute;
+    top: 7%;
+    right: 0;
+    width: 13%;
+    transform: rotate(8deg);
+  }
+  & .cover {
+    position: relative;
+    overflow: hidden;
+    height: 56cqw;
+    border-bottom: clamp(4px, 0.75cqw, 9px) solid;
+  }
+  & .cover img {
+    position: absolute;
+    margin: 0;
+    box-shadow: none;
+    border-radius: 0;
+    max-width: none;
+    height: auto;
+    width: 55%;
+    right: -1%;
+    top: -8%;
+    mix-blend-mode: multiply;
+  }
+  & .flash {
+    position: absolute;
+    fill: var(--pink);
+    width: 8%;
+    left: 47%;
+    top: 34%;
+    transform: rotate(-7deg);
+  }
+  & .cover h2 {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+  }
+  & .cover h2 svg {
+    position: absolute;
+    width: 54%;
+    height: 92%;
+    top: 4%;
+    left: 0%;
+    transform: rotate(-4deg);
+    fill: currentColor;
+    font:
+      400 211px "Gossip Headline",
+      Impact,
+      sans-serif;
+  }
+  & .cover h2 path {
+    fill: var(--pink);
+  }
+  & .cover h2 text:nth-of-type(3) {
+    font-size: 192px;
+  }
+  & .deck {
+    font:
+      italic 900 5cqw/1.25 "Gossip Display",
+      Georgia,
+      serif;
+    letter-spacing: -0.04em;
+    margin-top: 1cqw;
+    text-align: center;
+  }
+  & .lede {
+    font: 500 clamp(17px, 3cqw, 25px)/1.27 var(--sans);
+    margin: 1.6cqw auto;
+    text-align: center;
+    text-wrap: balance;
+  }
+  & .actions {
+    display: flex;
+    justify-content: center;
+    gap: 6cqw;
+    align-items: center;
+    padding: 1cqw 0 4cqw;
+    font: 700 clamp(16px, 4.35cqw, 25px)/1.2 var(--sans);
+  }
+  & .actions button {
+    background: var(--pink);
+    border: 2px solid;
+    padding: 0.58em 0.85em;
+    border-radius: 0;
+    letter-spacing: -0.025em;
+  }
+  & .actions button:hover {
+    box-shadow: 4px 4px currentColor;
+    transform: translate(-2px, -2px);
+  }
+  & .actions button:active {
+    transform: translate(1px, 1px);
+    box-shadow: none;
+  }
+  & .actions a {
+    border-bottom: 2px solid;
+  }
+  & .actions a:hover {
+    background: var(--pink);
+    text-decoration: none;
+  }
+  @container (max-width:650px) {
+    & .cover {
+      height: 77cqw;
+    }
+    & .cover img {
+      height: 100%;
+      width: auto;
+      top: 0;
+      right: -7%;
+    }
+    & .cover h2 svg {
+      height: 91%;
+      width: 55%;
+    }
+    & .flash {
+      left: 47%;
+      top: 32%;
+    }
+    & .actions {
+      justify-content: space-between;
+      gap: 1cqw;
+      padding-bottom: 5cqw;
+      font-size: 4.65cqw;
+    }
+    & .actions button {
+      padding: 0.65em 0.7em;
+    }
+    & .lede {
+      text-align: left;
+      margin-block: 2.2cqw;
+      text-wrap: pretty;
+      font-size: 4.85cqw;
+    }
+  }
+}
+
+/* The same navigation serves the cover, the product pages and the reader. */
+#page-root .gossip-bar {
+  position: relative;
+  z-index: 15;
+  --menu-bg: var(--bg);
+  --menu-ink: var(--ink);
+  background: var(--menu-bg);
+  color: var(--menu-ink);
+  & .sections {
+    display: flex;
+    align-items: stretch;
+    gap: 24px;
+    height: 100%;
+  }
+  & details {
+    position: static;
+    margin: 0;
+    padding: 0;
+    border: none;
+    background: none;
+    display: block;
+  }
+  & summary {
+    list-style: none;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    height: 100%;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    white-space: nowrap;
+    padding: 0;
+  }
+  & summary::-webkit-details-marker {
+    display: none;
+  }
+  & summary::after {
+    content: "";
+    width: 6px;
+    height: 6px;
+    transform: translateY(-2px) rotate(45deg);
+    border-right: 1.7px solid;
+    border-bottom: 1.7px solid;
+  }
+  & details[open] summary::after {
+    transform: translateY(2px) rotate(225deg);
+  }
+  & summary:hover,
+  & details[open] summary {
+    text-decoration: underline;
+    text-underline-offset: 6px;
+  }
+  & :focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 3px;
+  }
+  & .directory {
+    position: absolute;
+    top: 100%;
+    right: max(4%, (100% - 1200px)/2);
+    background: var(--menu-bg);
+    color: var(--menu-ink);
+    border: 1px solid var(--hair);
+    display: grid;
+    grid-template-columns: 0.84fr 1.2fr;
+    gap: 10px;
+    padding: 10px;
+    box-shadow: 0 16px 40px #0002;
+    width: min(670px, 94%);
+    max-height: calc(100dvh - 115px);
+    overflow: auto;
+    box-sizing: border-box;
+  }
+  & .directory a {
+    display: flex;
+    flex-direction: column;
+    padding: 15px 18px;
+    gap: 5px;
+    font-size: 16px;
+    line-height: 1.25;
+    text-align: left;
+    white-space: normal;
+  }
+  & .directory strong {
+    color: inherit;
+    text-wrap: balance;
+  }
+  & .directory span {
+    font-size: 14px;
+    line-height: 1.38;
+    font-weight: 450;
+  }
+  & .directory a:hover {
+    background: color-mix(in srgb, currentColor 7%, transparent);
+    text-decoration: none;
+  }
+  & .directory a:hover strong {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  & .directory .overview {
+    background: var(--spotlight);
+    color: #101d1e;
+    justify-content: center;
+    gap: 10px;
+  }
+  & .overview strong {
+    font: 700 29px/1.07 var(--head);
+    letter-spacing: -0.035em;
+  }
+}
+@media (max-width: 720px) {
+  #page-root:has([data-reader-bar]) {
+    --bar-height: 100px;
+  }
+  #page-root .gossip-bar {
+    height: 100px;
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    grid-template-rows: 52px 47px;
+    gap: 0 12px;
+    padding-inline: 5vw;
+    & .away {
+      display: none;
+    }
+    & .identity {
+      font-size: 26px;
+    }
+    & .sections {
+      grid-area: 2/1/3/-1;
+      justify-content: space-between;
+      border-top: 1px solid var(--hair);
+      gap: 4px;
+      font-size: 14px;
+    }
+    & .directory {
+      right: 3%;
+      grid-template-columns: 1fr;
+      gap: 2px;
+    }
+    & .directory a {
+      padding: 11px 14px;
+    }
+    & .directory .overview {
+      gap: 4px;
+    }
+    & .overview strong {
+      font-size: 22px;
+    }
+  }
+}
+
+#page-root .gossip-home {
+  & .spread {
+    width: min(89%, 1160px);
+    margin-inline: auto;
+    padding-block: clamp(48px, 6.4vw, 94px);
+  }
+  & :is(.feature-index, .experiment, .story-head) .spread {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.14fr);
+    gap: 7%;
+    align-items: center;
+  }
+  & .spread :is(h1, h2, h3) {
+    text-wrap: balance;
+  }
+  & .spread h2,
+  & .story-head h1 {
+    font: 700 clamp(43px, 4.7vw, 72px)/1.02 var(--head);
+    letter-spacing: -0.045em;
+  }
+  & .spread h3 {
+    font: 700 clamp(24px, 2.25vw, 34px)/1.15 var(--head);
+    letter-spacing: -0.035em;
+  }
+  & .spread p {
+    font-size: clamp(17px, 1.4vw, 21px);
+    line-height: 1.5;
+    margin-top: 18px;
+    max-width: 54ch;
+  }
+  & .spread .stamp {
+    display: inline-block;
+    margin-bottom: 22px;
+    font: 700 14px/1.3 var(--mono);
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+  }
+  & .more {
+    display: inline-block;
+    font-weight: 700;
+    margin-top: 24px;
+    border-bottom: 2px solid;
+  }
+  & .topics a {
+    display: grid;
+    align-items: baseline;
+    grid-template-columns: auto 1fr auto;
+    gap: 18px;
+    padding: 22px 0;
+    border-top: 1px solid var(--hair);
+    text-decoration: none;
+  }
+  & .topics a:last-child {
+    border-bottom: 1px solid var(--hair);
+  }
+  & .ordinal {
+    font: 600 16px var(--mono);
+    color: var(--accent);
+  }
+  & :is(.case-list, .topics) p {
+    margin-top: 8px;
+    font-size: 17px;
+    line-height: 1.45;
+  }
+  & .case-list {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4%;
+  }
+  & .case-list a {
+    display: block;
+    text-decoration: none;
+  }
+  & .case-list h3 {
+    margin-top: 22px;
+  }
+  & :is(.case-list, .topics) a:hover h3 {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 5px;
+  }
+  & .case-list .print {
+    margin-top: 36px;
+  }
+  & .print {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  & .experiment fieldset {
+    margin: 0;
+    min-width: 0;
+    padding: clamp(16px, 3vw, 38px);
+    color: var(--ink);
+    background: var(--bg);
+    border: 0;
+  }
+  & .experiment legend {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  & .experiment label {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-weight: 650;
+    cursor: pointer;
+    min-height: 44px;
+    margin-right: 15px;
+    font-size: 15px;
+  }
+  & .experiment input {
+    appearance: auto;
+    margin: 0;
+    width: 16px;
+    height: 16px;
+    accent-color: var(--accent);
+  }
+  & .sample {
+    padding-top: 18px;
+    margin-top: 10px;
+    border-top: 1px solid var(--hair);
+    min-height: 205px;
+  }
+  & .sample p {
+    font-size: 16px;
+  }
+  & .sample strong {
+    color: inherit;
+    display: block;
+    font: 700 22px/1.16 var(--head);
+    letter-spacing: -0.025em;
+  }
+  & .sample.second,
+  & fieldset:has([value="second"]:checked) .sample.first {
+    display: none;
+  }
+  & fieldset:has([value="second"]:checked) .sample.second {
+    display: block;
+  }
+  & .story-head h1 {
+    font-size: clamp(46px, 5.3vw, 84px);
+  }
+  & .story-head .spread {
+    grid-template-columns: minmax(0, 1.27fr) minmax(0, 1fr);
+  }
+  & .story-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 20px;
+    margin-top: 30px;
+    font: 700 16px var(--sans);
+  }
+  & .story-action {
+    display: inline-block;
+    background: var(--spotlight);
+    color: #111;
+    padding: 15px 21px;
+  }
+  & .reading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 248px;
+    gap: 8%;
+    align-items: start;
+    max-width: 1090px;
+    scroll-margin-top: 16px;
+  }
+  & .reading aside {
+    position: sticky;
+    top: 40px;
+    display: grid;
+    gap: 0;
+    font-size: 16px;
+    font-weight: 600;
+  }
+  & .reading aside a {
+    border-bottom: 1px solid var(--hair);
+    padding-block: 14px;
+    margin: 0;
+  }
+  & .reading aside a[aria-current] {
+    color: var(--accent);
+  }
+  & .reading .guide {
+    max-width: none;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    min-width: 0;
+    font-size: 18px;
+    line-height: 1.68;
+  }
+  & .reading .guide h2 {
+    margin: 1.65em 0 0.5em;
+    font-size: clamp(28px, 3vw, 40px);
+    line-height: 1.13;
+  }
+  & .reading .guide h2:first-child {
+    margin-top: 0;
+  }
+  & .guide h2 a {
+    text-decoration-thickness: 1.5px;
+  }
+  & .guide :is(ul, ol) {
+    padding-left: 1.4em;
+    line-height: 1.55;
+  }
+  & .guide li {
+    margin-block: 8px;
+  }
+  & .guide .code-header-inline {
+    position: static;
+    display: flex;
+    justify-content: flex-end;
+    padding: 5px 12px 0;
+  }
+  & .guide pre {
+    white-space: pre;
+    overflow: auto;
+    max-width: 100%;
+  }
+  & .related {
+    background: var(--card);
+  }
+  & .related .spread {
+    padding-block: 46px;
+  }
+  & .related .stamp {
+    margin-bottom: 0;
+  }
+  & .related .case-list h3 {
+    font-size: 24px;
+  }
+  @media (max-width: 850px) {
+    & :is(.feature-index, .experiment, .story-head) .spread,
+    & .reading {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 32px;
+    }
+    & .story-head .print {
+      max-width: 420px;
+      margin: auto;
+    }
+    & .case-list {
+      grid-template-columns: 1fr;
+      gap: 20px;
+    }
+    & .case-list .print {
+      margin-top: 16px;
+      max-width: 450px;
+    }
+    & .case-list h3 {
+      margin-top: 14px;
+    }
+    & .case-list a {
+      max-width: 540px;
+    }
+    & .reading aside {
+      position: static;
+    }
+    & .spread p {
+      font-size: 17px;
+    }
+    & .reading .guide {
+      font-size: 17px;
+    }
+    & .topics a {
+      gap: 12px;
+    }
+    & .story-actions {
+      gap: 15px;
+      font-size: 15px;
+    }
+    & .story-action {
+      padding: 14px;
+    }
+    & .experiment label {
+      font-size: 14px;
+      margin-right: 9px;
+    }
+  }
+}
+
+#page-root {
+  --spotlight: #ff2588;
+}
+#page-root .gossip-bar .directory .overview {
+  color: #151210;
+}
+#page-root .gossip-bar .overview strong {
+  font:
+    italic 900 26px/1 "Gossip Display",
+    Georgia,
+    serif;
+}
+#page-root .gossip-home {
+  & .spread {
+    max-width: 1040px;
+  }
+  & .spread .stamp {
+    font:
+      400 18px/1.25 "Gossip Headline",
+      sans-serif;
+    letter-spacing: 0.025em;
+  }
+  & .spread h2,
+  & .story-head h1 {
+    font:
+      italic 900 clamp(47px, 5.5vw, 80px)/1.04 "Gossip Display",
+      Georgia,
+      serif;
+    letter-spacing: -0.045em;
+  }
+  & .spread h3 {
+    font:
+      400 clamp(26px, 2.4vw, 36px)/1.12 "Gossip Headline",
+      sans-serif;
+    letter-spacing: 0.005em;
+  }
+  & .topics a {
+    border-top: 2px solid;
+  }
+  & .topics a:last-child {
+    border-bottom: 2px solid;
+  }
+  & .ordinal {
+    font:
+      400 20px "Gossip Headline",
+      sans-serif;
+  }
+  & .experiment {
+    background: #ff2588;
+    color: #141214;
+    border-block: 3px solid;
+  }
+  & .experiment fieldset {
+    border: 2px solid #141214;
+    box-shadow: 7px 7px #141214;
+  }
+  & .experiment code {
+    color: inherit;
+    font: inherit;
+    background: none;
+  }
+  & .experiment pre {
+    border: 0;
+    background: none;
+    padding: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font: 14px/1.55 var(--mono);
+    margin-top: 16px;
+    color: inherit;
+  }
+  & .experiment mark {
+    color: #111;
+    background: #ff8cc0;
+  }
+  & .case-index,
+  & .story-head {
+    background: #f9f1e4;
+    color: #11100e;
+    border-bottom: 8px double;
+  }
+  & .case-index .case-list {
+    border-top: 3px solid;
+    margin-top: 24px;
+  }
+  & .case-index .case-list a {
+    position: relative;
+  }
+  & .case-index .case-list a + a:before {
+    content: "";
+    position: absolute;
+    top: 22px;
+    bottom: 0;
+    left: -6.5%;
+    border-left: 1px solid;
+  }
+  & .story-head .stamp {
+    background: #11100e;
+    color: #f9f1e4;
+    padding: 5px 10px;
+    transform: rotate(-3deg);
+  }
+  & .story-action {
+    border: 2px solid;
+  }
+  & .story-head h1 {
+    font-size: clamp(44px, 5.3vw, 74px);
+  }
+  & .reading .guide h2 {
+    font-family: Georgia, serif;
+    font-weight: 700;
+    font-style: normal;
+    letter-spacing: -0.035em;
+  }
+  & .reading aside .stamp {
+    margin: 0;
+  }
+  & .related {
+    border-block: 2px solid;
+  }
+  @media (max-width: 850px) {
+    & .case-index .case-list a + a:before {
+      display: none;
+    }
+    & .case-index .case-list a + a {
+      border-top: 1px solid;
+    }
+    & .story-head h1 {
+      font-size: clamp(39px, 10.6vw, 65px);
+    }
+  }
+}

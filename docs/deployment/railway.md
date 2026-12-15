@@ -104,33 +104,9 @@ avatars, and attachments.
 Avoid Railway volumes for core forum data. Services with attached volumes can
 have deployment downtime even when a healthcheck is configured.
 
-## Deploy source (GitHub vs CLI upload)
+## Deploy source
 
-Prefer connecting the Railway service to your GitHub repository so every deploy
-builds the **committed** Dockerfile and application tree with a real commit SHA.
-Directory uploads via `railway up` deploy whatever is on the operator's laptop at
-that moment — including stale checkouts — and carry no commit SHA in the deploy
-metadata. That mismatch caused intermittent Lucky Cat deploy failures (#350): a
-stale local tree still pinned Chirp from PyPI while the example code expected a
-newer framework API.
-
-Recommended shape for the Lucky Cat demo (service root
-`examples/chirpui/lucky_cat/`):
-
-```text
-source_repo: lbliii/chirp
-branch: main
-root_directory: examples/chirpui/lucky_cat
-```
-
-The Orrery skill host (service root `examples/standalone/orrery/`) uses the same
-GitHub + `GIT_REF` pattern with `bengal-chirp[skill,sessions]` and mounts N
-dogfood skills on one aggregated `/mcp`. See that directory's `railway.toml`.
-
-If you keep using `railway up`, run it from an up-to-date `main` checkout so the
-Dockerfile's git-install layer (`GIT_REF=main`) always matches the framework the
-demo imports. See `examples/chirpui/lucky_cat/railway.toml` for the required
-service variables.
+Set the service root to your application directory. Deploy the same locked dependencies used for local verification and check the start command against the packaged application.
 
 ## Scaling
 
