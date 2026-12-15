@@ -24,11 +24,12 @@ jobs:
         uses: astral-sh/setup-uv@v7
         with:
           python-version: "3.14t"
+          cache-dependency-glob: site/publisher.txt
 
       - name: Install the isolated Furatena publisher
         run: |
           uv venv --python 3.14t "$RUNNER_TEMP/publisher"
-          uv pip install --python "$RUNNER_TEMP/publisher/bin/python" -r site/publisher.txt
+          uv pip install --refresh-package furatena --python "$RUNNER_TEMP/publisher/bin/python" -r site/publisher.txt
           uv pip check --python "$RUNNER_TEMP/publisher/bin/python"
 
       - name: Check and export the public guide
@@ -47,6 +48,15 @@ jobs:
           "$RUNNER_TEMP/publisher/bin/python" site/verify_pages.py
           "$RUNNER_TEMP/publisher/bin/python" -m furatena.catalog.preview_audit site/pages \
             --site-url https://lbliii.github.io/chirp
+
+      - name: Check theme screenshots and keyboard controls
+        env:
+          PYTHON_GIL: "0"
+        run: |
+          bin="$RUNNER_TEMP/publisher/bin"
+          uv pip install --python "$bin/python" playwright==1.66.0
+          "$bin/playwright" install --with-deps chromium
+          "$bin/python" -m furatena.catalog.theme_audit site/pages --base-path /chirp
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v5
