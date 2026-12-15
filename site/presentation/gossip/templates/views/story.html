@@ -7,7 +7,7 @@
 {% let section = product if node.url.startswith("/product/") else cases %}
 {% let related = cases if node.url.startswith("/product/") else product %}
 {% let subject = node.url %}
-<div class="gossip-home" hx-boost="false">
+<div class="gossip-home" data-fura-full-bleed hx-boost="false">
   <article class="story" id="page-content">
     <header class="story-head">
       <div class="spread">

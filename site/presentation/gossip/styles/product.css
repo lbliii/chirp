@@ -231,9 +231,6 @@ body.fura-root[data-fura-presentation] {
     gap: 4px;
   }
 }
-#main:has(.gossip-home) {
-  padding-block: 0;
-}
 /* Home. Keep the handbook and the installation example in the selected reader palette. */
 #page-root .gossip-home {
   background: var(--bg);
