@@ -25,20 +25,17 @@ jobs:
         with:
           python-version: "3.14t"
 
-      - name: Check out the Furatena publisher
-        uses: actions/checkout@v7
-        with:
-          repository: lbliii/furatena
-          ref: 90a8bdd935f3fca0cdf6b9b0eb42021d5063f237  # Furatena Docs core
-          path: .publisher
-          persist-credentials: false
+      - name: Install the isolated Furatena publisher
+        run: |
+          uv venv --python 3.14t "$RUNNER_TEMP/publisher"
+          uv pip install --python "$RUNNER_TEMP/publisher/bin/python" -r site/publisher.txt
+          uv pip check --python "$RUNNER_TEMP/publisher/bin/python"
 
       - name: Check and export the public guide
         env:
           PYTHON_GIL: "0"
         run: |
-          uv sync --project .publisher --python 3.14t --locked --no-dev
-          fura=.publisher/.venv/bin/fura
+          fura="$RUNNER_TEMP/publisher/bin/fura"
           "$fura" --app-root site check --content-only --warnings-as-errors
           "$fura" --app-root site export --fresh --base-path /chirp --base-url https://lbliii.github.io/chirp
           touch site/public/.nojekyll
@@ -47,8 +44,8 @@ jobs:
         env:
           PYTHON_GIL: "0"
         run: |
-          .publisher/.venv/bin/python site/verify_pages.py
-          .publisher/.venv/bin/python -m furatena.catalog.preview_audit site/pages \
+          "$RUNNER_TEMP/publisher/bin/python" site/verify_pages.py
+          "$RUNNER_TEMP/publisher/bin/python" -m furatena.catalog.preview_audit site/pages \
             --site-url https://lbliii.github.io/chirp
 
       - name: Upload Pages artifact

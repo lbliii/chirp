@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "type": "override",
   "render_context_api_version": "1",
-  "runtime": ">=0.5.1,<0.6.0",
+  "runtime": ">=0.5.1,<0.7.0",
   "templates": {
     "home": "templates/views/home.html"
   },

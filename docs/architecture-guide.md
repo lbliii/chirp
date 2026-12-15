@@ -14,13 +14,13 @@ Exercise the [first example](../README.md) from an installed package as well.
 Edit public Markdown in [site/content](../site/content). Engineering notes stay outside
 the public mount. The [Pages workflow](../.github/workflows/pages.yml) builds the
 site in a separate Furatena environment on free-threaded Python 3.14.
-To preview from the repository root, create a separate checkout once. The
-revision below matches the Pages workflow. Use the same revision for both.
+Preview from the repository root using the same [publisher versions](../site/publisher.txt)
+as CI. Use a separate environment so the guide does not change the project's dependencies.
 
 ```sh
-git clone --no-checkout https://github.com/lbliii/furatena.git .publisher
-git -C .publisher checkout --detach faac009c8b26e36430a5088f0b94fa3d2df12e26
-uv sync --project .publisher --python 3.14t --locked --no-dev
+uv venv --python 3.14t .publisher/.venv
+uv pip install --python .publisher/.venv/bin/python -r site/publisher.txt
+uv pip check --python .publisher/.venv/bin/python
 export PYTHON_GIL=0
 .publisher/.venv/bin/fura --app-root site serve --author
 ```
