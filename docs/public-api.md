@@ -384,6 +384,42 @@ from chirp.middleware import (
 `AllowedHostsMiddleware`, `StaticFiles`, `CSPNonceMiddleware`, `HTMLInject` — are
 also `chirp.middleware` exports.)
 
+## Declared Alpine islands
+
+Use the optional `chirp.ext.alpine_islands` extension for a small interactive
+region on a server-rendered page. Plume mounts the extension for pages with
+`@islands`. In a Chirp app, register the declarations before serving requests.
+
+```python
+from chirp import App, AppConfig
+from chirp.ext.alpine_islands import AlpineIslands, IslandSpec
+
+app = App(AppConfig(alpine=True, managed_assets="bundle"))
+counter = IslandSpec("counter", {
+    "fields": {"n": ["int", 0, 3]},
+    "init": {"n": 0},
+    "handlers": {"h0": {"do": "increment", "field": "n"}},
+    "keep": "tab",
+})
+app.mount("/", AlpineIslands([counter]))
+```
+
+Use the generated component and handler names in the page template.
+
+```html
+<div x-data="plume_counter">
+  <button type="button" x-on:click="h0">Add</button>
+  <output x-text="n">0</output>
+</div>
+```
+
+The count stops at three. Reload the tab to restore it. Omit `keep` to
+start fresh on reload. Declarations are visible in a shared script, so
+keep secrets and user-specific data out of them. Chirp injects this script
+into full pages before Alpine initializes. Fragments reuse the page runtime.
+Invalid declarations raise `IslandSpecError`. Run `app.check()` to catch
+a missing `alpine=True` setting.
+
 ## Middleware Ordering
 
 `app.add_middleware(middleware, *, priority=0)` registers a middleware in the

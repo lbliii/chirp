@@ -183,6 +183,7 @@ jobs:
           tests/test_navigation_form_sync_browser.py
           examples/standalone/query_search/test_browser_smoke.py
           examples/standalone/sse/test_browser_smoke.py
+          tests/test_alpine_islands_browser.py
           tests/test_htmx4_managed_helpers_browser.py
           tests/cli/test_scaffold_htmx_browser.py
           examples/standalone/devtools_htmx4/test_browser_smoke.py
