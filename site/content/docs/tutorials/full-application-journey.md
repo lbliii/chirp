@@ -184,7 +184,7 @@ The in-repository path is necessary but not sufficient. Furatena exercises the
 same contracts through a substantially larger registry-driven application. The
 pinned wheel-based compatibility canary in
 [#556](https://github.com/lbliii/chirp/pull/556) checks out revision
-`57910c00ee61a10b835b167cb47029a0a68eec81` (htmx 4.0.2 by default; the rollback
+`49ebea7cfd484034d800d8ac5b47bd068ea6d84e` (htmx 4.0.2 by default; the rollback
 arm sets `FURA_HTMX_PREVIEW=2.0.10`), installs the Furatena lockfile,
 force-installs the built Chirp wheel, and runs the framework-facing integration
 slice. Its advisory release result is the downstream evidence paired with this

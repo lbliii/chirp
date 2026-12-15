@@ -1,3 +1,31 @@
+## [0.15.0] — 2026-12-15
+
+### Added
+
+- Use the optional `chirp.ext.alpine_islands` extension to add typed interactions to server-rendered pages. Chirp serves the declarations in one same-origin script, restores optional tab state on reload and checks that Alpine is enabled.
+
+### Changed
+
+- Chirp now indexes the first value of each request header once and skips QUERY discovery in apps without QUERY routes. Repeated headers retain their original order.
+- Chirp’s new Gossip homepage lets readers update a headline in place and follow the search tutorial to build their own partial page updates. The README pairs the Gossip artwork with a runnable search example.
+- Development tabs on the same worker loop now share a file scan and pick up repeated edits to recent files sooner.
+- The Chirp website now connects its homepage, product guides, and practical use cases through dropdown menus in the site and documentation headers.
+- The new getting started guide shows how to serve a full search page and a results fragment. Furatena provides searchable HTML and Markdown editions.
+
+### Removed
+
+- Breaking change. Removed the ChirpUI adapter, `ui` extra, `--with-chirpui` scaffolds and package-specific diagnostics. See [the migration guide](docs/ui-migration.md) before upgrading existing shells.
+
+### Fixed
+
+- Chirp applications without signed cookie sessions can start without installing the optional `itsdangerous` dependency.
+- Debug mode no longer attempts to add layout and route headers to server-sent event streams, avoiding spurious warnings on each connection.
+- Mounted pages in debug mode, compiled transitions and explicit out-of-band updates now recognize blocks inherited from a parent template. Missing required blocks still raise `BlockNotFoundError`.
+- Shared documentation links now include page-specific preview images on LinkedIn and X.
+- The Docs reader keeps one desktop sidebar across theme changes. Tooltips stay visible without scrolling the outline, and copying code gives clear feedback.
+- The documentation sidebar now lists only documentation sections. Mobile navigation, dark-mode notes and syntax highlighting are easier to read.
+
+
 ## [0.14.1] — 2026-12-13
 
 ### Fixed
