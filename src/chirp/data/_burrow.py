@@ -46,17 +46,19 @@ class Window:
 
     def __post_init__(self) -> None:
         if type(self.limit) is not int or self.limit < 1:
-            raise ValueError("Window limit must be a positive integer")
+            raise ValueError("The Window limit must be a positive integer.")
         if not isinstance(self.columns, tuple) or "id" not in self.columns:
-            raise ValueError("Window columns must be a tuple including id")
+            raise ValueError("Window columns must be a tuple including id.")
         names = (self.tenant, self.partition, *self.columns)
         if self.visible is not None:
             names += (self.visible,)
         if len(set(names)) != len(names):
-            raise ValueError("Window fields must be distinct")
+            raise ValueError("Window fields must be distinct across scope and projected columns.")
         for name in (self.table, *names):
             if not re.fullmatch("[a-z_][a-z_0-9]*", name):
-                raise ValueError(f"Expected a lowercase SQL identifier, got {name!r}")
+                raise ValueError(
+                    f"Expected a lowercase SQL identifier for the window, got {name!r}."
+                )
 
     @property
     def sql(self) -> str:
@@ -159,7 +161,7 @@ class Window:
     async def validate(self, db: Database, model: type) -> None:
         """Check the plan against the deployed schema before accepting readers."""
         if db._driver != "sqlite" or _in_transaction():
-            raise ValueError("Validate Burrow outside transactions on SQLite")
+            raise ValueError("Validate Burrow on a SQLite connection outside any transaction.")
         meta = _meta(model)
         Shape.validate(model)
         if (
@@ -169,27 +171,27 @@ class Window:
             or meta.computed
             or tuple(f.name for f in fields(model)) != self.columns
         ):
-            raise ValueError("Burrow needs a flat Shape matching the exact window and tenant")
+            raise ValueError("Burrow needs a flat Shape matching the exact window and tenant.")
         info = await db.fetch_raw(f"PRAGMA table_info({self.table})")
         schema = {row["name"]: row for row in info}
         if [row["name"] for row in info if row["pk"]] != ["id"] or schema["id"][
             "type"
         ] != "INTEGER":
-            raise ValueError("Burrow needs id INTEGER PRIMARY KEY")
+            raise ValueError("Burrow requires a table with an id INTEGER PRIMARY KEY.")
         indexes = await db.fetch_raw(f"PRAGMA index_list({self.table})")
         if any(row["unique"] for row in indexes):
-            raise ValueError("Burrow requires id as the only unique key to track REPLACE")
+            raise ValueError("Burrow requires id as the only unique key to track REPLACE.")
         if dict(model.__annotations__).get("id") not in (int, "int"):
-            raise ValueError("Window id must be annotated int")
+            raise ValueError("Annotate the Window model's id field as an int.")
         required = {self.tenant, self.partition}
         if self.visible:
             required.add(self.visible)
         if not (required | set(self.columns)) <= schema.keys():
-            raise ValueError("Burrow window references missing columns")
+            raise ValueError("The Burrow window references columns missing from the SQLite table.")
         if any(
             schema[name]["type"] != "INTEGER" or not schema[name]["notnull"] for name in required
         ):
-            raise ValueError("Burrow partition, tenant and visibility must be INTEGER NOT NULL")
+            raise ValueError("Burrow partition, tenant and visibility must be INTEGER NOT NULL.")
         definitions = await db.fetch_raw(
             "SELECT sql FROM sqlite_schema WHERE type='trigger' AND tbl_name=? AND name GLOB ?",
             self.table,
@@ -232,11 +234,11 @@ class RowBlock:
             or not self.item.isidentifier()
             or self.item in {"target", "swap"}
         ):
-            raise ValueError("Expected a named row block and a simple row variable")
+            raise ValueError("Expected a named row block and a simple row variable.")
         if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_-]*", self.prefix):
-            raise ValueError("Expected a selector-safe row ID prefix")
+            raise ValueError("Expected a row ID prefix safe for CSS selectors.")
         if type(self.max_rows) is not int or self.max_rows < 1:
-            raise ValueError("Row patch budget must be positive")
+            raise ValueError("The row patch budget must be a positive integer.")
 
 
 class SharedRows[T]:
@@ -256,9 +258,9 @@ class SharedRows[T]:
         transport: Transport | None,
     ):
         if delivery not in ("html", "frame", "direct"):
-            raise ValueError("Unknown shared row delivery mode")
+            raise ValueError("Unknown shared row delivery mode. Choose html, frame or direct.")
         if transport is not None and (delivery != "direct" or not callable(transport)):
-            raise ValueError("A transport binding requires direct delivery and a callable")
+            raise ValueError("A transport binding requires direct delivery and a callable.")
         self._transport = transport
         self._delivery = delivery
         from kida import Environment
@@ -278,7 +280,7 @@ class SharedRows[T]:
         env.globals.pop("_n", None)
         self._template = Context().run(env.from_string, source, name=template_name)
         if row.block not in self._template.list_blocks():
-            raise ValueError(f"Missing shared Kida block {row.block!r}")
+            raise ValueError(f"Missing shared Kida block {row.block!r} in the supplied template.")
         self._revision = -1
         self._cells: dict[int, tuple[T, str]] = {}
         self._frames: dict[tuple[int, ...], SharedFrame] = {}
@@ -312,7 +314,7 @@ class SharedRows[T]:
         # The SSE formatter calls synchronously on the watch's owning loop.
         # No await between lookup and publication, even under free threading.
         if asyncio.get_running_loop() is not self._owner._loop:
-            raise RuntimeError("Render shared rows on the owning loop")
+            raise RuntimeError("Render shared rows on the watch's owning loop.")
         item = edit.context[self._row.item]
         key = item.id
         self._advance(revision)
@@ -323,7 +325,7 @@ class SharedRows[T]:
 
         html = Context().run(self._render_cell, item)
         if not html.strip():
-            raise ValueError("Shared row rendered empty HTML")
+            raise ValueError("The shared row block must render nonempty HTML.")
         # A delayed consumer may finish an older revision. Never turn back
         # the cache or retain unbounded sets of edits from lagging clients.
         if revision == self._revision and len(self._cells) < self._row.max_rows:
@@ -338,7 +340,7 @@ class SharedRows[T]:
             type(value) not in (str, int, float, bool, bytes, type(None))
             for value in fields.values()
         ):
-            raise TypeError("Shared rendering requires plain scalar fields")
+            raise TypeError("Shared rendering requires plain scalar fields on every row.")
         return self._template.render_block(
             self._row.block, {self._row.item: SimpleNamespace(**fields)}
         )
@@ -389,7 +391,7 @@ class Burrow[T]:
         cls, db: Database, window: Window, model: type[T], *, tenant: int, partition: int
     ) -> Burrow[T]:
         if type(tenant) is not int or type(partition) is not int:
-            raise TypeError("Burrow keys must be integers")
+            raise TypeError("Burrow tenant and partition keys must both be integers.")
         await window.validate(db, model)
         watch = cls(db, window, model, tenant, partition)
         watch._validated = True
@@ -406,13 +408,13 @@ class Burrow[T]:
     ) -> SharedRows[T]:
         """Compile an isolated block once. Reuse this handle only for identical viewers."""
         if asyncio.get_running_loop() is not self._loop:
-            raise RuntimeError("Create shared rows on the owning loop")
+            raise RuntimeError("Create shared rows on the watch's owning loop.")
         return SharedRows(self, row, template_name, source, delivery, transport)
 
     def notify(self) -> None:
         """Wake this loop's subscribers after a commit. Polling covers missed signals."""
         if asyncio.get_running_loop() is not self._loop or _in_transaction():
-            raise RuntimeError("Notify on the owning loop after commit")
+            raise RuntimeError("Notify watchers on the owning loop only after commit.")
         self._checked = -float("inf")
         self._wake.set()
         self._wake = asyncio.Event()
@@ -440,7 +442,7 @@ class Burrow[T]:
         # Let one subscriber acquire the read lock. Wake all waiting readers
         # together instead of passing the lock through the entire fanout.
         if asyncio.get_running_loop() is not self._loop or _in_transaction():
-            raise RuntimeError("Poll on the owning loop outside any transaction")
+            raise RuntimeError("Poll on the owning loop outside any transaction.")
         while self._polling is not None:
             await self._polling.wait()
         if self._last is not None and monotonic() - self._checked < interval:
@@ -461,9 +463,9 @@ class Burrow[T]:
         successful checkout release. A failed refresh never consumes a revision.
         """
         if not self._validated:
-            raise RuntimeError("Use await Burrow.open() to validate the window before watching")
+            raise RuntimeError("Use await Burrow.open() to validate the window before watching.")
         if asyncio.get_running_loop() is not self._loop or _in_transaction():
-            raise RuntimeError("Refresh on the owning loop outside any transaction")
+            raise RuntimeError("Refresh on the owning loop outside any transaction.")
         async with self._lock:
             last = self._last
             if last is not None and monotonic() - self._checked < max_age:
@@ -480,6 +482,7 @@ class Burrow[T]:
                     while not task.done():
                         try:
                             await asyncio.shield(task)
+                        # silent: Drain the reader before re-raising the original cancellation.
                         except asyncio.CancelledError:
                             continue
                     task.result()
@@ -655,19 +658,19 @@ class Burrow[T]:
 
         blocks = index.affected_blocks(frozenset({path}))
         if len(blocks) != 1 or not path.isidentifier() or path in {"target", "swap"}:
-            raise ValueError("Burrow requires a simple context name with one registered block")
+            raise ValueError("Burrow requires a simple context name with one registered block.")
         if not 0 < interval < float("inf"):
-            raise ValueError("Expected a finite positive poll interval")
+            raise ValueError("Expected a finite positive poll interval measured in seconds.")
 
         block = blocks[0]
         shared = None
         if isinstance(row, SharedRows):
             if row._owner is not self or row._name != block.template_name:
-                raise ValueError("Shared rows belong to a different watch or template")
+                raise ValueError("Shared rows belong to a different watch or template.")
             shared = row
             row = row._row
         if row is not None and (row.block == block.block_name or row.item == path):
-            raise ValueError("Row and list must have different block and variable names")
+            raise ValueError("Row and list must have different block and variable names.")
 
         async def generate() -> AsyncIterator[Fragment | FragmentDelta]:
             previous: Snapshot[T] | None = None
@@ -705,6 +708,7 @@ class Burrow[T]:
                 if shared is not None and shared._delivery == "direct":
                     await self._wait_for_group(wake, interval)
                 else:
+                    # silent: A timeout triggers the next poll when no commit wakes the reader.
                     with contextlib.suppress(TimeoutError):
                         await asyncio.wait_for(wake.wait(), interval)
 
