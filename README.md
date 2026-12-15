@@ -1,133 +1,137 @@
-# ⌁⌁ Chirp
+# [![Chirp — Python web framework](https://raw.githubusercontent.com/lbliii/chirp/main/site/brand/assets/readme.webp)](https://lbliii.github.io/chirp/)
 
 [![PyPI version](https://img.shields.io/pypi/v/bengal-chirp.svg)](https://pypi.org/project/bengal-chirp/)
 [![Python 3.14+](https://img.shields.io/badge/python-3.14+-blue.svg)](https://pypi.org/project/bengal-chirp/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 [![Status: Alpha](https://img.shields.io/badge/status-alpha-orange.svg)](https://pypi.org/project/bengal-chirp/)
 
-**One search page, two responses**
+Chirp is a hypermedia-native Python framework for server-rendered product UIs.
+Open a search link and you get the whole page. Type in the search box and only
+the results change. One Python route and one HTML template handle both requests.
 
-Chirp is a hypermedia-native Python framework for server-rendered product UIs. A visitor opening a URL gets the full page. Typing a query updates only the results. Both responses come from the same template.
+[Documentation](https://lbliii.github.io/chirp/) · [Examples](examples/README.md) · [Architecture](docs/architecture-guide.md)
 
-[Build the search page](https://lbliii.github.io/chirp/docs/get-started/search/) · [Explore typed returns](https://lbliii.github.io/chirp/docs/about/core-concepts/return-values/) · [Architecture](docs/architecture-guide.md)
+## Build a live search
 
-**Alpha · Python 3.14+**
+Install Chirp on Python 3.14 or later and make a directory for your template.
 
 ```bash
 pip install bengal-chirp
+mkdir templates
 ```
 
-Start with two files, a Python route and an HTML template.
-[Build the live search example](https://lbliii.github.io/chirp/docs/get-started/search/) to compare the full page
-with the response to an htmx request. Type **ap** and the list narrows to apple and
-apricot. The form stays in place.
+Save this as `app.py`.
 
-A route returns `Page("search.html", "results", items=matches, query=query)`.
-Chirp uses the named block for a narrow update. The application owns its HTML
-and CSS. Existing integrations can keep their explicitly configured components.
+```python
+from pathlib import Path
 
-![An active weaverbird weaving named template blocks through browser, fragment, stream, and event paths in a screen-printed jungle workshop.](https://raw.githubusercontent.com/lbliii/chirp/main/site/assets/images/chirp-hypermedia-weaver-hero.webp)
+from chirp import App, AppConfig, Page, Request
 
-To start a project with forms and authentication, install the optional dependencies.
+app = App(config=AppConfig(template_dir=Path(__file__).parent / "templates"))
+fruit = ("apple", "apricot", "pear")
+
+@app.route("/search")
+def search(request: Request):
+    query = request.query.get("q", "")
+    matches = [item for item in fruit if query.casefold() in item]
+    return Page("search.html", "results", items=matches, query=query)
+
+if __name__ == "__main__":
+    app.run()
+```
+
+In `templates/search.html`, wrap the list in a block called `results`.
+
+```html
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Fruit search</title>
+  <script defer src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.10/dist/htmx.min.js"></script>
+</head>
+<body><main>
+  <form method="get" action="/search" hx-get="/search"
+        hx-trigger="submit, input changed delay:250ms" hx-target="#results"
+        hx-swap="outerHTML">
+    <label>Fruit <input name="q" type="search" value="{{ query }}"></label>
+    <button>Find</button>
+  </form>
+  {% block results %}
+  <ul id="results" hx-disinherit="*" aria-live="polite">
+    {% for item in items %}<li>{{ item }}</li>{% else %}<li>No matches</li>{% end %}
+  </ul>
+  {% endblock %}
+</main></body>
+</html>
+```
+
+Run `python app.py` and visit `http://127.0.0.1:8000/search`. Type **ap**.
+Apple and apricot remain. The input keeps focus because only the list changes.
+
+### See what crossed the wire
+
+Run these in a second terminal. Both ask for the same URL.
+
+```bash
+curl 'http://127.0.0.1:8000/search?q=ap'
+curl -H 'HX-Request: true' -H 'HX-Target: results' \
+  'http://127.0.0.1:8000/search?q=ap'
+```
+
+The first response includes the form. The second starts with `<ul id="results"`.
+`Page` names the template block that Chirp renders. The form’s `hx-target` points
+to the element that htmx replaces. With JavaScript off, the same form submits
+a regular GET and returns the full page.
+
+[Walk through the search example](https://lbliii.github.io/chirp/docs/get-started/search/) · [Build a form](https://lbliii.github.io/chirp/docs/get-started/first-fragment-app/)
+
+## Choose a response
+
+| What the browser needs | What to return |
+| --- | --- |
+| A whole document | `Template` |
+| A page on navigation and one block on an update | `Page` |
+| A single block | `Fragment` |
+| The first part of a page while slower sections load | `Stream` or `Suspense` |
+| Updates after the page loads | `EventStream` |
+
+See [typed returns](https://lbliii.github.io/chirp/docs/about/core-concepts/return-values/)
+for examples. JSON and explicit `Response` objects are also available.
+
+## Start a project
+
+For an app with forms, sessions and authentication, install the extras and
+generate a starter project. You own the templates, CSS and scripts.
 
 ```bash
 pip install 'bengal-chirp[sessions,forms,auth]'
-chirp new myapp && cd myapp
-python app.py                      # http://127.0.0.1:8000
-chirp check app:app              # validate hypermedia wiring
-chirp inspect app:app --agent-context --json  # versions, dialect, components
+chirp new myapp
+cd myapp
+chirp check app:app
+python app.py
 ```
 
-`chirp new` writes templates, CSS and scripts you can edit directly. Use `chirp new myapp --shell` for persistent navigation. [Migrating an existing app](docs/ui-migration.md).
-For the smallest complete htmx loop, follow
-[First Fragment App](https://lbliii.github.io/chirp/docs/get-started/first-fragment-app/).
+Use `chirp new myapp --shell` for persistent navigation or `chirp new myapp --desktop`
+for a native window. See [migration](docs/ui-migration.md) for existing apps.
 
-## The core model
-
-```python
-from chirp import App, Page, Request
-
-app = App()
-
-@app.route("/search")
-async def search(request: Request):
-    query = request.query.get("q", "").casefold()
-    results = [item for item in ("apple", "apricot", "pear") if query in item]
-    return Page("search.html", "results", items=results, query=query)
-    # Navigation renders the page; htmx gets the named "results" block.
-```
-
-`Page` names the template and block. Chirp uses the same return model for pages,
-fragments, streams, and events. See the full
-[return-value reference](https://lbliii.github.io/chirp/docs/about/core-concepts/return-values/)
-for every render surface.
-
-Run `chirp check` in development and CI. It diagnoses missing routes, template
-blocks, fragment targets, and incompatible hypermedia declarations. Runtime
-transition traces and tests use the same compiled model. The primary output is a
-live ASGI application; `chirp freeze` is an optional static projection for
-compatible routes.
-
-Read the [hypermedia compiler architecture](docs/hypermedia-application-compiler.md)
-for the foundation, and the tested
-[Full-Application Journey](https://lbliii.github.io/chirp/docs/tutorials/full-application-journey/)
-for database, mutation, validation, boosted navigation, SSE, diagnostics, and
-optional-export proof.
-
-## What you can build
-
-Chirp includes routing, templates, forms, validation, sessions, auth helpers,
-streaming HTML, SSE, static files, security middleware, and testing tools.
-Shapes provides database access, with an optional in-tree PostgreSQL driver.
-
-Use it for server-owned product UIs: dashboards, back-office workflows, customer
-portals, collaborative tools, and apps where HTML is the useful unit of work.
-JSON routes and explicit `Response` objects remain available when that is the
-right boundary. Background jobs, admin UIs, and email delivery integrate at the
-seams; see [Non-goals](https://lbliii.github.io/chirp/docs/about/non-goals/).
-
-The framework's useful constraints are deliberate:
-
-| Need | Chirp approach |
+| During development | Command |
 | --- | --- |
-| A full page and a small update | One template with named blocks |
-| Slow initial sections | `Stream` or `Suspense` |
-| Updates after load | `EventStream` or signals |
-| Form errors | Typed validation result re-renders the relevant block |
-| Confidence before deploy | `chirp check --warnings-as-errors` |
+| Run with Chirp DevTools | `chirp dev app:app` |
+| List routes | `chirp routes app:app` |
+| Check routes, template blocks and fragment targets | `chirp check app:app --coverage` |
+| Inspect versions and components | `chirp inspect app:app --agent-context --json` |
 
-## Explore
+Chirp serves a live ASGI application. For compatible routes, `chirp freeze`
+can also produce a static site. Read the
+[compiler guide](docs/hypermedia-application-compiler.md) to see how the route,
+template block and target fit together.
 
-| I want to… | Start here |
-| --- | --- |
-| Learn the model | [Learning path](https://lbliii.github.io/chirp/docs/get-started/learning-path/) · [Get Started](https://lbliii.github.io/chirp/docs/get-started/) |
-| Build features | [Build Apps](https://lbliii.github.io/chirp/docs/build-apps/) |
-| Understand returns and blocks | [Core concepts](https://lbliii.github.io/chirp/docs/about/core-concepts/) |
-| Debug contracts and deploy | [Quality & Operations](https://lbliii.github.io/chirp/docs/quality/) |
-| Run examples | [Examples index](examples/README.md) |
-| Compare stacks or check scope | [When to use Chirp](https://lbliii.github.io/chirp/docs/about/comparison/) · [Non-goals](https://lbliii.github.io/chirp/docs/about/non-goals/) |
+## Build an application
 
-Start with the tiered examples in order: basics, an app shell, then the capstone.
-Most applications need `App`, `@app.route`, `Template`, `Page`, forms,
-`ValidationError`, and `chirp check` before they need signals or streaming.
-
-## Everyday tools
-
-The `chirp` command can scaffold, run, inspect, and validate an application.
-`chirp new <name> --shell` starts with a persistent app shell. `chirp new
-<name> --desktop` starts a native-window project with offline assets.
-`--stream`, `--sse`, `--ai`, and `--skill` add focused examples of those
-patterns. `chirp
-dev <app>`
-starts the development server with Chirp DevTools; `chirp routes <app>` prints
-the route table; `chirp check <app> --coverage` shows contract coverage.
-
-The core package stays small. Add only the extras you use: `[forms]` for
-multipart parsing, `[sessions]`, `[auth]`, and `[passkeys]` for identity work,
-`[skill]` for signed skill envelopes (`cryptography`), `[ai]` for LLM
-streaming, `[data-pg]` for PostgreSQL, `[testing]` for an `httpx` transport,
-`[redis]` for Redis-backed sessions and rate limiting, or `[markdown]` for
-Patitas and Rosettes.
+- [Full-Application Journey](https://lbliii.github.io/chirp/docs/tutorials/full-application-journey/) walks through database writes, validation, navigation, server-sent events and diagnostics.
+- [Build Apps](https://lbliii.github.io/chirp/docs/build-apps/) covers forms, sessions, authentication and data access with Shapes.
+- [Quality & Operations](https://lbliii.github.io/chirp/docs/quality/) covers testing, debugging and deployment.
+- [When to use Chirp](https://lbliii.github.io/chirp/docs/about/comparison/) and [non-goals](https://lbliii.github.io/chirp/docs/about/non-goals/) explain where other tools fit.
 
 ## Production and deployment
 
@@ -140,16 +144,16 @@ applications keep their current behavior.
 
 Chirp apps run on [Pounce](https://github.com/lbliii/pounce), an ASGI server with
 HTTP/2, graceful shutdown, Prometheus metrics, rate limiting, and multi-worker
-scaling. Validate both layers before deployment:
+scaling. From the starter project directory, validate both layers before deployment.
 
 ```bash
-chirp check myapp:app --warnings-as-errors
-pounce check --app myapp:app
+chirp check app:app --warnings-as-errors
+pounce check --app app:app
 ```
 
 Follow the [production deployment guide](https://lbliii.github.io/chirp/docs/quality/deployment/production/)
 for deployment posture and caveats. Framework-owned paths have free-threading
-coverage under Python 3.14t; application globals and optional integrations need
+coverage under Python 3.14t. Application globals and optional integrations need
 their own synchronization proof.
 
 Synthetic comparisons are available in the [committed baseline](benchmarks/README.md#committed-network-baseline).
@@ -168,7 +172,7 @@ Linux bundles, and auto-update are not supported. See the
 
 Chirp supports RFC 10008 `QUERY` on explicit ASGI routes for controlled
 early-adopter use. Use it only when a read-only query is too large or structured
-for a practical URI; bookmarkable searches and native HTML forms should stay GET.
+for a practical URI. Bookmarkable searches and native HTML forms work best with GET.
 The route declares accepted media types while the handler keeps Chirp's normal
 typed HTML returns and one-template/named-block render surface.
 Keep a GET fallback and verify the exact deployment path. Browser, Pounce,
@@ -179,20 +183,19 @@ for compatibility evidence and release gates.
 
 ## Railway templates
 
-Deploy a ready-to-run example on Railway: [Forum](https://railway.com/deploy/chirp-forum?referralCode=KU30ob&utm_medium=integration&utm_source=template&utm_campaign=generic),
+Choose a ready-to-run example on Railway.
+[Forum](https://railway.com/deploy/chirp-forum?referralCode=KU30ob&utm_medium=integration&utm_source=template&utm_campaign=generic),
 [Feedback Board](https://railway.com/deploy/chirp-feedback-board?referralCode=KU30ob&utm_medium=integration&utm_source=template&utm_campaign=generic),
 [Changelog](https://railway.com/deploy/chirp-changelog?referralCode=KU30ob&utm_medium=integration&utm_source=template&utm_campaign=generic),
 [Launch Board](https://railway.com/deploy/chirp-launch-board?referralCode=KU30ob&utm_medium=integration&utm_source=template&utm_campaign=generic),
 or [Hookbox](https://railway.com/deploy/chirp-hookbox?referralCode=KU30ob&utm_medium=integration&utm_source=template&utm_campaign=generic).
 
-## Status and ecosystem
+## Project status
 
-Chirp is **alpha**. Its core model is ready to build with; APIs, scaffolds, and
-the surrounding toolchain can still change. Check the [Public API](docs/public-api.md),
-[reference](https://lbliii.github.io/chirp/docs/reference/), and changelog before
-upgrading.
+Chirp is **alpha**. APIs and scaffolds can change. Check the
+[public API](docs/public-api.md), [reference](https://lbliii.github.io/chirp/docs/reference/)
+and [changelog](CHANGELOG.md) before upgrading.
 
 ## License
-
 
 MIT
