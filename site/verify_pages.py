@@ -88,6 +88,14 @@ def verify() -> None:
     if assets + "scripts/scoop.js" in guide:
         raise ValueError("Load the gossip demo only on the homepage")
 
+    # Site sections belong in the dropdowns, separate from the reading path.
+    sidebar = guide.split('id="docs-sidebar"', 1)[-1].split("</aside>", 1)[0]
+    if f'href="{prefix}docs/get-started/' not in sidebar or 'id="docs-sidebar"' not in guide:
+        raise ValueError("Restore the Get Started sidebar")
+    for section in ("product", "use-cases"):
+        if f'href="{prefix}{section}/' in sidebar:
+            raise ValueError(f"Remove {section} from the docs sidebar in site/docs.yaml")
+
     # Visitors must be able to reach the same stories from the cover and reader.
     entries = json.loads((public / "search.json").read_text())["entries"]
     indexed = {entry["url"] for entry in entries}

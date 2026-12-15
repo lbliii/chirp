@@ -59,6 +59,20 @@ site:
         label: Progressive dashboard
         blurb: Read incoming orders while the revenue report runs.
         icon: book-open
+# Keep the product walkthroughs searchable without making them reader sections.
+catalog:
+  append_unlisted: false
+  sections:
+  - id: get-started
+  - id: about
+  - id: build-apps
+  - id: tutorials
+  - id: examples
+  - id: quality
+  - id: reference
+    icon: article
+  - id: api
+
 mounts: mounts.yaml
 compose:
   collection:
