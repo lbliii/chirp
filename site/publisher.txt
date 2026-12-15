@@ -4,12 +4,12 @@ anyio==4.16.0
 attrs==26.1.0
 bengal-chirp==0.14.1
 bengal-pounce==0.11.0
-brotli==1.2.1
-cffi==2.1.1 ; platform_python_implementation != 'PyPy'
+brotlicffi==1.2.1.0
+cffi==2.1.1
 charset-normalizer==3.5.3
 cryptography==51.0.1
 fonttools==4.69.1
-furatena==0.6.0
+furatena==0.6.1
 h11==0.16.0
 idna==3.22
 itsdangerous==2.2.0
@@ -19,7 +19,7 @@ kida-templates==0.15.0
 milo-cli==0.5.1
 patitas==0.6.0
 pillow==13.0.0
-pycparser==3.12 ; implementation_name != 'PyPy' and platform_python_implementation != 'PyPy'
+pycparser==3.12 ; implementation_name != 'PyPy'
 pyjwt==2.15.1
 pypdf==7.4.0
 python-multipart==0.0.34
