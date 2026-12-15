@@ -1,6 +1,6 @@
 ---
 title: Chirp | Python web framework
-description: A visitor opening a URL gets the full page. Typing a query updates only the results. Both responses come from the same template.
+description: "Build interactive web apps with Python and HTML. Serve complete pages, update individual sections, validate forms and stream live changes."
 layout: home
 ---
 
@@ -10,18 +10,6 @@ layout: home
 pip install bengal-chirp
 ```
 
-Start with two files, a Python route and an HTML template.
-[Build the live search example](/docs/get-started/search/) to compare the full page
-with the response to an htmx request. Type **ap** and the list narrows to apple and
-apricot. The form stays in place.
+[Build a search page](/docs/get-started/search/) with a Python route and an HTML template. Type **ap** to see apple and apricot. Then open the same URL in a fresh tab and compare the HTML.
 
-A route returns `Page("search.html", "results", items=matches, query=query)`.
-Chirp uses the named block for a narrow update. The application owns its HTML
-and CSS. Existing integrations can keep their explicitly configured components.
-
-## Continue
-
-- [Build the search page](/docs/get-started/search/)
-- [Explore typed returns](/docs/about/core-concepts/return-values/)
-- [Browse the documentation](/docs/)
-- [How Chirp works](https://github.com/lbliii/chirp/blob/main/docs/architecture-guide.md)
+[Explore the framework](/product/) · [See use cases](/use-cases/) · [Browse the documentation](/docs/)

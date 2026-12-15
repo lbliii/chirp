@@ -75,13 +75,42 @@ def verify() -> None:
     home = (public / "index.html").read_text()
     guide = (public / "docs/get-started/index.html").read_text()
     assets = "docs-presentation/gossip/"
-    for file in ("styles/product.css", "scripts/scoop.js", "branding/columnist.webp"):
+    for file in (
+        "styles/product.css",
+        "scripts/navigation.js",
+        "scripts/scoop.js",
+        "branding/columnist.webp",
+    ):
         if prefix + assets + file not in home or not (public / assets / file).is_file():
             raise ValueError(f"Check the gossip homepage asset {file} under {prefix}")
     if prefix + assets + "styles/product.css" not in guide or "data-reader-bar" not in guide:
         raise ValueError("Restore the gossip header and stylesheet on the Docs reader")
     if assets + "scripts/scoop.js" in guide:
         raise ValueError("Load the gossip demo only on the homepage")
+
+    # Visitors must be able to reach the same stories from the cover and reader.
+    entries = json.loads((public / "search.json").read_text())["entries"]
+    indexed = {entry["url"] for entry in entries}
+    for route in (
+        "product/",
+        "product/forms/",
+        "product/live-updates/",
+        "product/pages/",
+        "use-cases/",
+        "use-cases/board/",
+        "use-cases/catalog/",
+        "use-cases/dashboard/",
+    ):
+        href = f'href="{prefix}{route}"'
+        if href not in home or href not in guide:
+            raise ValueError(f"Restore {route} in the site navigation")
+        page = public / route
+        html = (page / "index.html").read_text()
+        if 'class="story-head"' not in html or assets + "scripts/navigation.js" not in html:
+            raise ValueError(f"Check the product template and menu for {route}")
+        if origin + route not in indexed or not (page / "index.md").is_file():
+            raise ValueError(f"Restore search and Markdown for {route}")
+
     for name in ("llms.txt", "sitemap.xml"):
         if not (public / name).stat().st_size:
             raise ValueError(f"Empty {name}")

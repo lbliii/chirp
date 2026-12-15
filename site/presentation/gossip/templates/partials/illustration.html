@@ -1,0 +1,51 @@
+{# Two-ink spot illustrations for the print edition. #}
+<svg class="print" aria-hidden="true" viewBox="0 0 360 216" fill="#f9f1e4" stroke="#151210" stroke-width="5" stroke-linejoin="round">
+  <defs>
+    <pattern id="dots-{{ subject | replace('/', '-') }}" width="6" height="6" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.45" fill="#151210" stroke="none"/>
+    </pattern>
+  </defs>
+  <path fill="#ff2588" stroke="none" d="m78 93-51-49 81 19 5-54 49 38 36-43 14 46 94-34-33 64 75 5-52 42 47 40-93-8 15 50-75-34-62 37 6-46-96 30 39-54-68-22z"/>
+  <ellipse cx="176" cy="113" rx="135" ry="82" fill="url(#dots-{{ subject | replace('/', '-') }})" stroke="none"/>
+  {% if subject == "/use-cases/catalog/" or subject == "/product/pages/" %}
+  <g transform="rotate(-9 170 100)">
+    <path fill="#151210" d="M74 46h187v134H74z"/>
+    <path d="M65 38h187v134H65zM65 70h187M85 110h59m-59 22h83m-83 18h65"/>
+    <path stroke-width="12" d="M84 90h81"/>
+    <circle cx="84" cy="55" r="4" fill="#151210"/><circle cx="101" cy="55" r="4" fill="#151210"/>
+  </g>
+  <g transform="rotate(-4 240 120)">
+    <path stroke-width="20" d="M244 131l58 59"/>
+    <circle cx="214" cy="99" r="51" fill="#ff2588" stroke-width="9"/>
+    <path stroke-width="9" d="M186 88h55m-55 23h37"/>
+    <path stroke="#fff6ee" stroke-width="6" d="M178 93q3-23 29-29"/>
+  </g>
+  {% elif subject == "/use-cases/board/" or subject == "/product/forms/" %}
+  <g transform="rotate(-13 131 103)">
+    <path fill="#151210" d="M85 34h119v149H85z"/><path d="M76 25h119v149H76z"/>
+    <path stroke-width="9" d="M92 55h76"/><path d="M92 79h86m-86 17h51m-51 17h68"/>
+  </g>
+  <g transform="rotate(11 212 111)">
+    <path fill="#151210" d="M156 56h123v139H156z"/><path d="M148 48h123v139H148z"/>
+    <path stroke-width="9" d="M165 75h84"/><path d="M165 94h66"/>
+    <path fill="#ff2588" d="m173 133 14-12 19 15 40-37 12 8-52 62z"/>
+  </g>
+  {% elif subject == "/use-cases/dashboard/" %}
+  <g transform="rotate(-5 177 104)">
+    <path d="M72 50h225v132H72z" fill="#151210"/><path d="M63 40h225v132H63zM63 68h225"/>
+    <path stroke-width="9" d="M78 54h60"/>
+    <path fill="#ff2588" d="M84 151v-34h22v34zm34 0V94h22v57zm34 0V81h22v70z"/>
+    <circle cx="232" cy="119" r="35" fill="#151210"/>
+    <path d="M232 119V79a40 40 0 0 1 40 40z" fill="#ff2588"/>
+  </g>
+  {% else %}
+  <g transform="rotate(-16 180 100)">
+    <path d="M112 116h34l10 72h-34z" fill="#151210"/>
+    <path d="M89 79h68v58H89zM155 79l95-44v146l-95-44z"/>
+    <ellipse cx="248" cy="108" rx="25" ry="73" fill="#151210"/>
+    <path stroke="#ff2588" stroke-width="6" d="M246 76q18 33 0 66" fill="none"/>
+    <path d="M101 84v48m17-48v48"/>
+    <path d="m291 92 37-9m-39 32 44 10m-42 11 31 26" stroke-width="9"/>
+  </g>
+  {% end %}
+</svg>

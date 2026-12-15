@@ -7,8 +7,7 @@ brand: true
 site:
   name: Chirp
   tagline: Python web framework
-  description: A visitor opening a URL gets the full page. Typing a query updates
-    only the results. Both responses come from the same template.
+  description: "Build interactive web apps with Python and HTML. Serve complete pages, update individual sections, validate forms and stream live changes."
   mark: C
   home:
     cta_primary:
@@ -19,37 +18,59 @@ site:
       href: /docs/about/core-concepts/return-values/
   navigation:
     documentation:
-      menu_label: Documentation
-      dropdown_href: /docs/
+      menu_label: Product
+      dropdown_href: /product/
       overview:
-        href: /docs/
-        kicker: Explore
-        title: Chirp
-        blurb: A visitor opening a URL gets the full page. Typing a query updates
-          only the results. Both responses come from the same template.
+        href: /product/
+        kicker: Product
+        title: Explore Chirp
+        blurb: Follow one interaction from a Python handler to the browser.
       links:
-      - href: /docs/get-started/search/
-        label: Build the search page
-        blurb: Python web framework
+      - href: /product/pages/
+        label: Pages and fragments
+        blurb: Render a whole page or replace one part of it.
         icon: book-open
-      - href: /docs/about/core-concepts/return-values/
-        label: Explore typed returns
-        blurb: Chirp documentation
-        icon: code
+      - href: /product/forms/
+        label: Forms and validation
+        blurb: Keep entered values when a field needs attention.
+        icon: book-open
+      - href: /product/live-updates/
+        label: Streaming and events
+        blurb: Show slow sections as they finish and live changes as they happen.
+        icon: book-open
     develop:
-      menu_label: Tools
-      dropdown_href: /develop/
+      menu_label: Use cases
+      dropdown_href: /use-cases/
       overview:
-        href: /develop/
-        kicker: Chirp
-        title: Documentation tools
-        blurb: Explore the catalog and machine-readable reference.
+        href: /use-cases/
+        kicker: Use cases
+        title: See Chirp in use
+        blurb: Search a catalog, edit a shared board or load a dashboard.
       links:
-      - href: /develop/
-        label: Catalog and exports
-        blurb: Find Markdown, search and agent resources.
-        icon: code
+      - href: /use-cases/catalog/
+        label: Live search
+        blurb: Filter a catalog without moving the cursor.
+        icon: book-open
+      - href: /use-cases/board/
+        label: Shared task board
+        blurb: Save a card and update the counts in another tab.
+        icon: book-open
+      - href: /use-cases/dashboard/
+        label: Progressive dashboard
+        blurb: Read incoming orders while the revenue report runs.
+        icon: book-open
 mounts: mounts.yaml
 compose:
   collection:
     data: data/collections.yaml
+
+# Explicit slugs keep the product layout in frozen catalogs.
+overrides:
+  product: views/story.html
+  product/pages: views/story.html
+  product/forms: views/story.html
+  product/live-updates: views/story.html
+  use-cases: views/story.html
+  use-cases/catalog: views/story.html
+  use-cases/board: views/story.html
+  use-cases/dashboard: views/story.html
