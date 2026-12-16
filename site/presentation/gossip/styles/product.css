@@ -446,6 +446,39 @@ body.fura-root[data-fura-presentation] {
     background: var(--pink);
     text-decoration: none;
   }
+  /* Keep the story and both actions beside the illustration on short laptops. */
+  @media screen and (min-width: 960px) and (max-height: 960px) {
+    & .masthead svg:first-child {
+      height: clamp(120px, 22vh, 208px);
+    }
+    & .scoop {
+      display: grid;
+      grid-template-columns: 58% 1fr;
+      grid-template-rows: 1fr auto 1fr;
+      column-gap: 3cqw;
+      align-items: center;
+    }
+    & .cover {
+      grid-row: 1 / 4;
+      height: 34cqw;
+    }
+    & .deck {
+      align-self: end;
+      font-size: 3.75cqw;
+      line-height: 1.05;
+      text-wrap: balance;
+    }
+    & .lede {
+      margin-block: 2cqw;
+      font-size: 2cqw;
+    }
+    & .actions {
+      align-self: start;
+      gap: 2cqw;
+      font-size: 1.8cqw;
+      padding: 0 0 1.5cqw;
+    }
+  }
   @container (max-width:650px) {
     & .cover {
       height: 77cqw;
