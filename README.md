@@ -4,11 +4,23 @@
 [![Python 3.14+](https://img.shields.io/badge/python-3.14+-blue.svg)](https://pypi.org/project/bengal-chirp/)
 [![Status: Alpha](https://img.shields.io/badge/status-alpha-orange.svg)](https://pypi.org/project/bengal-chirp/)
 
-Chirp is a hypermedia-native Python framework for server-rendered product UIs.
-Open a search link and you get the whole page. Type in the search box and only
-the results change. One Python route and one HTML template handle both requests.
+**One route and one template for a page and its live updates.**
 
-[Documentation](https://lbliii.github.io/chirp/) · [Examples](examples/README.md) · [Architecture](docs/architecture-guide.md)
+Chirp is a hypermedia-native Python framework for server-rendered product UIs.
+Open a search link and you get the whole page. Type in the search box and
+only the results change. Both responses use the same [Kida](https://github.com/lbliii/kida)
+template, so there’s one place to change how a result looks.
+
+The route returns `Page("search.html", "results", items=matches, query=query)`.
+That tells Chirp which block to render on an update. Run `chirp check` to
+catch a missing template block or a broken htmx target before you deploy.
+
+[Furatena](https://github.com/lbliii/furatena/blob/main/src/furatena/catalog/docs_app.py)
+uses Chirp to serve documentation and search routes.
+[Plume](https://github.com/lbliii/plume/blob/master/src/plume/chirp_plugin.py)
+uses Chirp to serve interactive pages and check that forms have matching handlers.
+
+[Documentation](https://lbliii.github.io/chirp/) · [Examples](examples/README.md) · [Compare frameworks](#when-to-choose-chirp) · [Architecture](docs/architecture-guide.md)
 
 ## Build a live search
 
@@ -83,17 +95,43 @@ The first response includes the form. The second starts with `<ul id="results"`.
 to the element that htmx replaces. With JavaScript off, the same form submits
 a regular GET and returns the full page.
 
+### Catch a broken target
+
+Change `hx-target="#results"` to `hx-target="#missing"` in the form.
+From the directory containing `app.py`, run the checker.
+
+```bash
+PYTHONPATH=. chirp check app:app
+```
+
+The checker warns that the page has no element with the ID `missing`.
+Restore `#results` and run it again. The block name tells Chirp what to
+render. The element ID tells htmx where to put it.
+
 [Walk through the search example](https://lbliii.github.io/chirp/docs/get-started/search/) · [Build a form](https://lbliii.github.io/chirp/docs/get-started/first-fragment-app/)
+
+## When to choose Chirp
+
+Chirp fits search pages, editable tables and live dashboards where Python
+already has the data and the browser needs the next piece of HTML.
+
+| If you’re considering… | Choose it for… | Choose Chirp when… |
+| --- | --- | --- |
+| Flask | A small WSGI app with existing Jinja templates and extensions | You want the framework to check the links between routes, template blocks and htmx targets. |
+| Django | A product built around Django’s ORM and admin | The main work is composing a server-rendered UI from pages, fragments and streams. |
+| FastAPI | A JSON API with OpenAPI clients | Your clients are browsers that can use rendered HTML directly. |
+
+[Compare other approaches](https://lbliii.github.io/chirp/docs/about/comparison/) · [Non-goals](https://lbliii.github.io/chirp/docs/about/non-goals/)
 
 ## Choose a response
 
 | What the browser needs | What to return |
 | --- | --- |
-| A whole document | `Template` |
-| A page on navigation and one block on an update | `Page` |
-| A single block | `Fragment` |
-| The first part of a page while slower sections load | `Stream` or `Suspense` |
-| Updates after the page loads | `EventStream` |
+| A complete article | `Template` |
+| A search page on navigation and just the results while typing | `Page` |
+| A replacement row after an edit | `Fragment` |
+| A dashboard shell while slower panels load | `Stream` or `Suspense` |
+| Progress updates after a job starts | `EventStream` |
 
 See [typed returns](https://lbliii.github.io/chirp/docs/about/core-concepts/return-values/)
 for examples. JSON and explicit `Response` objects are also available.
@@ -131,7 +169,15 @@ template block and target fit together.
 - [Full-Application Journey](https://lbliii.github.io/chirp/docs/tutorials/full-application-journey/) walks through database writes, validation, navigation, server-sent events and diagnostics.
 - [Build Apps](https://lbliii.github.io/chirp/docs/build-apps/) covers forms, sessions, authentication and data access with Shapes.
 - [Quality & Operations](https://lbliii.github.io/chirp/docs/quality/) covers testing, debugging and deployment.
-- [When to use Chirp](https://lbliii.github.io/chirp/docs/about/comparison/) and [non-goals](https://lbliii.github.io/chirp/docs/about/non-goals/) explain where other tools fit.
+
+### Try a working app
+
+Choose a ready-to-run example on Railway.
+[Forum](https://railway.com/deploy/chirp-forum?referralCode=KU30ob&utm_medium=integration&utm_source=template&utm_campaign=generic),
+[Feedback Board](https://railway.com/deploy/chirp-feedback-board?referralCode=KU30ob&utm_medium=integration&utm_source=template&utm_campaign=generic),
+[Changelog](https://railway.com/deploy/chirp-changelog?referralCode=KU30ob&utm_medium=integration&utm_source=template&utm_campaign=generic),
+[Launch Board](https://railway.com/deploy/chirp-launch-board?referralCode=KU30ob&utm_medium=integration&utm_source=template&utm_campaign=generic),
+or [Hookbox](https://railway.com/deploy/chirp-hookbox?referralCode=KU30ob&utm_medium=integration&utm_source=template&utm_campaign=generic).
 
 ## Production and deployment
 
@@ -156,10 +202,11 @@ for deployment posture and caveats. Framework-owned paths have free-threading
 coverage under Python 3.14t. Application globals and optional integrations need
 their own synchronization proof.
 
-Synthetic comparisons are available in the [committed baseline](benchmarks/README.md#committed-network-baseline).
-They describe only the captured environment. They do not promise production
-capacity or universal performance. The machine-checked
-[claims ledger](docs/design/public-claims.json) governs public positioning.
+For performance comparisons, see the [committed baseline](benchmarks/README.md#committed-network-baseline).
+These synthetic benchmarks describe the measured environment. Check the
+[claims ledger](docs/design/public-claims.json) for supporting evidence.
+
+### Run the same app on macOS
 
 To open the same HTTP app in a macOS window, install the
 `chirp-perch` distribution from `desktop/` and run `perch`. `chirp desktop`
@@ -180,15 +227,6 @@ Uvicorn, and Nginx proof exists, but stable promotion and universal proxy/CDN su
 
 See the [HTTP QUERY adoption guide](https://lbliii.github.io/chirp/docs/build-apps/pages-navigation/http-query/)
 for compatibility evidence and release gates.
-
-## Railway templates
-
-Choose a ready-to-run example on Railway.
-[Forum](https://railway.com/deploy/chirp-forum?referralCode=KU30ob&utm_medium=integration&utm_source=template&utm_campaign=generic),
-[Feedback Board](https://railway.com/deploy/chirp-feedback-board?referralCode=KU30ob&utm_medium=integration&utm_source=template&utm_campaign=generic),
-[Changelog](https://railway.com/deploy/chirp-changelog?referralCode=KU30ob&utm_medium=integration&utm_source=template&utm_campaign=generic),
-[Launch Board](https://railway.com/deploy/chirp-launch-board?referralCode=KU30ob&utm_medium=integration&utm_source=template&utm_campaign=generic),
-or [Hookbox](https://railway.com/deploy/chirp-hookbox?referralCode=KU30ob&utm_medium=integration&utm_source=template&utm_campaign=generic).
 
 ## Project status
 
