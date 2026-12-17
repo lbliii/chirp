@@ -42,6 +42,7 @@ def _framework_app(tmp_path: Path) -> tuple[App, Path, Path]:
     return app, app_root, framework
 
 
+@pytest.mark.issue(1183)
 def test_every_returned_issue_has_an_owner(tmp_path: Path) -> None:
     app, _, _ = _framework_app(tmp_path)
     result = check_hypermedia_surface(app)
@@ -89,5 +90,5 @@ def test_name_prefixes_do_not_decide_ownership() -> None:
     source = (Path(__file__).parents[2] / "src/chirp/contracts/checker.py").read_text()
     dead_check = source[source.index("dead = sorted(") :]
     dead_check = dead_check[: dead_check.index("result.dead_templates_found += 1")]
-    assert "startswith((\"chirp/\", \"themes/\"))" not in dead_check
+    assert 'startswith(("chirp/", "themes/"))' not in dead_check
     assert "ownership.template_owner" in dead_check
