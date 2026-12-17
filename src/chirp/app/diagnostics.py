@@ -176,6 +176,7 @@ class ContractCheckRunner:
         import sys
 
         result, targets = collect_check_diagnostics(app)
+        result = result.for_app()
         sys.stderr.write(
             format_check_diagnostics(
                 app,
@@ -195,8 +196,11 @@ class ContractCheckRunner:
         coverage: bool = False,
         deploy: bool = False,
         profile: str | None = None,
+        include_all_owners: bool = False,
     ) -> None:
         result, targets = collect_check_diagnostics(app, deploy=deploy, profile=profile)
+        if not include_all_owners:
+            result = result.for_app()
         print(
             format_check_diagnostics(
                 app,

@@ -193,6 +193,7 @@ def test_check_mcp_preserves_finding_and_coverage_fields(
             "template": "pages/index.html",
             "route": "home",
             "details": "Register #results before rendering.",
+            "owner": None,
         }
     ]
     assert called.structured["coverage"]["fragment_targets_registered"] == 0

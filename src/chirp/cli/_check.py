@@ -39,6 +39,7 @@ def run_check(args: argparse.Namespace) -> None:
             baseline=args.baseline,
             include_info=args.include_info,
             profile=getattr(args, "profile", None),
+            all_owners=getattr(args, "all_owners", False),
         )
     )
 
@@ -53,6 +54,7 @@ def collect_check_result(
     baseline: str | None = None,
     include_info: bool = False,
     profile: str | None = None,
+    all_owners: bool = False,
 ) -> InspectionResult:
     """Return a stable contract payload plus CLI-only presentation metadata."""
     if profile not in (None, "desktop"):
@@ -67,6 +69,8 @@ def collect_check_result(
         return resolution_error(app_import, exc)
 
     result, targets = collect_check_diagnostics(app, deploy=deploy, profile=profile)
+    if not all_owners:
+        result = result.for_app()
     payload = result_to_dict(
         result,
         include_info=include_info,

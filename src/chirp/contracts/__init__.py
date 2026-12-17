@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING
 from .declarations import FormContract, FragmentContract, RouteContract, SSEContract, contract
 from .diff import ContractDiff, diff_contract_dicts
 from .serialize import coverage_to_dict, issue_fingerprint, issue_to_dict, result_to_dict
-from .types import CheckResult, ContractCoverage, ContractIssue, Severity
+from .types import CheckResult, ContractCoverage, ContractIssue, Owner, Severity
 
 if TYPE_CHECKING:
     from chirp.webmcp import WebMCPForm
@@ -38,6 +38,7 @@ __all__ = [
     "ContractIssue",
     "FormContract",
     "FragmentContract",
+    "Owner",
     "RouteContract",
     "SSEContract",
     "Severity",

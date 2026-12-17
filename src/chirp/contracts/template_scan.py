@@ -114,6 +114,7 @@ class _LoadedTemplateSource:
     name: str
     source: str
     identity: tuple[str, str]
+    origin: str | None
 
 
 class CanonicalTemplateSources(dict[str, str]):
@@ -158,6 +159,11 @@ class TemplateSourceInventory:
     @property
     def sources(self) -> dict[str, str]:
         return {entry.name: entry.source for entry in self.entries}
+
+    @property
+    def origins(self) -> dict[str, str | None]:
+        """Loader-reported origin filename for every logical template name."""
+        return {entry.name: entry.origin for entry in self.entries}
 
     def canonicalize(self, referenced: Collection[str]) -> CanonicalTemplateScan:
         """Group aliases by physical source and select deterministic names."""
@@ -594,7 +600,10 @@ def _load_one(loader: Any, name: str) -> _LoadedTemplateSource | None:
     try:
         source, filename = loader.get_source(name)
         return _LoadedTemplateSource(
-            name=name, source=source, identity=_template_identity(name, filename)
+            name=name,
+            source=source,
+            identity=_template_identity(name, filename),
+            origin=filename,
         )
     except Exception:
         logging.getLogger("chirp.contracts").debug(

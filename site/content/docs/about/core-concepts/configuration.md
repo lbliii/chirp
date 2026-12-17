@@ -204,6 +204,7 @@ wire the secure-by-default stack, see
 | `reload_timeout` | `float` | `30.0` | Pounce hot-reload drain timeout |
 | `component_dirs` | `tuple[str \| Path, ...]` | `()` | Additional component/template directories |
 | `extra_loaders` | `tuple[Any, ...]` | `()` | Kida loaders tried before filesystem loaders |
+| `owned_roots` | `tuple[str \| Path, ...] \| None` | `None` | Directories whose templates and route modules the app owns for contract ownership. `None` means the directory that holds `template_dir` |
 | `autoescape` | `bool` | `True` | Enable HTML autoescaping |
 | `trim_blocks` | `bool` | `True` | Kida whitespace trimming |
 | `lstrip_blocks` | `bool` | `True` | Kida leading-whitespace trimming |

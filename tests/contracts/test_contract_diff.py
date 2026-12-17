@@ -87,6 +87,7 @@ def test_diff_preserves_query_contract_identity() -> None:
             "template": "search.html",
             "route": "/search",
             "details": None,
+            "owner": None,
         },
     )
 

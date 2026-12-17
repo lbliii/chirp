@@ -1,7 +1,8 @@
 """Contracts result and issue types."""
 
+import dataclasses
 from dataclasses import dataclass, field
-from enum import Enum
+from enum import Enum, StrEnum
 from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
@@ -41,6 +42,23 @@ class Severity(Enum):
     INFO = "info"
 
 
+class Owner(StrEnum):
+    """Who can act on a contract issue.
+
+    Ownership comes from where the template or route a diagnostic is about
+    actually lives (see :mod:`chirp.contracts.ownership`), never from its name.
+    """
+
+    APP = "app"
+    """The application being checked: its own templates, routes, and configuration."""
+
+    FRAMEWORK = "framework"
+    """A framework or library built on Chirp that ships templates or routes."""
+
+    CHIRP = "chirp"
+    """Chirp itself."""
+
+
 @dataclass(frozen=True, slots=True)
 class ContractIssue:
     """A single validation issue found during contract checking."""
@@ -51,6 +69,10 @@ class ContractIssue:
     template: str | None = None
     route: str | None = None
     details: str | None = None
+    #: Who can act on this issue.  Rules leave it unset; the checker assigns it
+    #: from the template or route origin before returning, so every issue a
+    #: check returns has an owner.  Custom checks may set it explicitly.
+    owner: Owner | None = field(default=None, kw_only=True)
 
 
 @dataclass(frozen=True, slots=True)
@@ -109,6 +131,32 @@ class CheckResult:
     @property
     def ok(self) -> bool:
         return not self.errors
+
+    def for_app(self) -> CheckResult:
+        """Return the issues the application author can act on.
+
+        Keeps every app-owned issue, and every ERROR whatever its owner, so a
+        broken framework template still fails the check.  Framework and Chirp
+        warnings and infos are left to the framework's or Chirp's own checks.
+        """
+        return dataclasses.replace(
+            self,
+            issues=[
+                issue
+                for issue in self.issues
+                if issue.owner in (None, Owner.APP) or issue.severity is Severity.ERROR
+            ],
+        )
+
+    def owned_by(self, *owners: Owner) -> CheckResult:
+        """Return a copy holding only issues owned by one of *owners*.
+
+        Counters are kept; only ``issues`` is narrowed.
+        """
+        selected = frozenset(owners)
+        return dataclasses.replace(
+            self, issues=[issue for issue in self.issues if issue.owner in selected]
+        )
 
     def summary(self) -> str:
         lines = [
