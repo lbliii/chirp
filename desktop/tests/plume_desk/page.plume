@@ -1,0 +1,38 @@
+@plume 1
+title = "Inbox"
+
+@data
+[messages]
+type = "list[str]"
+input = true
+default = []
+
+[status]
+type = "str"
+value = "idle"
+
+@layout
+<form id="send-form" method="post" action="/send">
+  <textarea name="text"></textarea>
+  <button type="submit">Send</button>
+  <p data-plume-error></p>
+</form>
+<form id="draft" data-perch-flush="composer.draft"><textarea name="text"></textarea></form>
+{% block messages %}<ul id="messages">{% for m in messages %}<li>{{ m }}</li>{% end %}</ul>{% end %}
+<p id="run-status">{% block status_block %}<span class="status">{{ status }}</span>{% end %}</p>
+
+@interactions
+[send]
+on = "submit"
+element = "send-form"
+do = "post"
+path = "/send"
+replace = "messages"
+reset = true
+
+@live
+[status_feed]
+topic = "desk/status"
+block = "status_block"
+element = "run-status"
+data = "status"

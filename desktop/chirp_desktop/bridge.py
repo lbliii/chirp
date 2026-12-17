@@ -45,6 +45,17 @@ Value = str | int | bool
 Handler = Callable[[dict[str, Value]], Mapping[str, Any] | Awaitable[Mapping[str, Any]]]
 
 
+class BridgeError(Exception):
+    """Raise from a handler to answer with this status and a short, safe message."""
+
+    def __init__(self, status: int, message: str) -> None:
+        if not 400 <= status <= 599:
+            raise ValueError("A bridge error status is 4xx or 5xx.")
+        super().__init__(message)
+        self.status = status
+        self.message = message
+
+
 @dataclass(frozen=True, slots=True)
 class Field:
     """One typed input. kind is str, int, or bool."""
@@ -156,6 +167,9 @@ class NativeBridge:
             return
         try:
             payload = json.dumps({"ok": True, "result": await _run(operation, values)})
+        except BridgeError as exc:
+            await _json(send, exc.status, {"ok": False, "error": exc.message})
+            return
         except Exception:
             logger.exception("Bridge operation %s failed", name)
             await _json(send, 500, {"ok": False, "error": "operation failed"})
@@ -291,6 +305,7 @@ def agent_operations(
 __all__ = [
     "MAX_BODY",
     "PREFIX",
+    "BridgeError",
     "Field",
     "NativeBridge",
     "agent_operations",
