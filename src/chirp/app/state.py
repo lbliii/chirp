@@ -24,6 +24,8 @@ from chirp.tools.registry import ToolRegistry
 from .hypermedia_program import HypermediaProgram, TemplateDeclaration
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from chirp.app._signal_graph import _SignalGraph
     from chirp.app._suspense_dag import _SuspenseDeferDAG
     from chirp.app.htmx_manifest import HtmxProvisioningManifest
@@ -403,3 +405,5 @@ class ContractCheckSnapshot:
     _template_inventory: TemplateSourceInventory | None = field(
         default=None, kw_only=True, repr=False, compare=False
     )
+    #: Directories whose templates and route modules the app owns.
+    owned_roots: tuple[Path, ...] = field(default=(), kw_only=True)

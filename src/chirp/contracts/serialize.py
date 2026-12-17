@@ -27,6 +27,7 @@ def issue_to_dict(issue: ContractIssue) -> dict[str, Any]:
         "template": issue.template,
         "route": issue.route,
         "details": issue.details,
+        "owner": issue.owner.value if issue.owner is not None else None,
     }
 
 

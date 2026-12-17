@@ -3,6 +3,7 @@
 import inspect
 import threading
 from collections.abc import Callable, Iterable, Mapping
+from pathlib import Path
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -1264,6 +1265,7 @@ class App:
         coverage: bool = False,
         deploy: bool = False,
         profile: str | None = None,
+        all_owners: bool = False,
     ) -> None:
         """Validate hypermedia contracts against the frozen app and print a report.
 
@@ -1306,6 +1308,7 @@ class App:
             coverage=coverage,
             deploy=deploy,
             profile=profile,
+            include_all_owners=all_owners,
         )
 
     def render(self, value: Fragment | Template | InlineTemplate) -> str:
@@ -1354,6 +1357,15 @@ class App:
         )
         raise RuntimeError(msg)
 
+    def _owned_roots(self) -> tuple[Path, ...]:
+        """Directories whose templates and route modules this app owns."""
+        from chirp.contracts.ownership import default_owned_roots
+
+        configured = self.config.owned_roots
+        if configured is None:
+            return default_owned_roots(self.config.template_dir)
+        return tuple(Path(root).resolve() for root in configured)
+
     def _contract_check_snapshot(self) -> ContractCheckSnapshot:
         self._ensure_compiled_for_inspection()
         self._assert_contracts_ready()
@@ -1397,6 +1409,7 @@ class App:
             debug_wiring=self._runtime_state.debug_wiring,
             template_sources=inventory.sources if inventory is not None else {},
             _template_inventory=inventory,
+            owned_roots=self._owned_roots(),
             extras=dict(self._mutable_state.contract_check_data),
             _user_middleware=tuple(self._mutable_state.middleware_list),
             _middleware_priorities=tuple(self._mutable_state.middleware_priorities),

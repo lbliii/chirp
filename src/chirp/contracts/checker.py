@@ -17,6 +17,7 @@ from chirp.routing.router import _route_path_has_flask_syntax
 from chirp.templating.analysis import RenderedContext, rendered_blocks
 
 from .declarations import FormContract, FragmentContract, SSEContract
+from .ownership import build_ownership_index, default_owned_roots
 from .routes import (
     attr_to_method,
     build_route_index,
@@ -131,7 +132,7 @@ from .template_scan import (
     extract_wizard_form_ids,
     resolve_template_reference,
 )
-from .types import CheckResult, ContractCoverage, ContractIssue, Severity
+from .types import CheckResult, ContractCoverage, ContractIssue, Owner, Severity
 
 # Page/Suspense: filesystem and imperative routes return these with a template path.
 _TEMPLATE_CALL_PATTERN = re.compile(
@@ -468,6 +469,7 @@ def check_with_fragment_targets(
                 details=str(exc),
             )
         )
+        result.issues = [dataclasses.replace(i, owner=i.owner or Owner.APP) for i in result.issues]
         return result, None
     except RuntimeError:
         result.issues.append(
@@ -478,6 +480,7 @@ def check_with_fragment_targets(
                 details="Register at least one route or mount pages before calling app.check().",
             )
         )
+        result.issues = [dataclasses.replace(i, owner=i.owner or Owner.APP) for i in result.issues]
         return result, None
     router = snapshot.router
     kida_env = snapshot.kida_env
@@ -550,6 +553,21 @@ def check_with_fragment_targets(
         template_sources = canonical_scan.sources
         alias_to_canonical = canonical_scan.alias_to_canonical
         aliases_by_canonical = canonical_scan.aliases_by_canonical
+    # Index template and route origins once; ownership is assigned to issues after
+    # severity overrides, so every returned issue carries an owner.
+    template_origins: dict[str, str | None] = (
+        dict(inventory.origins) if inventory is not None else {}
+    )
+    for alias, canonical in alias_to_canonical.items():
+        if alias not in template_origins and canonical in template_origins:
+            template_origins[alias] = template_origins[canonical]
+    ownership = build_ownership_index(
+        owned_roots=snapshot.owned_roots
+        or default_owned_roots(getattr(app.config, "template_dir", "templates")),
+        template_origins=template_origins,
+        router=router,
+        discovered_routes=snapshot.discovered_routes,
+    )
     template_issue_start = len(result.issues)
     result.issues.extend(check_query_contracts(router, template_sources, middleware_list))
     if kida_env is not None and kida_env.loader is not None:
@@ -928,7 +946,9 @@ def check_with_fragment_targets(
             basename = template_name.rsplit("/", 1)[-1]
             if basename.startswith("_"):
                 continue
-            if template_name.startswith(("chirp/", "themes/")):
+            # Chirp's own built-in templates are Chirp's concern, decided by
+            # origin rather than by a name prefix.
+            if ownership.template_owner(template_name) is Owner.CHIRP:
                 continue
             result.dead_templates_found += 1
             result.issues.append(
@@ -1217,10 +1237,12 @@ def check_with_fragment_targets(
                 template=issue.template,
                 route=issue.route,
                 details=issue.details,
+                owner=issue.owner,
             )
             if issue.category in overrides
             else issue
             for issue in result.issues
         ]
 
+    result.issues = ownership.assign(result.issues)
     return result, snapshot.fragment_target_registry

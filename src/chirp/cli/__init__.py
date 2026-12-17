@@ -135,6 +135,9 @@ def _schemas() -> dict[str, dict[str, Any]]:
                     default=None,
                 ),
                 "include_info": _flag("Include informational findings in structured output."),
+                "all_owners": _flag(
+                    "Also report warnings and infos owned by frameworks, libraries, or Chirp."
+                ),
                 "profile": _option(
                     "string",
                     "Optional check profile. ``desktop`` flags external script URLs.",

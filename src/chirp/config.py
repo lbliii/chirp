@@ -169,6 +169,12 @@ class AppConfig:
         str | Path, ...
     ] = ()  # Additional template directories (e.g. components, partials)
     extra_loaders: tuple[Any, ...] = ()  # Kida Loader instances, tried first (CMS, DB, state)
+    owned_roots: tuple[str | Path, ...] | None = (
+        None  # Directories whose templates and route modules belong to the app (contract ownership).
+    )
+    # None means the directory that holds ``template_dir``: the project root for
+    # the usual ``templates/`` or ``pages/`` layout.  Frameworks that build an app
+    # on behalf of a project set this to the project's root.
     autoescape: bool = True
     trim_blocks: bool = True
     lstrip_blocks: bool = True
