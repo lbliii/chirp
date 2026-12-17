@@ -1,3 +1,10 @@
+## [0.15.2] — 2026-12-17
+
+### Changed
+
+- Contract issues now carry an owner (app, framework, or Chirp) decided by where each template and route actually lives, and `chirp check` shows app-owned findings by default. ([#1183](https://github.com/lbliii/chirp/issues/1183))
+
+
 ## [0.15.1] — 2026-12-15
 
 ### Added
