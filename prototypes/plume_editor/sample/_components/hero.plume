@@ -1,0 +1,9 @@
+@plume 1
+title = "Hero panel"
+
+@layout
+<div class="glass opal tilt sheen" style="padding:30px 28px;margin-bottom:22px">
+  <span class="pill">New</span>
+  <h2 style="margin-top:10px">A headline that catches the light</h2>
+  <p class="muted">One line that says why it matters.</p>
+</div>

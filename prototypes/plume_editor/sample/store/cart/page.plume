@@ -1,0 +1,28 @@
+@plume 1
+title = "Cart · Opaline"
+
+@data
+[types.Line]
+name = "str"
+qty = "int"
+price = "str"
+
+[lines]
+type = "list[Line]"
+file = "cart.json"
+
+[total]
+type = "str"
+value = "$122"
+
+@layout
+<section class="glass opal" style="padding:26px;max-width:640px">
+  <h1>Your cart</h1>
+  {% for l in lines %}
+  <div style="display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid rgba(120,120,160,.15)">
+    <span>{{ l.name }} <span class="muted">× {{ l.qty }}</span></span><strong>{{ l.price }}</strong>
+  </div>
+  {% end %}
+  <div style="display:flex;justify-content:space-between;margin:16px 0 20px;font-size:18px"><span>Total</span><strong>{{ total }}</strong></div>
+  <a class="btn" href="/checkout">Checkout</a>
+</section>

@@ -1,0 +1,5 @@
+@plume 1
+title = "Pill"
+
+@layout
+<span class="pill">Label</span>
