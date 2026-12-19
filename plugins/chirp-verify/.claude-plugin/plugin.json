@@ -1,0 +1,10 @@
+{
+  "name": "chirp-verify",
+  "version": "0.1.0",
+  "description": "Verify Chirp route, template, and fragment contracts before an agent stops.",
+  "author": {
+    "name": "Chirp"
+  },
+  "repository": "https://github.com/lbliii/chirp",
+  "license": "MIT"
+}

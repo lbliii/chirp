@@ -1,0 +1,13 @@
+{
+  "name": "chirp",
+  "owner": {
+    "name": "Chirp"
+  },
+  "description": "Coding-agent workflows for Chirp projects.",
+  "plugins": [
+    {
+      "name": "chirp-verify",
+      "source": "./plugins/chirp-verify"
+    }
+  ]
+}

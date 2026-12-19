@@ -159,6 +159,8 @@ for a native window. See [migration](docs/ui-migration.md) for existing apps.
 | Check routes, template blocks and fragment targets | `chirp check app:app --coverage` |
 | Inspect versions and components | `chirp inspect app:app --agent-context --json` |
 
+[Chirp Verify](plugins/chirp-verify/) adds an opt-in contract check for Claude Code and Codex.
+
 Chirp serves a live ASGI application. For compatible routes, `chirp freeze`
 can also produce a static site. Read the
 [compiler guide](docs/hypermedia-application-compiler.md) to see how the route,

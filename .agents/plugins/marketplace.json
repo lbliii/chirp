@@ -1,0 +1,16 @@
+{
+  "name": "chirp",
+  "plugins": [
+    {
+      "name": "chirp-verify",
+      "source": {
+        "source": "local",
+        "path": "./plugins/chirp-verify"
+      },
+      "policy": {
+        "installation": "AVAILABLE"
+      },
+      "category": "Developer Tools"
+    }
+  ]
+}
