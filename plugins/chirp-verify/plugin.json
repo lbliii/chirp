@@ -1,0 +1,17 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "chirp-verify",
+  "version": "0.1.0",
+  "description": "Verify Chirp route, template, and fragment contracts before an agent stops.",
+  "extensions": {
+    "com.openai": {
+      "hooks": "./hooks/hooks.json",
+      "interface": {
+        "displayName": "Chirp Verify",
+        "shortDescription": "Check Chirp hypermedia contracts",
+        "developerName": "Chirp",
+        "category": "Developer Tools"
+      }
+    }
+  }
+}
