@@ -1,7 +1,7 @@
 ---
 title: "Package a Python web app for macOS with Chirp and Perch"
 nav_title: "Perch"
-description: "Package a Chirp app for macOS and diagnose missing PyInstaller data files by comparing two Perch dry runs before you build."
+description: "Turn a Chirp web app into a macOS app with Perch. Diagnose a blank PyInstaller window and missing data when launched from Finder."
 draft: false
 weight: 50
 lang: en
@@ -190,6 +190,54 @@ rows = sample.read_text(encoding="utf-8").splitlines()
 Build the real app and open it from Finder to test that last step. Keep
 the bundled sample read-only. Save edits in the user’s
 [application data directory](/chirp/docs/quality/deployment/build-desktop-app/).
+
+## Why is my PyInstaller window blank when the source app works?
+
+Make the Report project above show one value before adding the full
+interface. Keep `resources = ["sample.csv"]` in the configuration.
+Put `city` on the first line of `sample.csv` and `Oslo` on the second.
+Replace `app.py` with this small Chirp application.
+
+```python
+from pathlib import Path
+from chirp import App
+
+app = App()
+
+@app.route("/")
+def report():
+    sample = Path(__file__).resolve().with_name("sample.csv")
+    if not sample.is_file():
+        return "Report loaded. The sample is missing."
+    rows = sample.read_text(encoding="utf-8").splitlines()
+    return "Report loaded. Oslo found." if "Oslo" in rows else "Check the CSV."
+```
+
+From the Report folder on macOS, with the desktop environment active,
+run each command in turn. Quit the first window before building.
+
+```bash
+perch run
+perch build --dry-run
+perch build
+open "dist/Report.app"
+```
+
+```text
+Perch window → loopback server → GET / → app.py → sample.csv
+                 startup           route            data
+```
+
+Expect “Report loaded. Oslo found.” in both windows. If only the
+packaged window says the sample is missing, the route ran. Check
+[which path the bundle contains](https://lbliii.github.io/lbliii/pyinstaller-resource-paths/)
+and compare it with the module-relative lookup.
+
+If even the fallback message is missing, run `dist/Report.app/Contents/MacOS/Report`
+from Terminal and inspect startup errors. Temporarily return a fixed
+string from the route to isolate file access. When the fixed string
+works, restore one resource at a time. When it fails, check the entry
+point and the local server before adding more data files.
 
 ## Move a PyInstaller data flag to Perch
 
