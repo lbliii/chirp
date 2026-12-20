@@ -73,6 +73,8 @@ resources = ["templates", "static", "sample.csv"]
 If [a CSV goes missing in the bundle](https://lbliii.github.io/chirp/docs/quality/deployment/desktop/#why-pyinstaller-cannot-find-a-data-file), compare the build plan with the path the app opens.
 [Diagnose a blank or incomplete page](https://lbliii.github.io/lbliii/python-web-troubleshooting/).
 
+[Check a PyInstaller data mapping](https://lbliii.github.io/lbliii/pyinstaller-data-checker/) · [Download the Python example](https://lbliii.github.io/lbliii/assets/labs/perch.zip)
+
 ## Commands
 
 From a checkout, with this directory on `PYTHONPATH` (the repo's pytest config

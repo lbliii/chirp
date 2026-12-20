@@ -103,6 +103,8 @@ Restore `#results` and run it again.
 If [the form disappears behind a cache](https://lbliii.github.io/chirp/docs/get-started/search/#why-the-search-form-disappears-behind-a-cache), compare the full page and fragment.
 [Follow the request through the stack](https://lbliii.github.io/lbliii/python-web-troubleshooting/).
 
+[Check the htmx cache key](https://lbliii.github.io/lbliii/htmx-cache-debugger/) · [Download the Python example](https://lbliii.github.io/lbliii/assets/labs/chirp.zip)
+
 ## When to choose Chirp
 
 Chirp fits search pages, editable tables and live dashboards where Python
