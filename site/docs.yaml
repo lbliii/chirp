@@ -74,7 +74,12 @@ catalog:
     icon: article
   - id: api
 
-mounts: mounts.yaml
+mounts:
+- id: chirp
+  label: Chirp
+  content_root: content
+  default: true
+  extensions: [.md]
 compose:
   collection:
     data: data/collections.yaml
