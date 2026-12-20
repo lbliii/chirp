@@ -147,6 +147,8 @@ If it can’t keep the variants separate, disable caching for this route.
 Clear the old entry and try both visit orders. Opening the link must
 always give you a working search field.
 
+[Compare the two cache variants](https://lbliii.github.io/lbliii/htmx-cache-debugger/) with your own response headers. Remove private values first. The Python download requests the full page and the fragment without a proxy so you can isolate the cache.
+
 ## Find a broken connection
 
 Change `hx-target="#results"` to `hx-target="#missing"` in the form.

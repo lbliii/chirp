@@ -136,6 +136,8 @@ A report opens in your browser. You package the same app for macOS and
 get `FileNotFoundError` for `sample.csv`. Start with the build plan. It
 can tell you whether the file was included before you change any Python.
 
+[Check the planned bundle path](https://lbliii.github.io/lbliii/pyinstaller-data-checker/) before a full build. Change `sample.csv:.` to `sample.csv:data` and compare it with the path the module opens. The download repeats the check against Perch’s dry run.
+
 Try this in a fresh folder with the environment above active. Put a file
 called `sample.csv` next to `app.py` and create `templates/report.html`.
 For this dry run, the files can be empty. Save these two lines as `app.py`.
