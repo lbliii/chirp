@@ -90,9 +90,9 @@ def search(request: Request):
 
 A browser hitting `/search` gets `search.html` rendered in full. An htmx request
 swapping `#results` gets only the `results` block — same handler, same template,
-same data. Chirp adds `Vary: HX-Request, HX-Request-Type` so a cache never serves
-a fragment to a browser, replays the wrong htmx 4 fragment width, or serves a
-full page to a narrow target.
+same data. Chirp adds `Vary: HX-Request, HX-Request-Type` so caches that
+honor those headers can keep the responses separate. If opening a link
+shows only the results list, [compare the two cached responses](/chirp/docs/get-started/search/#why-the-search-form-disappears-behind-a-cache).
 
 :::{tip}
 `Page` is the negotiating type; `Template` is the always-full-page type. If you

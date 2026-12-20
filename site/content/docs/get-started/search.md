@@ -1,7 +1,7 @@
 ---
 title: "Build live search with Python and htmx in one route"
 nav_title: "One search page, two responses"
-description: "Serve a full search page and update only its results with Chirp. Download the two-file example and try the form with JavaScript off."
+description: "Serve a full search page and update only its results with Chirp. Try the two-file example and diagnose a missing form behind a cache."
 weight: 5
 ---
 
@@ -103,17 +103,49 @@ Compare that visit with typing **ap** in the original tab.
 | Open the link | The whole document, including the form with `ap` in the field |
 | Type in the field | Only the `results` block, starting with `<ul id="results"` |
 
-In a second terminal you can see both responses.
+In a second terminal, compare the headers and the first line of HTML.
 
 ```bash
-curl 'http://127.0.0.1:8000/search?q=ap'
-curl -H 'HX-Request: true' -H 'HX-Target: results' 'http://127.0.0.1:8000/search?q=ap'
+curl -i 'http://127.0.0.1:8000/search?q=ap'
+curl -i -H 'HX-Request: true' -H 'HX-Target: results' 'http://127.0.0.1:8000/search?q=ap'
 ```
 
 The second request carries htmx headers. `Page` uses the block name
 `results` to pick the HTML to send. In the browser, `hx-target="#results"`
 finds the element to replace. `outerHTML` replaces the list itself, so the
 new list needs the same ID even when it's empty.
+
+## Why the search form disappears behind a cache
+
+Suppose typing **ap** works, but a colleague opens your link and sees
+only apple and apricot. Both fruits are right. The missing form is the
+clue. Someone who opens the link needs the whole page, even if the last
+person to request that URL only needed a list.
+
+```text
+GET /search?q=ap
+    ├── typing in the form  →  <ul id="results">…
+    └── opening the link    →  <!doctype html>…<form>…<ul id="results">…
+```
+
+A cache that stores one response per URL can replay the first response
+for both visits. Reverse the order and you can get a second form inside
+the results. Chirp’s `Page` sends this header on **both** responses.
+
+```http
+Vary: HX-Request, HX-Request-Type
+```
+
+Repeat the two `curl -i` commands against your public URL. If the replies
+are already identical locally, check that the route returns `Page` and
+that the second request sends `HX-Request: true`. If they differ locally
+but match in production, bypass the cache and compare again.
+
+If bypassing restores the form, check that the proxy forwards both
+request headers and respects [the response’s `Vary` header](https://htmx.org/docs/#caching).
+If it can’t keep the variants separate, disable caching for this route.
+Clear the old entry and try both visit orders. Opening the link must
+always give you a working search field.
 
 ## Find a broken connection
 
