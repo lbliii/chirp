@@ -66,6 +66,6 @@ The command reference is [[docs/quality/deployment/desktop|Perch]].
 
 ## Bring an existing app
 
-[Package an existing Chirp app for macOS](/docs/quality/deployment/desktop/)
+[Package an existing Chirp app for macOS](/chirp/docs/quality/deployment/desktop/)
 to use your current project, inspect the bundle plan and check which
 resources ship with the window.
