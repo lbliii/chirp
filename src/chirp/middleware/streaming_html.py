@@ -22,7 +22,7 @@ def _html_has_script_chirp_marker(html: str, chirp_value: str) -> bool:
     return any(match.group(1) == chirp_value for match in _SCRIPT_CHIRP_MARKER.finditer(html))
 
 
-# If no </body> after this many bytes, stop buffering and pass through (full_page_only).
+# Stop looking for the delimiter after this many characters without a match.
 _MAX_BUFFER_NO_BODY = 2 * 1024 * 1024
 
 
@@ -40,6 +40,16 @@ async def _chunks_to_async(
         return
     for c in chunks:
         yield c
+
+
+def _partial_start(text: str, token: str) -> int:
+    """Index of the longest trailing prefix of token, or len(text) if none."""
+    start = max(0, len(text) - len(token) + 1)
+    while (start := text.find(token[0], start)) != -1:
+        if token.startswith(text[start:]):
+            return start
+        start += 1
+    return len(text)
 
 
 async def async_stream_inject_before_body(
@@ -63,9 +73,13 @@ async def async_stream_inject_before_body(
     If *before* never appears and *full_page_only* is True, the buffered tail is
     yielded as-is (same as :class:`HTMLInject` when ``</body>`` is absent).
 
-    Handles *before* split across chunk boundaries via a bounded buffer.
+    Literal matching keeps only possible split tokens between chunks. The
+    script-tag matcher needs the whole opening tag and retains its bounded
+    page buffer until the delimiter arrives.
     """
     buf = ""
+    size = 0
+    marker_seen = False
     passthrough = False
 
     async with close_on_abort(chunks):
@@ -74,41 +88,39 @@ async def async_stream_inject_before_body(
                 yield chunk
                 continue
 
+            size += len(chunk)
             buf += chunk
-
-            while not passthrough:
-                i_body = buf.find(before)
-                i_dup = -1
+            body = buf.find(before)
+            marker = buf.find(dedup_marker) if dedup_marker and not marker_seen else -1
+            if body != -1:
+                duplicate = marker_seen or 0 <= marker < body
                 if dedup_script_chirp and _html_has_script_chirp_marker(buf, dedup_script_chirp):
-                    i_dup = 0
-                elif dedup_marker:
-                    i_dup = buf.find(dedup_marker)
-
-                if i_body != -1:
-                    if i_dup != -1 and i_dup < i_body:
-                        passthrough = True
-                        yield buf
-                        buf = ""
-                        break
-                    head = buf[:i_body]
-                    tail = buf[i_body + len(before) :]
-                    yield head + snippet + before
-                    buf = ""
-                    passthrough = True
-                    if tail:
-                        yield tail
-                    break
-
-                if len(buf) > _MAX_BUFFER_NO_BODY:
-                    passthrough = True
+                    duplicate = body > 0
+                passthrough = True
+                if duplicate:
                     yield buf
-                    buf = ""
-                    break
+                else:
+                    yield buf[:body] + snippet + buf[body:]
+                buf = ""
+            elif size > _MAX_BUFFER_NO_BODY:
+                passthrough = True
+                yield buf
+                buf = ""
+            elif not dedup_script_chirp:
+                # A later chunk can complete either token. Only remember a
+                # marker once its start precedes every possible delimiter.
+                safe = _partial_start(buf, before)
+                if dedup_marker and not marker_seen:
+                    if marker != -1:
+                        marker_seen = marker < safe
+                    else:
+                        safe = min(safe, _partial_start(buf, dedup_marker))
+                if safe:
+                    yield buf[:safe]
+                    buf = buf[safe:]
 
-                break
-
-    if not passthrough and buf:
-        if full_page_only:
+    if not passthrough and size:
+        if not full_page_only:
+            buf += snippet
+        if buf:
             yield buf
-        else:
-            yield buf + snippet
