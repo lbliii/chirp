@@ -1,6 +1,7 @@
 ---
-title: Perch
-description: Run a Chirp app in a macOS window and build an app bundle.
+title: "Package a Python web app for macOS with Chirp and Perch"
+nav_title: "Perch"
+description: "Open an existing Chirp app in a Mac window, inspect its bundle plan and build a local app with free-threaded Python 3.14."
 draft: false
 weight: 50
 lang: en
@@ -9,6 +10,12 @@ tags: [deployment, desktop, macos, packaging]
 keywords: [perch, chirp-perch, chirp-desktop, pywebview, pyinstaller, wkwebview]
 category: guide
 ---
+
+Building an existing project? Start from a Chirp checkout on macOS with
+free-threaded Python 3.14. Install the local `desktop[build]` package as
+shown below. Run `perch build --dry-run` to inspect the plan before
+building. Check the app name, entry point and resources. A dry run
+creates no bundle. Signing and notarization are separate release steps.
 
 Perch is a supported way to open a Chirp app in a macOS window and to
 package that window as a `.app`. To generate a project that is ready for
