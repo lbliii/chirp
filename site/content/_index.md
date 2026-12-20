@@ -4,12 +4,13 @@ description: "Build interactive web apps with Python and HTML. Serve complete pa
 layout: home
 ---
 
-**Alpha · Python 3.14+**
+[Download the search example](https://lbliii.github.io/chirp/fruit-search.zip) and unzip it. In the folder with `app.py`, use Python 3.14 or later and run
 
 ```bash
-pip install bengal-chirp
+python -m pip install bengal-chirp
+python app.py
 ```
 
-[Build a search page](/docs/get-started/search/) with a Python route and an HTML template. Type **ap** to see apple and apricot. Then open the same URL in a fresh tab and compare the HTML.
+Open [the search page](http://127.0.0.1:8000/search) and type **ap**. Only apple and apricot remain. [See the Python and HTML](/docs/get-started/search/) to find out why the cursor stays in the field.
 
-[Explore the framework](/product/) · [See use cases](/use-cases/) · [Browse the documentation](/docs/)
+Chirp is in alpha. [Read the release notes](/releases/) or [browse the documentation](/docs/).

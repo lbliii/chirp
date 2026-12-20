@@ -45,6 +45,8 @@ want progressive first byte without a skeleton shell). Updates after the page is
 live → `EventStream` for page-local regions, `signal()` when the same value must
 update chrome on every page. Several DOM targets from one POST → `OOB`.
 
+Watching recent SQLite rows? [[docs/build-apps/streaming-updates/burrow|Burrow]] is an experimental source for an event stream. Reconnects get a snapshot and may skip edits.
+
 ### Transport × client shape (LLM and chunked answers)
 
 ``TemplateStream`` always renders a **whole template file** over chunked HTTP.

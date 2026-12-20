@@ -32,6 +32,8 @@ The honest scope line: Shapes give you a **field-level startup contract** and
 **bounded query counts** for the relationships you declare with `nested()`. They
 do not make N+1 queries impossible in general.
 
+For live SQLite lists, [[docs/build-apps/streaming-updates/burrow|Burrow]] can watch a scoped Shape. Each viewer still needs a separate access check.
+
 ## `@shape` vs `db.fetch` vs `Query`
 
 Reach for `@shape` when a block needs a *verified, co-located* row contract. Reach

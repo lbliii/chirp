@@ -12,9 +12,13 @@ category: explanation
 
 ## The type is the intent
 
-Every route handler returns a *value*, and the type of that value is the intent. `Template` means a full page, `Fragment` means one named [[docs/build-apps/html-fragments/fragment-blocks|template block]], `Page` lets Chirp choose between them based on the request, and a handful of others cover streaming, redirects, and mutations.
+In the [[docs/get-started/search|search app]], `Page` gives a visitor who
+opens the URL the whole template and a visitor who types a query just the
+results block. Use `Template` when you always want the document and `Fragment`
+when you always want one [[docs/build-apps/html-fragments/fragment-blocks|named block]].
 
-Chirp reads the return type and does [[docs/about/core-concepts/hypermedia-model|content negotiation]] — picking full-page versus fragment, composing layouts, and adding htmx headers — for you. No `make_response()`, no `jsonify()`, no manual content-type wiring.
+Chirp sets the response headers and renders the value your handler returns.
+See [[docs/about/core-concepts/hypermedia-model|how a request selects the HTML]].
 
 ```python
 return "Hello"                                       # -> 200, text/html
@@ -29,8 +33,6 @@ return MutationResult("/contacts", *fragments)       # -> fragments (htmx) or 30
 return ValidationError("page.html", "form", errors=e)# -> 422 + re-rendered form
 return Redirect("/login")                            # -> 302
 ```
-
-This page is the map. Use the decision table to find your return type, then jump to that type's section.
 
 ## Pick a return type
 
@@ -93,11 +95,11 @@ def results(request: Request):
     return Fragment("search.html", "results_list", results=do_search(request))
 ```
 
-Same template, same data, narrower scope. This is Chirp's core move — one template serves both the full page and the htmx swap. See [[docs/build-apps/html-fragments/fragments|Fragments]] for the full story.
+The response contains just `results_list`. See [[docs/build-apps/html-fragments/fragments|Fragments]] for the matching HTML.
 
 ## Page
 
-Auto-detects whether to return a full page or a fragment based on the request — full template for a browser, block for an htmx swap:
+A direct visit gets the full document. A request for a narrow update gets the named block.
 
 ```python
 from chirp import Page

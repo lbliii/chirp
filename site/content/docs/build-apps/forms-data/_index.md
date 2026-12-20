@@ -14,14 +14,7 @@ cascade:
   type: doc
 ---
 
-Use this section when request data becomes application data: parse forms,
-validate mutations, query SQLite or Postgres, and define verified
-SQL-to-render data contracts. Each topic below is its own page — start with
-[[docs/build-apps/forms-data/forms-validation|Forms & Validation]] to handle a
-POST, reach for the [[docs/build-apps/forms-data/database|Database]] when you
-need storage, and define [[docs/build-apps/forms-data/shapes|Shapes]] when you
-want `app.check()` to verify your SQL against your templates before you serve a
-byte.
-
-:::{child-cards}
-:::
+- [[docs/build-apps/forms-data/forms-validation|Validate a form]] and show errors beside the submitted values.
+- [[docs/build-apps/forms-data/database|Save and read records]] in SQLite or PostgreSQL.
+- [[docs/build-apps/forms-data/shapes|Declare a Shape]] to check the fields a template reads against the columns your query selects.
+- [[docs/build-apps/streaming-updates/burrow|Watch a live SQLite list with Burrow]]. This experimental feature requires separate access checks for each viewer.

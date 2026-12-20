@@ -5,8 +5,9 @@
 
 get-started:
   title: Get Started
-  description: Install Chirp and build your first hypermedia app.
+  description: Run a search, submit a form and start a project.
   nodes:
-    - docs/get-started
-    - docs/get-started/installation
+    - docs/get-started/search
+    - docs/get-started/first-fragment-app
+    - docs/get-started/quickstart
     - docs/get-started/project-layout

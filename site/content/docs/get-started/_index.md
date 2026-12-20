@@ -1,6 +1,6 @@
 ---
 title: Get Started
-description: Install Chirp and build your first HTMX-friendly, server-rendered web application
+description: Run a search page, submit a form or generate a starter project.
 draft: false
 weight: 1
 lang: en
@@ -14,75 +14,20 @@ cascade:
   type: doc
 ---
 
-[[docs/get-started/search|Build the search page]] · A visitor opening a URL gets the full page. Typing a query updates only the results. Both responses come from the same template.
-
-
-New to Chirp? Start here. This section takes you from zero to a running,
-server-rendered app that swaps HTML fragments over the wire — no SPA, no JSON
-API. Coming from Flask or Django, you already know routes and templates; the new
-idea is that the [[docs/about/core-concepts/return-values|return type is the intent]]
-(return a `Fragment`, a `Page`, a stream), and Chirp handles content negotiation
-and htmx awareness for you.
+[[docs/get-started/search|Run a search page]] with one Python file and one HTML template.
+Type a query to change the list, then open the same query as a link to see the full page.
 
 ## Prerequisites
 
-This documentation assumes you are comfortable with:
-
-- **Python** (3.14+)
-- **HTML** and basic HTTP (methods, forms, cookies)
-- **htmx** basics — partial page updates via attributes like `hx-get` and `hx-target`
-  ([htmx.org docs](https://htmx.org/docs/))
-
-Helpful before you go deep:
-
-- **Coming from Flask?** → [[docs/tutorials/coming-from-flask|Coming from Flask]]
-- **Evaluating Chirp?** → [[docs/about/comparison|When to use Chirp]] and
-  [[docs/about/non-goals|Non-goals]]
-- **Agent or IDE tooling?** → site-wide doc index at `/chirp/llms.txt` (generated on build)
+Use Python 3.14 or later. The [[docs/get-started/installation|installation guide]]
+covers virtual environments, pip and uv. The example introduces the htmx
+attributes as you use them.
 
 ## Learning path
 
-Follow [[docs/get-started/learning-path|the numbered learning path]] for the full
-curriculum in order. The cards below are the same steps — start with the path page
-if you want one checklist.
+- [[docs/get-started/first-fragment-app|Add a note]] with a form and test the response.
+- [[docs/get-started/quickstart|Start a project]] with login and a dashboard. See [[docs/get-started/project-layout|where the files go]].
+- [[docs/get-started/learning-path|Follow the learning path]] from a local app to deployment.
 
-:::{cards}
-:columns: 2
-:gap: medium
-
-:::{card} Learning Path
-:icon: map
-:link: /chirp/docs/get-started/learning-path/
-:description: Numbered curriculum from install to deployment
-The full first-week path in one page.
-:::{/card}
-
-:::{card} Installation
-:icon: download
-:link: /chirp/docs/get-started/installation/
-:description: Install Chirp with pip, uv, or from source
-Get Chirp running in your environment.
-:::{/card}
-
-:::{card} Quickstart
-:icon: zap
-:link: /chirp/docs/get-started/quickstart/
-:description: Build your first Chirp app in 5 minutes
-From hello world to fragment rendering.
-:::{/card}
-
-:::{card} First Fragment App
-:icon: layers
-:link: /chirp/docs/get-started/first-fragment-app/
-:description: Build a small htmx app with one template
-Routes, `Page`, `Fragment`, a form POST, and `chirp check`.
-:::{/card}
-
-:::{card} Project Layout
-:icon: folder
-:link: /chirp/docs/get-started/project-layout/
-:description: Recommended directory structure
-Conventions used by chirp new.
-:::{/card}
-
-:::{/cards}
+Coming from Flask? [[docs/tutorials/coming-from-flask|Map your existing routes to Chirp]].
+You can also [[docs/about/comparison|compare frameworks]], check [[docs/about/non-goals|the limits]] or use the [index for tools](/chirp/llms.txt).

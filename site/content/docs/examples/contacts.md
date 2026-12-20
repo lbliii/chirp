@@ -10,13 +10,9 @@ keywords: [contacts, crud, validation, oob, htmx]
 category: examples
 ---
 
-A no-dependency htmx CRUD app — add, search, edit, and delete contacts — built on
-plain Chirp return types and in-memory state. Reach for it after
-[[docs/get-started/first-fragment-app|your first fragment app]] when you want a
-realistic mutation loop: a search box that swaps a table, a form that re-renders
-with 422 validation errors, an add that updates the table and its count badge in
-one response, and a delete that re-renders the table and fires an `HX-Trigger`
-event to drive a toast.
+Start with [[docs/examples|the setup commands]], then
+[edit two rows](#edit-two-rows-and-undo-a-save). Contacts keeps its records in
+memory. Each edit updates just one row. Adding a contact changes both the table and the count.
 
 ## What It Teaches
 
@@ -45,11 +41,11 @@ adding, or deleting refreshes the table.
 ::::{code-tabs}
 
 ```bash title="Run"
-PYTHONPATH=src python examples/standalone/contacts/app.py
+uv run --group dev python examples/standalone/contacts/app.py
 ```
 
 ```bash title="Test"
-pytest examples/standalone/contacts/
+uv run --group dev pytest examples/standalone/contacts/
 ```
 
 ::::

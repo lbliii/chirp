@@ -3,7 +3,7 @@
     <div>
       <span class="stamp">Behind the headline</span>
       <h2>What changed?</h2>
-      <p>Open a newspaper and you get every section. Ask for the latest headline and the server can send just that block. Compare the two sample responses.</p>
+      <p>The button above changes the headline in your browser. In a Chirp app, Python can send that headline as a fragment. Compare the two sample responses.</p>
       <a class="more" href="/product/pages/">How pages and fragments work →</a>
     </div>
     <fieldset>
@@ -11,7 +11,7 @@
       <label><input type="radio" name="response" value="first" checked> Open the page</label>
       <label><input type="radio" name="response" value="second"> Update the story</label>
       <div class="sample first">
-        <strong>Full document</strong>
+        <strong>Inside the full page</strong>
         <pre><code>&lt;main&gt;
   &lt;h1&gt;Chirp&lt;/h1&gt;
   <mark>&lt;h2 id="story"&gt;Local page changes its story!&lt;/h2&gt;</mark>
@@ -19,7 +19,7 @@
 &lt;/main&gt;</code></pre>
       </div>
       <div class="sample second">
-        <strong>Story block</strong>
+        <strong>Fragment only</strong>
         <pre><code><mark>&lt;h2 id="story"&gt;Sidebar refuses to comment!&lt;/h2&gt;</mark></code></pre>
         <p>The masthead and sidebar stay in the browser.</p>
       </div>

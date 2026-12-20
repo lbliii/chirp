@@ -10,63 +10,35 @@ keywords: [install, pip, uv, extras, forms, sessions, auth, testing]
 category: onboarding
 ---
 
-Get Chirp installed, add optional extras when you need them, and scaffold a
-running project. Chirp ships routing, templates (Kida), return-type content
-negotiation, middleware, forms, validation, sessions, auth helpers, streaming
-HTML, SSE, static files, testing tools, and hypermedia contract checks in one
-framework. Optional PyPI extras add multipart parsing, argon2,
-PostgreSQL access, LLM streaming, and Redis — see the table below.
-
 ## Prerequisites
 
-- **Python 3.14+** (free-threading build recommended)
+Use Python 3.14 or later. Both standard and [[docs/about/thread-safety|free-threaded]]
+builds work. In your project directory, create and activate a virtual environment.
 
-:::{note}
-Chirp runs on both the GIL and [[docs/about/thread-safety|free-threading]]
-builds of Python 3.14. The free-threading build unlocks true parallelism for
-concurrent request handling.
-:::
+```bash
+python -m venv .venv
+source .venv/bin/activate
+```
+
+In Windows PowerShell, activate it with `.venv\Scripts\Activate.ps1` instead.
 
 ## Install
 
-::::{code-tabs}
-:sync: install
-
-```bash title="uv"
-uv add bengal-chirp
+```bash
+python -m pip install bengal-chirp
 ```
 
-```bash title="pip"
-pip install bengal-chirp
-```
-
-```bash title="From source"
-git clone https://github.com/lbliii/chirp.git
-cd chirp
-uv sync --group dev
-```
-
-::::
-
-For a macOS window or app bundle, see the
-[[docs/quality/deployment/desktop|Perch]].
+In an existing uv project, use `uv add bengal-chirp` and run Python with `uv run python`.
+For a macOS window or app bundle, see [[docs/quality/deployment/desktop|Perch]].
 
 ## Verify
 
-```python
-import chirp
-print(chirp.__version__)
-```
-
-You should see the installed version printed. Now [[docs/get-started/quickstart|scaffold your first project]]:
-
 ```bash
-chirp new myapp
-cd myapp
-python app.py
+python -c "import chirp; print(chirp.__version__)"
 ```
 
-Open `http://127.0.0.1:8000` in your browser.
+Once you see a version, [[docs/get-started/search|run the search page]] with the
+base package. For a login form and dashboard, [[docs/get-started/quickstart|install the starter extras and generate a project]].
 
 ## Optional extras
 
@@ -99,8 +71,7 @@ uv add "bengal-chirp[forms,sessions,testing]"
 | `all` | The common extras together | `forms` + `sessions` + `auth` + `testing`/`ai` + `data-pg` + `markdown` |
 
 SQLite needs no extra — it ships in the standard library as `sqlite3`. The `all`
-extra covers the broadly useful set; it does **not** include `ui`, `config`, or
-`redis`, which you add deliberately. Install several at once with a comma list:
+extra leaves out `config` and `redis`. Add either separately if needed. Install several at once with a comma list:
 `uv add "bengal-chirp[forms,auth,data-pg]"`.
 :::
 
@@ -143,7 +114,4 @@ See the [[docs/reference/cli|CLI reference]] for full flag details.
 
 ## Next steps
 
-:::{related}
-:limit: 3
-:section_title: Next Steps
-:::
+[[docs/get-started/search|Run the search page]] · [[docs/get-started/quickstart|Generate a project]]

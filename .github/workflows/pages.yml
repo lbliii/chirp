@@ -38,7 +38,7 @@ jobs:
         run: |
           fura="$RUNNER_TEMP/publisher/bin/fura"
           "$fura" --app-root site check --content-only --warnings-as-errors
-          "$fura" --app-root site export --fresh --base-path /chirp --base-url https://lbliii.github.io/chirp
+          "$fura" --app-root site build --full --workers 3 --base-path /chirp --base-url https://lbliii.github.io/chirp
           touch site/public/.nojekyll
 
       - name: Verify and stage Pages
