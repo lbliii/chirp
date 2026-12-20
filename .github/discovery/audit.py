@@ -4,6 +4,7 @@ import argparse
 import json
 import os
 import re
+import sys
 import xml.etree.ElementTree as ET
 from collections import defaultdict, deque
 from html.parser import HTMLParser
@@ -11,7 +12,7 @@ from pathlib import Path
 from urllib.parse import quote, unquote, urljoin, urlsplit
 
 
-def typed(node, context=None):
+def typed(node, context=None) -> bool:
     """Check the envelope of a JSON-LD document, not its vocabulary."""
     if isinstance(node, list):
         return bool(node) and all(typed(item, context) for item in node)
@@ -23,13 +24,11 @@ def typed(node, context=None):
     names = node.get("@type")
     if not isinstance(names, list):
         names = [names]
-    return bool(context and names) and all(
-        isinstance(t, str) and t.strip() for t in names
-    )
+    return bool(context and names) and all(isinstance(t, str) and t.strip() for t in names)
 
 
 class Page(HTMLParser):
-    def __init__(self, path):
+    def __init__(self, path) -> None:
         super().__init__()
         self.links = set()
         self.ids = set()
@@ -44,7 +43,7 @@ class Page(HTMLParser):
         self.close()
         self.title = " ".join(self.title.split()).casefold()
 
-    def handle_starttag(self, tag, attrs):
+    def handle_starttag(self, tag, attrs) -> None:
         a = {k: v or "" for k, v in attrs}
         if "id" in a:
             self.ids.add(a["id"])
@@ -65,26 +64,26 @@ class Page(HTMLParser):
         if tag == "meta":
             content = a.get("content", "")
             if a.get("name", "").lower() in {"robots", "googlebot"}:
-                self.hidden |= bool(re.search(r"\b(noindex|none)\b", content, re.I))
+                self.hidden |= bool(re.search(r"\b(noindex|none)\b", content, re.IGNORECASE))
             if a.get("http-equiv", "").lower() == "refresh":
-                match = re.search(r";\s*url\s*=\s*(.+)", content, re.I)
+                match = re.search(r";\s*url\s*=\s*(.+)", content, re.IGNORECASE)
                 if match:
                     self.redirect = match[1].strip(" \"'")
 
-    def handle_endtag(self, tag):
+    def handle_endtag(self, tag) -> None:
         if tag == "title":
             self.in_title = False
         if tag == "script":
             self.in_json = False
 
-    def handle_data(self, data):
+    def handle_data(self, data) -> None:
         if self.in_title:
             self.title += data
         if self.in_json:
             self.schema[-1] += data
 
 
-def audit(root, base, depth=3):
+def audit(root, base, depth=3) -> dict:
     root = root.resolve()
     base = base.rstrip("/") + "/"
     site = urlsplit(base)
@@ -98,7 +97,7 @@ def audit(root, base, depth=3):
     }
     issues = defaultdict(set)
 
-    def local(url):
+    def local(url) -> None:
         parts = urlsplit(url)
         path = unquote(parts.path)
         if parts.netloc.lower() != site.netloc.lower() or parts.scheme not in {
@@ -128,7 +127,10 @@ def audit(root, base, depth=3):
         seen.add(key)
         if key not in files:
             raise ValueError("Missing local sitemap or out-of-scope index entry")
-        doc = ET.parse(files[key]).getroot()
+        raw = files[key].read_text(encoding="utf-8")
+        if "<!DOCTYPE" in raw:
+            raise ValueError("Unexpected DTD in a generated sitemap")
+        doc = ET.fromstring(raw)  # noqa: S314 - local, DTD rejected above
         kind = doc.tag.split("}")[-1]
         if kind not in {"sitemapindex", "urlset"}:
             raise ValueError("Expected sitemapindex or urlset")
@@ -148,10 +150,7 @@ def audit(root, base, depth=3):
         name: Page(path)
         for name, path in sorted(files.items())
         if name.endswith(".html")
-        and (
-            name in listed
-            or not name.startswith(("_nav/", "guides/experiments/starter/"))
-        )
+        and (name in listed or not name.startswith(("_nav/", "guides/experiments/starter/")))
     }
     if home not in listed:
         issues["missing-home"].add(home)
@@ -184,7 +183,9 @@ def audit(root, base, depth=3):
                     for raw in page.schema:
                         try:
                             valid = typed(json.loads(raw))
-                        except (ValueError, RecursionError):
+                        except ValueError:
+                            valid = False
+                        except RecursionError:
                             valid = False
                         if not valid:
                             issues["invalid-jsonld"].add(name)
@@ -242,13 +243,11 @@ def audit(root, base, depth=3):
         "with_jsonld": covered,
         "depth_limit": depth,
         "max_depth": max((distance[n] for n in eligible if n in distance), default=0),
-        "findings": {
-            key: sorted(values) for key, values in sorted(issues.items()) if values
-        },
+        "findings": {key: sorted(values) for key, values in sorted(issues.items()) if values},
     }
 
 
-def main():
+def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
     parser.add_argument("base")
@@ -263,7 +262,9 @@ def main():
     lines = [
         "## Search discovery",
         "",
-        f"{report['listed']} sitemap pages · {report['with_jsonld']}/{report['eligible']} eligible pages with typed JSON-LD · longest reachable path {report['max_depth']} clicks · target ≤ {args.depth}",
+        f"{report['listed']} sitemap pages · "
+        f"{report['with_jsonld']}/{report['eligible']} eligible pages with typed JSON-LD · "
+        f"longest reachable path {report['max_depth']} clicks · target ≤ {args.depth}",
         "",
     ]
     failed = False
@@ -280,22 +281,21 @@ def main():
         }
         failed |= bool(new) and not advisory
         if new and advisory and os.environ.get("GITHUB_ACTIONS") == "true":
-            print(
-                f"::warning title=Search discovery::{len(new)} new {key} findings. See the build summary."
+            sys.stdout.write(
+                f"::warning title=Search discovery::{len(new)} new {key} findings. "
+                "See the build summary.\n"
             )
         lines.append(f"- **{key}** {len(values)} ({len(new)} new)")
         for value in (new or values)[:5]:
             safe = quote(value[:240], safe=" /.-_#")
             lines.append(f"  - `{safe}`")
     summary = "\n".join(lines) + "\n"
-    print(summary)
+    sys.stdout.write(summary)
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a", encoding="utf-8") as out:
             out.write(summary)
     if failed:
-        raise SystemExit(
-            "New sitemap, link, title or structured data errors. Fix the paths above and rerun the audit."
-        )
+        raise SystemExit("New sitemap, link, title or structured data errors. See the summary.")
 
 
 if __name__ == "__main__":
