@@ -28,7 +28,7 @@ It does not promote QUERY to a stable or universally deployable feature.
 | Tracing | Live Pounce span-manager boundary | Span attributes receive method, path, protocol metadata, and headers—not body bytes. |
 
 The dedicated `query-interop` CI job uses Linux CPython 3.14t with the GIL
-disabled. It installs `bengal-pounce[h2,h3]==0.11.1`, `httpx[http2]`, Uvicorn
+disabled. It installs `bengal-pounce[h2,h3]==0.11.2`, `httpx[http2]`, Uvicorn
 0.32.0, and the Ubuntu runner's Nginx package. The job verifies the Pounce
 version and GIL state before running the matrix. On a redirect transport
 failure, the wire test reports the hops HTTPX attempted, the statuses it
@@ -40,7 +40,7 @@ Run the non-browser matrix locally with:
 
 ```bash
 uv sync --python 3.14t --no-sources --group dev
-uv pip install "bengal-pounce[h2,h3]==0.11.1" "httpx[http2]>=0.27.0" "uvicorn==0.32.0"
+uv pip install "bengal-pounce[h2,h3]==0.11.2" "httpx[http2]>=0.27.0" "uvicorn==0.32.0"
 PYTHON_GIL=0 uv run --no-sync pytest tests/interop/test_query_wire.py -q
 ```
 

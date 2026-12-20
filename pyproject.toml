@@ -418,9 +418,9 @@ dist = { shell = "rm -rf dist/ dist-desktop/ && uv build --out-dir dist/ && uv b
 
 # Docs site (see docs/architecture-guide.md for the isolated Furatena checkout).
 # env/python.env sets PYTHON_GIL=0; .python-version pins 3.14t (see config/python.env).
-site-build = { cmd = ".publisher/.venv/bin/fura --app-root site export --fresh", envfile = "config/python.env", help = "Run Furatena export" }
-site-build-prod = { cmd = ".publisher/.venv/bin/fura --app-root site export --fresh --base-path /chirp --base-url https://lbliii.github.io/chirp", envfile = "config/python.env", help = "Run Furatena export" }
-site-serve = { cmd = ".publisher/.venv/bin/fura --app-root site serve --author", envfile = "config/python.env", help = "Run Furatena serve" }
+site-build = { cmd = ".publisher/.venv/bin/fura --app-root site build --full", envfile = "config/python.env", help = "Run Furatena build" }
+site-build-prod = { cmd = ".publisher/.venv/bin/fura --app-root site build --full --base-path /chirp --base-url https://lbliii.github.io/chirp", envfile = "config/python.env", help = "Run Furatena build" }
+site-serve = { cmd = ".publisher/.venv/bin/fura --app-root site serve", envfile = "config/python.env", help = "Run Furatena serve" }
 bengal = { cwd = "site", cmd = "uv run --group docs bengal", envfile = "config/python.env", help = "Run Bengal in site/ with free-threaded defaults (e.g. poe bengal s)" }
 
 # Changelog (towncrier)
