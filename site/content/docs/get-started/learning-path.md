@@ -1,8 +1,8 @@
 ---
 title: Learning Path
-description: Numbered curriculum from install to deployment — the recommended first-week path through Chirp docs and examples
+description: From a local search page to a deployed application
 draft: false
-weight: 5
+weight: 40
 lang: en
 type: doc
 tags: [getting-started, learning-path, curriculum]
@@ -10,32 +10,26 @@ keywords: [learning path, curriculum, onboarding, tutorial order]
 category: onboarding
 ---
 
-Follow these steps in order. Each link is self-contained; later steps assume earlier ones.
+Use the same search app for steps 1–3 and 6. Pick a larger example when you need forms or live data.
 
 ## 1. Install and verify
 
-[[docs/get-started/installation|Installation]] — `pip install bengal-chirp` or `uv add bengal-chirp`, Python 3.14+.
-
-Create a project with `chirp new myapp`. The generated templates and CSS belong to your application.
+[[docs/get-started/installation|Set up Python 3.14+]] and install `bengal-chirp`.
 
 ## 2. Run your first app
 
-Pick one entry point:
-
-- **Scaffold (recommended):** [[docs/get-started/quickstart|Quickstart]] — `chirp new myapp && python app.py`
-- **Smallest loop:** [[docs/get-started/first-fragment-app|First Fragment App]] — one file, one template, `Page` / `Fragment`, tests
-
-Both teach the hypermedia loop: full page for browsers, HTML fragment for htmx.
+[[docs/get-started/search|Open the search page]]. Type **ap**, then request
+`/search?q=ap` directly. Find the form in the full response and the list in both.
 
 ## 3. Learn the mental model
 
-[[docs/about/core-concepts/return-values|Return values]] — the type *is* the intent (`Template`, `Page`, `Fragment`, `FormAction`, …).
+[[docs/about/core-concepts/return-values|Choose a response]]. Compare `Page` in search with `Fragment` in [[docs/get-started/first-fragment-app|the notes form]].
 
-Skim [[docs/about/core-concepts/hypermedia-model|Hypermedia model]] if you want the why before building more.
+[[docs/about/core-concepts/hypermedia-model|Follow a request]] from the browser to the route and back.
 
 ## 4. Learn project shape
 
-[[docs/get-started/project-layout|Project layout]] — where `chirp new` puts handlers, templates, static files, and tests.
+[[docs/get-started/quickstart|Generate a project]] and [[docs/get-started/project-layout|see where]] `chirp new` puts handlers, templates, static files, and tests.
 
 ## 5. Tier 1 — basics (examples)
 
@@ -53,11 +47,11 @@ Recipe collection: [[docs/tutorials/htmx-patterns|htmx Patterns]].
 
 [[docs/about/core-concepts/contracts|Contracts]] — what `chirp check` validates and why.
 
-Run on your app:
+From the folder containing `app.py`, run the first command. Use the second to fail CI on warnings.
 
 ```bash
-chirp check myapp:app
-chirp check myapp:app --warnings-as-errors   # CI posture
+PYTHONPATH=. chirp check app:app
+PYTHONPATH=. chirp check app:app --warnings-as-errors
 ```
 
 Category reference: [[docs/quality/contracts-debugging/categories|Contract categories]].
@@ -72,9 +66,7 @@ Follow the [[docs/tutorials/full-application-journey|full application journey]] 
 
 ## 9. Ship
 
-When you deploy:
-
-[[docs/quality/deployment/production|Production deployment]] — Pounce, `chirp check --deploy`, workers, metrics.
+[[docs/quality/deployment/production|Configure Pounce and its workers]], run `chirp check --deploy` and review metrics.
 
 ---
 
@@ -86,8 +78,3 @@ When you deploy:
 | Migrate from Flask | [[docs/tutorials/coming-from-flask|Coming from Flask]] |
 | Add auth | [[docs/tutorials/auth-login-walkthrough|Login walkthrough]] |
 | Look up a symbol | [[docs/reference|Reference]] · [[docs/reference/glossary|Glossary]] |
-
-:::{related}
-:limit: 3
-:section_title: Next Steps
-:::

@@ -12,30 +12,18 @@ category: reference
 
 ## Overview
 
-Every public name lives on the top-level `chirp` package. This page is the
-searchable index of that surface: what to import, its one-line job, and how
-stable it is.
+Use this index to find names you can import from `chirp`. The groups follow
+`chirp._API_STATUS`. The stable core carries the strongest compatibility
+promise. Provisional names can change between minor versions. Debug and
+advanced names support diagnostics and introspection.
 
-Names are grouped by maturity:
-
-- **Stable** — safe to build on; the core you reach for every day.
-- **Provisional** — works today, may shift between minor versions.
-- **Debug / advanced** — introspection and internals you rarely import directly.
-
-For field-by-field config see [[docs/about/core-concepts/configuration|Configuration]].
-For the exception hierarchy see [[docs/reference/errors|Errors]]. For *which*
-return type to reach for, see the [[docs/about/core-concepts/return-values|return-type decision tree]].
-
-:::{tip}
-The stable / provisional / debug split is not editorial flavor — it mirrors
-Chirp's `chirp._API_STATUS` registry, which is enforced against the public-API
-docs in CI. A name's tier tells you the compatibility promise attached to it.
-:::
+[[docs/about/core-concepts/configuration|Configuration fields]] ·
+[[docs/reference/errors|Exceptions]] ·
+[[docs/about/core-concepts/return-values|Choose a response]]
 
 ## Stable core
 
-The 80% you import to build an app. Each name is importable directly from
-`chirp`:
+Import the names you need directly from `chirp`.
 
 ```python
 from chirp import (

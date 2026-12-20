@@ -1,8 +1,8 @@
 ---
-title: First Fragment App
-description: Build a small htmx-backed Chirp app with Page, Fragment, forms, tests, and chirp check
+title: Add a note with a form
+description: Return a list after a POST, then test the page and the fragment.
 draft: false
-weight: 25
+weight: 15
 lang: en
 type: doc
 tags: [getting-started, fragments, htmx, testing]
@@ -12,24 +12,15 @@ category: onboarding
 
 ## What You Will Build
 
-Build a tiny notes app — one Python file, one template — that shows Chirp's whole
-hypermedia loop. A browser visit gets a full page. An htmx request gets back only
-the named [[docs/build-apps/html-fragments/fragments|fragment]] (a template block)
-it asked to swap. A form POST returns the updated fragment, not JSON. The
-[[docs/about/core-concepts/return-values|return type]] you choose — `Page` vs
-`Fragment` — is the only thing that decides which one a request gets.
+Add a note and watch the list change. The POST route always sends a
+`Fragment`. Compare it with the [[docs/get-started/search|search route]], which can also serve a full page.
 
-You have a choice for the starting point:
-
-- Run `chirp new` when you want auth, sessions, CSRF, static files, and tests
-  already wired (a batteries-included scaffold).
-- Follow this guide when you want the smallest complete example of the fragment
-  model, with nothing you didn't type yourself.
+Use a fresh folder and a [[docs/get-started/installation|Python environment with Chirp installed]].
+Keep this exercise local. It holds notes in one worker's memory, loses them on restart
+and omits authentication and CSRF protection. The form requires htmx.
+For a project with those protections, [[docs/get-started/quickstart|use the starter]].
 
 ## Build And Run
-
-::::{steps}
-:::{step} Create the project files
 
 Make the project directory and its template/test folders:
 
@@ -57,13 +48,13 @@ class Note:
     body: str
 
 
-app = App(config=AppConfig(template_dir=Path(__file__).parent / "templates"))
+app = App(config=AppConfig(workers=1, template_dir=Path(__file__).parent / "templates"))
 
 _lock = Lock()
 _next_id = 3
 _notes = [
-    Note(1, "Return types carry rendering intent."),
-    Note(2, "One template can serve pages and fragments."),
+    Note(1, "Buy apples."),
+    Note(2, "Pack lunch."),
 ]
 
 
@@ -118,7 +109,7 @@ render — once inside the full page, once on its own for the swap.
           hx-target="#notes-list"
           hx-swap="outerHTML"
           hx-on::after-request="if (event.detail.successful) this.reset()">
-      <input name="body" required>
+      <label>Note <input name="body" required></label>
       <button type="submit">Add</button>
     </form>
 
@@ -134,46 +125,34 @@ render — once inside the full page, once on its own for the swap.
 </html>
 ```
 
-:::{/step}
-:::{step} Run it
-
 Start the dev server:
 
 ```bash
 python app.py
 ```
 
-Open `http://127.0.0.1:8000`. The first request renders the full document. When
-the form submits, htmx sends `POST /notes` and Chirp returns only the
-`notes_list` block — the same block, served as a fragment because the handler
-returned `Fragment`.
-
-:::{/step}
-::::{/steps}
+Open [Notes](http://127.0.0.1:8000/), enter **Call the bakery** and press **Add**.
+The form sends `POST /notes`. The response contains the `notes_list` block,
+including your new note. This example loads htmx 2.0.10 from a CDN for its
+form reset handler.
 
 ## Check The Contract
 
-`chirp check` validates that your routes and template blocks actually line up —
-it is the static side of Chirp's [[docs/quality/contracts-debugging/categories|contract]]
-model. Run it against the import string for your app object:
+Check the route and template names from the directory containing `app.py`.
 
 ```bash
-chirp check app:app
+PYTHONPATH=. chirp check app:app
 ```
 
-The check should be clean.
+Rename the `notes_list` block in the template and run the command again.
+Look for the missing block in the report. Restore the name before continuing.
 
-:::{warning}
-Rename the `notes_list` block but forget to update the matching
-`Page("notes.html", "notes_list", ...)` call and `chirp check` reports the
-missing block at startup — before a request ever runs — instead of letting htmx
-swap an empty or wrong response into the page.
-:::
-
-For CI, promote warnings to failures so a broken swap can't merge:
+Expect a warning about missing security headers in this local example.
+For a deployed app, [[docs/quality/deployment/auth-hardening|configure the security middleware]]
+and resolve warnings before enabling the stricter CI check below.
 
 ```bash
-chirp check app:app --warnings-as-errors
+PYTHONPATH=. chirp check app:app --warnings-as-errors
 ```
 
 ## Add A Smoke Test
@@ -181,45 +160,43 @@ chirp check app:app --warnings-as-errors
 Install the testing extra if you did not already:
 
 ```bash
-uv add "bengal-chirp[testing]"
+python -m pip install "bengal-chirp[testing]" pytest pytest-asyncio
 ```
 
 Create `tests/test_notes.py`. Chirp's
-[[docs/quality/testing/test-client|TestClient]] is an async context manager;
-sending the `HX-Request` header makes Chirp treat the call like an htmx request,
-so you can assert the page-vs-fragment behavior directly:
+[[docs/quality/testing/test-client|TestClient]] opens the page and submits the form.
+The second request carries the `HX-Request` header that htmx sends.
 
 ```python
+import pytest
+
 from app import app
 from chirp.testing import TestClient
 
 
+@pytest.mark.asyncio
 async def test_notes_page_and_fragment() -> None:
     async with TestClient(app) as client:
         page = await client.get("/")
         assert page.status == 200
         assert "<html" in page.text
-        assert "Return types carry rendering intent." in page.text
+        assert "Buy apples." in page.text
 
         fragment = await client.post(
             "/notes",
-            data={"body": "Fragments keep swaps narrow."},
+            data={"body": "Call the bakery."},
             headers={"HX-Request": "true"},
         )
         assert fragment.status == 200
         assert "<html" not in fragment.text
         assert 'id="notes-list"' in fragment.text
-        assert "Fragments keep swaps narrow." in fragment.text
+        assert "Call the bakery." in fragment.text
 ```
 
-These are plain `async def` tests, so they need `pytest-asyncio` with
-`asyncio_mode = "auto"` set under `[tool.pytest.ini_options]` in your
-`pyproject.toml` — then `pytest` awaits the coroutines with no per-test marker.
-
-Run it:
+From the directory containing `app.py`, run
 
 ```bash
-pytest
+python -m pytest
 ```
 
 ## Where To Go Next
@@ -227,6 +204,3 @@ pytest
 - [[docs/about/core-concepts/return-values|Return Values]] explains when to choose `Template`, `Page`, `Fragment`, `OOB`, `Suspense`, `Stream`, and `EventStream`.
 - [[docs/build-apps/html-fragments/fragments|Fragments]] covers named block rendering and htmx targeting in more detail.
 - [[docs/examples|Examples]] points to larger runnable apps with validation, OOB updates, SSE, and app shells.
-
-:::{related}
-:::

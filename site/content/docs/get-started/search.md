@@ -1,19 +1,39 @@
 ---
 title: One search page, two responses
-description: Serve a full page and an htmx results fragment from a single Python route.
+description: Use one Python route to serve a page and update its results.
 weight: 5
 ---
 
-Install `bengal-chirp` on Python 3.14+ and create a directory named `templates`.
-The application owns the HTML. The form also works when the browser cannot load htmx.
+Type **ap** in the fruit search field. Pear disappears. The cursor stays in
+the search field. Open the same query in another tab and you get the form
+and the two matching fruits together.
 
-Save this as `app.py`.
+## Run the example
+
+Use Python 3.14 or later in a fresh [[docs/get-started/installation|virtual environment]].
+[Download the two files](https://lbliii.github.io/chirp/fruit-search.zip) and unzip them,
+or copy them from this page. In the directory containing `app.py`, run
+
+```bash
+python -m pip install bengal-chirp
+python app.py
+```
+
+Open [the search page](http://127.0.0.1:8000/search). Type **ap**, then **zz**
+for “No matches”. Clear the field to bring all three fruits back.
+
+Chirp loads htmx from a CDN. If the script can't load, press **Find**.
+The browser submits the same query and reloads the page.
+
+## The Python route
+
+Save this as `app.py`. The route reads `q` from the URL, filters the list and
+passes the matches to a Kida template.
 
 ```python
-from pathlib import Path
 from chirp import App, AppConfig, Page, Request
 
-app = App(config=AppConfig(template_dir=Path(__file__).parent / "templates"))
+app = App(config=AppConfig(htmx=True, workers=1))
 fruit = ("apple", "apricot", "pear")
 
 @app.route("/search")
@@ -26,15 +46,19 @@ if __name__ == "__main__":
     app.run()
 ```
 
-Save this as `templates/search.html`.
+## The HTML template
+
+Create a directory called `templates` beside `app.py`. Save this as
+`templates/search.html`. Keep the form outside the block so the browser can
+replace the list without disturbing the cursor.
 
 ```html
 <!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Fruit search</title>
-  <script defer src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.10/dist/htmx.min.js"></script>
 </head>
 <body><main>
   <form method="get" action="/search" hx-get="/search"
@@ -44,7 +68,7 @@ Save this as `templates/search.html`.
     <button>Find</button>
   </form>
   {% block results %}
-  <ul id="results" hx-disinherit="*" aria-live="polite">
+  <ul id="results" aria-live="polite">
     {% for item in items %}<li>{{ item }}</li>{% else %}<li>No matches</li>{% end %}
   </ul>
   {% endblock %}
@@ -52,28 +76,45 @@ Save this as `templates/search.html`.
 </html>
 ```
 
-Run `python app.py` and visit `http://127.0.0.1:8000/search`. Type **ap**.
-Apple and apricot remain. The input keeps focus because only the list changes.
+Run the commands above from the folder containing `app.py`.
+The form waits for a quarter second after you type, then asks for `/search`.
 
 ## Inspect the response
 
-In a second terminal request the same URL twice.
+Open [the filtered page](http://127.0.0.1:8000/search?q=ap) in a new tab.
+Compare that visit with typing **ap** in the original tab.
+
+| Request to `/search?q=ap` | What Chirp sends |
+| --- | --- |
+| Open the link | The whole document, including the form with `ap` in the field |
+| Type in the field | Only the `results` block, starting with `<ul id="results"` |
+
+In a second terminal you can see both responses.
 
 ```bash
 curl 'http://127.0.0.1:8000/search?q=ap'
 curl -H 'HX-Request: true' -H 'HX-Target: results' 'http://127.0.0.1:8000/search?q=ap'
 ```
 
-The first response includes the form. The second contains just the list, including its
-`id` so the next update still has a target. Try **zz** for the empty state.
+The second request carries htmx headers. `Page` uses the block name
+`results` to pick the HTML to send. In the browser, `hx-target="#results"`
+finds the element to replace. `outerHTML` replaces the list itself, so the
+new list needs the same ID even when it's empty.
 
 ## Find a broken connection
 
-Change `hx-target` to `#missing`. From the project root run
-`PYTHONPATH=. chirp check app:app`. The checker warns that no element has
-the ID `missing`. Restore `#results` and run the check again.
-The route names a template block, while `hx-target` selects a browser element.
-Keep both contracts in your tests.
+Change `hx-target="#results"` to `hx-target="#missing"` in the form.
+From the directory containing `app.py`, run
 
-Continue with [[docs/get-started/first-fragment-app|forms and fragments]] or
-[[docs/about/core-concepts/return-values|typed returns]].
+```bash
+PYTHONPATH=. chirp check app:app
+```
+
+In PowerShell, set `$env:PYTHONPATH = "."` before running `chirp check app:app`.
+
+The checker warns that no element has the ID `missing`. Restore `#results` and run the check again.
+
+Use [[docs/get-started/first-fragment-app|a form to add a note]] next. Its
+POST handler always returns a `Fragment`. For a larger search example, try
+[the book catalog](https://github.com/lbliii/chirp/tree/main/examples/standalone/search)
+with sorting and shareable URLs.

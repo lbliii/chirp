@@ -31,6 +31,8 @@ Pass a connection URL to `App(db=...)` and every handler can run queries via `ap
   - `db.listen()` + [[docs/build-apps/streaming-updates/server-sent-events|Server-Sent Events]]
 :::
 
+For a shared newest-first SQLite list, see [[docs/build-apps/streaming-updates/burrow|Burrow]], an experimental watcher that uses triggers.
+
 ## Setup
 
 The shortest path: pass a connection URL to `App()`. SQLite needs no extra dependency.

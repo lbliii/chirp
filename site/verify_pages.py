@@ -2,10 +2,12 @@
 
 import json
 import os
+import re
 import shutil
 from html import escape
 from pathlib import Path
 from urllib.parse import urlsplit
+from zipfile import ZipFile
 
 site = Path(__file__).resolve().parent
 output = Path(os.environ.get("FURA_OUTPUT_ROOT", site)).resolve()
@@ -24,6 +26,13 @@ def stage() -> None:
             "__pycache__", "*.py", "*.pyc", "AGENTS.md", "export.manifest.json"
         ),
     )
+    # Ship exactly the files a reader can copy from the tutorial.
+    tutorial = (site / "content/docs/get-started/search.md").read_text()
+    with ZipFile(public / "fruit-search.zip", "w") as archive:
+        for language, name in (("python", "app.py"), ("html", "templates/search.html")):
+            (source,) = re.findall(rf"^```{language}\n(.+?)^```$", tutorial, re.M | re.S)
+            archive.writestr(name, source)
+
     # Retain existing inbound links to the former cover.
     image = site / "assets/images/chirp-hypermedia-weaver-hero.webp"
     (public / "assets/images").mkdir(parents=True, exist_ok=True)
@@ -124,6 +133,10 @@ def verify() -> None:
             raise ValueError(f"Check the product template and menu for {route}")
         if origin + route not in indexed or not (page / "index.md").is_file():
             raise ValueError(f"Restore search and Markdown for {route}")
+
+    for route in ("docs/get-started/search/", "docs/build-apps/streaming-updates/burrow/"):
+        if origin + route not in indexed:
+            raise ValueError(f"Missing guide from site search: {route}")
 
     for name in ("llms.txt", "sitemap.xml"):
         if not (public / name).stat().st_size:

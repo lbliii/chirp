@@ -4,41 +4,34 @@
 [![Python 3.14+](https://img.shields.io/badge/python-3.14+-blue.svg)](https://pypi.org/project/bengal-chirp/)
 [![Status: Alpha](https://img.shields.io/badge/status-alpha-orange.svg)](https://pypi.org/project/bengal-chirp/)
 
-**One route and one template for a page and its live updates.**
+**Chirp is a Python web framework for interactive HTML pages.**
 
-Chirp is a hypermedia-native Python framework for server-rendered product UIs.
-Open a search link and you get the whole page. Type in the search box and
-only the results change. Both responses use the same [Kida](https://github.com/lbliii/kida)
-template, so there’s one place to change how a result looks.
+Open a search link and you get the whole page. Type in the field and
+only the results change. One Python route handles both requests. One
+[Kida](https://github.com/lbliii/kida) template defines how the results look.
 
-The route returns `Page("search.html", "results", items=matches, query=query)`.
-That tells Chirp which block to render on an update. Run `chirp check` to
-catch a missing template block or a broken htmx target before you deploy.
-
-[Furatena](https://github.com/lbliii/furatena/blob/main/src/furatena/catalog/docs_app.py)
-uses Chirp to serve documentation and search routes.
-[Plume](https://github.com/lbliii/plume/blob/master/src/plume/chirp_plugin.py)
-uses Chirp to serve interactive pages and check that forms have matching handlers.
-
-[Documentation](https://lbliii.github.io/chirp/) · [Examples](examples/README.md) · [Compare frameworks](#when-to-choose-chirp) · [Architecture](docs/architecture-guide.md)
+[Run the search example](https://lbliii.github.io/chirp/docs/get-started/search/) · [Documentation](https://lbliii.github.io/chirp/docs/) · [Examples](examples/README.md) · [Compare frameworks](#when-to-choose-chirp) · [Architecture](docs/architecture-guide.md)
 
 ## Build a live search
 
-Install Chirp on Python 3.14 or later and make a directory for your template.
+[Download the example](https://lbliii.github.io/chirp/fruit-search.zip) and unzip it,
+or copy the two files below. In the folder containing `app.py`, use a Python 3.14+
+virtual environment and run
 
 ```bash
-pip install bengal-chirp
-mkdir templates
+python -m pip install bengal-chirp
+python app.py
 ```
 
-Save this as `app.py`.
+Open [the search page](http://127.0.0.1:8000/search). Type **ap**. Apple and apricot
+remain and the field keeps focus. Try **zz**, then clear the field.
+
+### `app.py`
 
 ```python
-from pathlib import Path
-
 from chirp import App, AppConfig, Page, Request
 
-app = App(config=AppConfig(template_dir=Path(__file__).parent / "templates"))
+app = App(config=AppConfig(htmx=True, workers=1))
 fruit = ("apple", "apricot", "pear")
 
 @app.route("/search")
@@ -51,15 +44,15 @@ if __name__ == "__main__":
     app.run()
 ```
 
-In `templates/search.html`, wrap the list in a block called `results`.
+### `templates/search.html`
 
 ```html
 <!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Fruit search</title>
-  <script defer src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.10/dist/htmx.min.js"></script>
 </head>
 <body><main>
   <form method="get" action="/search" hx-get="/search"
@@ -69,16 +62,13 @@ In `templates/search.html`, wrap the list in a block called `results`.
     <button>Find</button>
   </form>
   {% block results %}
-  <ul id="results" hx-disinherit="*" aria-live="polite">
+  <ul id="results" aria-live="polite">
     {% for item in items %}<li>{{ item }}</li>{% else %}<li>No matches</li>{% end %}
   </ul>
   {% endblock %}
 </main></body>
 </html>
 ```
-
-Run `python app.py` and visit `http://127.0.0.1:8000/search`. Type **ap**.
-Apple and apricot remain. The input keeps focus because only the list changes.
 
 ### See what crossed the wire
 
@@ -92,8 +82,8 @@ curl -H 'HX-Request: true' -H 'HX-Target: results' \
 
 The first response includes the form. The second starts with `<ul id="results"`.
 `Page` names the template block that Chirp renders. The form’s `hx-target` points
-to the element that htmx replaces. With JavaScript off, the same form submits
-a regular GET and returns the full page.
+to the element that htmx replaces. Chirp loads htmx from a CDN. If it cannot
+load, the same form submits a regular GET and returns the full page.
 
 ### Catch a broken target
 
@@ -105,8 +95,7 @@ PYTHONPATH=. chirp check app:app
 ```
 
 The checker warns that the page has no element with the ID `missing`.
-Restore `#results` and run it again. The block name tells Chirp what to
-render. The element ID tells htmx where to put it.
+Restore `#results` and run it again.
 
 [Walk through the search example](https://lbliii.github.io/chirp/docs/get-started/search/) · [Build a form](https://lbliii.github.io/chirp/docs/get-started/first-fragment-app/)
 
@@ -122,6 +111,11 @@ already has the data and the browser needs the next piece of HTML.
 | FastAPI | A JSON API with OpenAPI clients | Your clients are browsers that can use rendered HTML directly. |
 
 [Compare other approaches](https://lbliii.github.io/chirp/docs/about/comparison/) · [Non-goals](https://lbliii.github.io/chirp/docs/about/non-goals/)
+
+[Furatena](https://github.com/lbliii/furatena/blob/main/src/furatena/catalog/docs_app.py)
+uses Chirp to serve documentation and search routes.
+[Plume](https://github.com/lbliii/plume/blob/master/src/plume/chirp_plugin.py)
+uses Chirp to serve interactive pages and check that forms have matching handlers.
 
 ## Choose a response
 
@@ -145,7 +139,7 @@ generate a starter project. You own the templates, CSS and scripts.
 pip install 'bengal-chirp[sessions,forms,auth]'
 chirp new myapp
 cd myapp
-chirp check app:app
+PYTHONPATH=. chirp check app:app
 python app.py
 ```
 
@@ -161,15 +155,17 @@ for a native window. See [migration](docs/ui-migration.md) for existing apps.
 
 [Chirp Verify](plugins/chirp-verify/) adds an opt-in contract check for Claude Code and Codex.
 
-Chirp serves a live ASGI application. For compatible routes, `chirp freeze`
-can also produce a static site. Read the
-[compiler guide](docs/hypermedia-application-compiler.md) to see how the route,
-template block and target fit together.
+The [compiler guide](docs/hypermedia-application-compiler.md) describes Chirp as a
+“hypermedia-native Python framework for server-rendered product UIs.”
+It shows how `chirp check` connects a route, a template block and an HTML
+target. Chirp serves a live ASGI app. For compatible routes, `chirp freeze`
+can also produce a static site.
 
 ## Build an application
 
 - [Full-Application Journey](https://lbliii.github.io/chirp/docs/tutorials/full-application-journey/) walks through database writes, validation, navigation, server-sent events and diagnostics.
 - [Build Apps](https://lbliii.github.io/chirp/docs/build-apps/) covers forms, sessions, authentication and data access with Shapes.
+- [Burrow](https://lbliii.github.io/chirp/docs/build-apps/streaming-updates/burrow/) watches a shared SQLite list. Its API is experimental.
 - [Quality & Operations](https://lbliii.github.io/chirp/docs/quality/) covers testing, debugging and deployment.
 
 ### Try a working app
@@ -192,11 +188,12 @@ applications keep their current behavior.
 
 Chirp apps run on [Pounce](https://github.com/lbliii/pounce), an ASGI server with
 HTTP/2, graceful shutdown, Prometheus metrics, rate limiting, and multi-worker
-scaling. From the starter project directory, validate both layers before deployment.
+scaling. Resolve the
+[starter layout warnings](https://lbliii.github.io/chirp/docs/get-started/quickstart/) before using strict checks. From the project directory, validate both layers.
 
 ```bash
-chirp check app:app --warnings-as-errors
-pounce check --app app:app
+PYTHONPATH=. chirp check app:app --warnings-as-errors
+PYTHONPATH=. pounce check --app app:app
 ```
 
 Follow the [production deployment guide](https://lbliii.github.io/chirp/docs/quality/deployment/production/)

@@ -14,51 +14,13 @@ cascade:
   type: doc
 ---
 
-Build Apps is the working surface of Chirp: how to do each thing you build
-with — pages and routing, HTML fragments and OOB swaps, forms, streaming, shell
-UI, and the request pipeline. It is written for someone who already has an app
-running and knows the basics. If you are starting from zero, begin with
-[[docs/get-started|Get Started]] first. Pick the area you are working in
-below.
+Start with [[docs/get-started/search|a working search page]] or choose the part of your app you want to change.
 
-:::{cards}
-:columns: 2
-:gap: medium
-
-:::{card} Pages and Navigation
-:icon: git-branch
-:link: /chirp/docs/build-apps/pages-navigation/
-Routes, filesystem pages, route metadata, mounting, and request/response basics.
-:::{/card}
-
-:::{card} HTML Fragments
-:icon: layers
-:link: /chirp/docs/build-apps/html-fragments/
-Templates, named blocks, `Page`, `Fragment`, OOB swaps, and Kida integration.
-:::{/card}
-
-:::{card} Forms and Data
-:icon: check-circle
-:link: /chirp/docs/build-apps/forms-data/
-Form parsing, validation, query helpers, migrations, and optional data extras.
-:::{/card}
-
-:::{card} Streaming and Updates
-:icon: zap
-:link: /chirp/docs/build-apps/streaming-updates/
-`Stream`, `Suspense`, `EventStream`, SSE patterns, and reactive updates.
-:::{/card}
-
-:::{card} UI and Extensions
-:icon: wrench
-:link: /chirp/docs/build-apps/ui-extensions/
-Shells, accessibility, Alpine, islands, and tools.
-:::{/card}
-
-:::{card} Request Pipeline
-:icon: settings
-:link: /chirp/docs/build-apps/request-pipeline/
-Middleware for CORS, static files, sessions, auth, CSRF, and custom pipelines.
-:::{/card}
-
-:::{/cards}
+| Task | Guide |
+| --- | --- |
+| Give a page a URL or read query parameters | [[docs/build-apps/pages-navigation|Pages and navigation]] |
+| Update one list or several parts of a page | [[docs/build-apps/html-fragments|HTML fragments]] |
+| Validate a form and save a record | [[docs/build-apps/forms-data|Forms and data]] |
+| Load a slow panel or watch a live list | [[docs/build-apps/streaming-updates|Streaming and updates]] · [[docs/build-apps/streaming-updates/burrow|Burrow for SQLite]] |
+| Keep navigation in place between visits | [[docs/build-apps/ui-extensions|UI and extensions]] |
+| Run code before or after a handler | [[docs/build-apps/request-pipeline|Request pipeline]] |

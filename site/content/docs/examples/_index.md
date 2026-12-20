@@ -1,6 +1,6 @@
 ---
 title: Examples
-description: Runnable Chirp applications organized by the framework surface they teach
+description: Run a search, edit contacts or stream updates.
 draft: false
 weight: 100
 lang: en
@@ -16,7 +16,18 @@ cascade:
 
 ## Canonical Examples
 
-Run an example from the repository root with `PYTHONPATH=src python examples/standalone/contacts/app.py`. Each app owns its templates and static assets.
+For a two-file app that runs with the published package, [[docs/get-started/search|try live search]].
+
+The larger examples use the repository version of Chirp. With Python 3.14 and uv, run
+
+```bash
+git clone https://github.com/lbliii/chirp.git
+cd chirp
+uv run --group dev python examples/standalone/contacts/app.py
+```
+
+Open [Contacts](http://127.0.0.1:8000/). Edit two rows, save the first and
+choose **Undo**. The second row keeps your draft.
 
 ## Learning path
 

@@ -1,12 +1,21 @@
 # Burrow · watch one SQLite list
 
-Burrow is an opt-in Chirp experiment for newest-first lists. Start here when a shared feed gets frequent edits to older rows. A scoped Shape still describes the result. A small SQLite table records which partitions changed. Burrow can skip a full read even when a different process made the edit.
+Suppose a board shows its 50 newest posts. Editing an older post rarely changes
+that list. Burrow tracks edits with SQLite triggers so it can often skip a full
+read, even when another process made the edit.
 
-The API lives in the private module `chirp.data._burrow` and may change. Ordinary Chirp apps import nothing extra, install no triggers and retain their existing query path. SQLite is the only backend for this experiment. All new logic is Python plus SQLite SQL. No new dependencies or background service.
+Burrow shipped in Chirp 0.15.1 as an **opt-in SQLite experiment**. The private
+`chirp.data._burrow` API can change. A scoped Shape defines the rows. Ordinary
+apps keep their existing query path and install no triggers. You need no extra
+dependencies or background service.
+
+Before connecting a browser, [check who can share a watch](https://lbliii.github.io/chirp/docs/build-apps/streaming-updates/burrow/).
+Each viewer needs a current access check. Reconnecting viewers get a fresh list
+and can miss intermediate edits.
 
 ## Try a watched read
 
-From a Chirp development checkout, run the following with Python 3.14t. This uses an in-memory database for brevity. The [benchmark](../benchmarks/burrow.py) and [integration tests](../tests/test_burrow.py) use file-backed databases.
+In a Python 3.14 virtual environment, run `python -m pip install bengal-chirp`. Save this as `watch.py` and run `python watch.py`. It uses an in-memory database. The [benchmark](../benchmarks/burrow.py) and [integration tests](../tests/test_burrow.py) use file-backed databases.
 
 ```python
 import asyncio
@@ -52,10 +61,14 @@ async def main():
         result = await feed.refresh()
         assert result.decision == "changed"
         assert [row.title for row in result.rows] == ["Two", "archive"]
+        print([row.title for row in result.rows])
 
 
 asyncio.run(main())
 ```
+
+Expect `['Two', 'archive']`. Renaming the oldest post had no visible effect
+until the newest post disappeared. The assertions check each decision.
 
 ## Connect a named block
 

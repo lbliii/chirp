@@ -12,20 +12,19 @@ category: guide
 
 ## What a fragment is
 
-A fragment is a single named block from a template, rendered on its own — without the surrounding page. That is what lets an htmx request swap just the piece of the DOM it asked for: the browser requests a target, Chirp returns only that block.
+On a [[docs/get-started/search|search page]], the results list can change
+while the form stays in place. A fragment is the HTML for that list.
+The template block names what to render. The browser's `hx-target` selects
+where to put it. The names can differ.
 
-This page covers the return types that produce fragments:
-
-- `Fragment` — render one named block.
-- `Page` — auto-pick fragment vs. full page based on the request.
-- `OOB` — one response, several out-of-band swaps.
-- `ValidationError` — a 422 form fragment for a failed validation.
-
-If you already know htmx fragments and just want the Chirp mapping, jump to the [example](#fragment) below. The return type is the intent — for the full picture of every return type, see [[docs/about/core-concepts/return-values|the return-type decision tree]].
+Use [Page](#page) when the same URL also serves the full page. Use `Fragment`
+for a single block, `OOB` for multiple targets and `ValidationError` for form
+errors with a 422 status. See [[docs/about/core-concepts/return-values|all response types]].
 
 ## Fragment
 
-`Fragment` renders one named block from a template. The handler decides whether the request wants a fragment; the template stays the same single file that also serves the full page.
+Here the handler chooses explicitly between a fragment and a full page.
+The list includes its own wrapper, so `outerHTML` replaces the old wrapper too.
 
 :::{tab-set}
 :::{tab-item} Handler (page.py)
@@ -45,7 +44,7 @@ def search(request: Request):
 {% extends "base.html" %}
 
 {% block content %}
-  <input type="search" hx-get="/search" hx-target="#results" name="q">
+  <input type="search" hx-get="/search" hx-target="#results" hx-swap="outerHTML" name="q" hx-trigger="input changed delay:250ms">
 
   {% block results_list %}
     <div id="results">
@@ -96,7 +95,7 @@ The `Request` object exposes typed properties for reacting to htmx requests. Use
 
 ## Page
 
-Most htmx-reachable routes do not need the `if/else`. `Page` is the auto-negotiated form: it inspects the request and renders the right thing.
+Use `Page` to let Chirp choose the response for the same template.
 
 ```python
 from chirp import Page, Request

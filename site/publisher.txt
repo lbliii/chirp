@@ -2,8 +2,8 @@
 #    uv pip compile --python-version 3.14 --universal --no-annotate --output-file site/publisher.txt site/publisher.in
 anyio==4.16.0
 attrs==26.1.0
-bengal-chirp==0.14.1
-bengal-pounce==0.11.0
+bengal-chirp==0.15.2
+bengal-pounce==0.11.1
 brotlicffi==1.2.1.0
 cffi==2.1.1
 charset-normalizer==3.5.3

@@ -6,7 +6,7 @@ The first headline and all guide links work without JavaScript. The homepage scr
 
 Edit the stories in `scripts/scoop.js` and the first headline in `templates/views/home.html`. Keep the visible lines and spoken headline together. The illustration is an original generated halftone portrait. Anton and Bodoni Moda are self-hosted Latin subsets from Fontsource. Their SIL Open Font Licenses ship beside the fonts.
 
-Use the Furatena version pinned in the Pages workflow. From the repository root, run `fura --app-root site serve`. Check keyboard activation, the headline announcement, search, the guide link and both reader modes. For the deployed path, export with `--base-path /chirp` and run `site/verify_pages.py` as in the workflow.
+Use the Furatena version pinned in the Pages workflow. From the repository root, run `fura --app-root site serve`. Check keyboard activation, the headline announcement, search, the guide link and both reader modes. For the deployed path, run `fura --app-root site build --full --base-path /chirp --base-url https://lbliii.github.io/chirp` and run `site/verify_pages.py` as in the workflow.
 
 ## Product and use-case pages
 

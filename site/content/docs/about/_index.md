@@ -14,62 +14,11 @@ cascade:
   type: doc
 ---
 
-New to Chirp? This section is the *why* and the *how it works*. Skim it to decide
-whether Chirp fits your project, then jump to [[docs/get-started|Get Started]]
-when you're ready to build. Evaluators want **Philosophy**, **When to Use Chirp**, and
-**Non-Goals**; deep-divers want **Architecture** and **Thread Safety**.
+Chirp fits apps where Python already has the data and the browser can use
+rendered HTML. [[docs/get-started/search|Try a search page]] to see whether
+that fits your project.
 
-:::{cards}
-:columns: 2
-:gap: medium
-
-:::{card} Philosophy
-:icon: compass
-:link: /chirp/docs/about/philosophy/
-:description: Design principles
-The instincts that shape every decision.
-:::{/card}
-
-:::{card} Non-Goals
-:icon: x
-:link: /chirp/docs/about/non-goals/
-:description: The bright lines
-What the core won't do — and the honest alternative for each.
-:::{/card}
-
-:::{card} Architecture
-:icon: cube
-:link: /chirp/docs/about/architecture/
-:description: Three-layer design
-Surface, core, and engine layers.
-:::{/card}
-
-:::{card} When to Use Chirp
-:icon: workflow
-:link: /chirp/docs/about/comparison/
-:description: Chirp vs Flask vs FastAPI vs Django
-When to use what, and why Chirp exists as a framework for HTML over the wire.
-:::{/card}
-
-:::{card} Thread Safety
-:icon: shield
-:link: /chirp/docs/about/thread-safety/
-:description: Free-threading patterns
-How Chirp makes data races structurally impossible.
-:::{/card}
-
-:::{card} Bengal Ecosystem
-:icon: layers
-:link: /chirp/docs/about/ecosystem/
-:description: The Bengal stack
-The seven projects in the Bengal stack Chirp builds on.
-:::{/card}
-
-:::{card} Core Concepts
-:icon: book-open
-:link: /chirp/docs/about/core-concepts/
-:description: The framework mental model
-How return values, freezing, configuration, and contracts fit together.
-:::{/card}
-
-:::{/cards}
+- **Choosing a framework** · [[docs/about/comparison|Compare alternatives]] and [[docs/about/non-goals|check the limits]].
+- **Understanding a request** · Start with [[docs/about/core-concepts|Core Concepts]], then follow the [[docs/about/architecture|architecture]].
+- **Sharing state** · Review [[docs/about/thread-safety|thread safety]] before sharing objects across requests.
+- **Design decisions** · Read the [[docs/about/philosophy|philosophy]] and meet the [[docs/about/ecosystem|Bengal projects]].

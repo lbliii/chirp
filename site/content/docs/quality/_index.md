@@ -14,34 +14,6 @@ cascade:
   type: doc
 ---
 
-You have an app working, and now you need to ship it and keep it correct. This
-section is for the operator and the builder mid-project: it covers the contracts
-that catch broken hypermedia wiring before users do, how to test fragment and
-SSE responses, and how to deploy to production. New here? Start with
-[[docs/quality/contracts-debugging|Contracts and Debugging]] to learn how
-`app.check()` fails loud at startup, then [[docs/quality/testing|Testing]],
-then [[docs/quality/deployment|Deployment]] when you are ready to ship.
-
-:::{cards}
-:columns: 2
-:gap: medium
-
-:::{card} Contracts and Debugging
-:icon: shield
-:link: /chirp/docs/quality/contracts-debugging/
-`app.check`, `chirp check`, DevTools, debug headers, route contracts, and swap failure modes.
-:::{/card}
-
-:::{card} Testing
-:icon: check
-:link: /chirp/docs/quality/testing/
-`TestClient`, fragment assertions, SSE testing, and executable hypermedia checks.
-:::{/card}
-
-:::{card} Deployment
-:icon: server
-:link: /chirp/docs/quality/deployment/
-Production deployment, Pounce, Docker, Kubernetes, metrics, and runtime config.
-:::{/card}
-
-:::{/cards}
+- **An update went missing.** [[docs/quality/contracts-debugging/debugging-swaps|Debug the swap]] or [[docs/quality/contracts-debugging|check the route and template]].
+- **A change needs a regression test.** Use [[docs/quality/testing/test-client|TestClient]] to request a page and its fragment. See [[docs/quality/testing|testing guides]] for stream assertions.
+- **The app is ready to deploy.** Review [[docs/quality/deployment/auth-hardening|authentication settings]] and [[docs/quality/deployment|deployment options]].

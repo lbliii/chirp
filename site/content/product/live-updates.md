@@ -26,6 +26,8 @@ For a notification feed, return an `EventStream` from a separate route. An async
 
 Decide what a reconnecting reader needs to recover. If missing an event would leave an incorrect total, fetch a fresh snapshot on reconnect or implement replay in the application.
 
+For a shared SQLite list, [Burrow](/docs/build-apps/streaming-updates/burrow/) checks each viewer’s access and sends a fresh list on reconnect. Its API is experimental.
+
 ## When a click is enough
 
 If only the current user can change a filter, a normal request for a fragment is simpler. Reserve long-lived connections for updates that arrive independently of that user.

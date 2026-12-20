@@ -29,20 +29,21 @@
             </h2>
           </div>
           <p class="deck">Rest of page claims it saw nothing.</p>
-          <p class="lede">Chirp is a Python web framework. Write the page in HTML, then update just the part that changed.</p>
+          <p class="lede">Chirp is a Python web framework. One route can send the whole page or just the new headline.</p>
           <div class="actions">
             <button type="button" hidden data-update data-fura-cue>Update this story <span aria-hidden="true">↻</span></button>
-            <a href="/docs/get-started/search/">Get started →</a>
+            <a href="/docs/get-started/search/">Run a search →</a>
           </div>
         </article>
       </div>
     </div>
   </div>
-  {% include "partials/discover.html" %}
+  {% include "partials/experiment.html" %}
   <section class="guide docs-content">
     <h2>Build your first page</h2>
     {{ node | doc_body | boost_doc_links }}
   </section>
+  {% include "partials/discover.html" %}
   {% include "partials/site_footer.html" %}
   {% include "runtime/motion.html" %}
   <script src="/docs-presentation/gossip/scripts/scoop.js" defer nonce="{{ csp_nonce() }}"></script>

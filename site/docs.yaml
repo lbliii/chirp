@@ -15,7 +15,7 @@ site:
       label: Build the search page
       href: /docs/get-started/search/
     cta_secondary:
-      label: Explore typed returns
+      label: Choose a response
       href: /docs/about/core-concepts/return-values/
   navigation:
     documentation:

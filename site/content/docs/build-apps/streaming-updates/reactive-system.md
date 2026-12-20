@@ -12,13 +12,13 @@ category: guide
 
 ## Overview
 
-The reactive system pushes fresh HTML to connected browsers the moment your data changes — no client polling, no manual fan-out. You emit a change event after a mutation. Chirp figures out which template blocks display the data that changed and re-renders only those, streaming them over [[docs/build-apps/streaming-updates/server-sent-events|Server-Sent Events]] to every viewer of that resource.
+After a write, emit a change event. Chirp uses registered dependencies to
+find the affected template blocks and streams fresh HTML to subscribers over
+[[docs/build-apps/streaming-updates/server-sent-events|server-sent events]].
 
-Reach for it when many users watch the same live thing — a shared document, a kanban board, a price ticker — and a server-side change should appear for all of them at once.
-
-:::{note}
-Need just **one value** to fan out to every binding on a page? Use a [[docs/build-apps/streaming-updates/signals|signal]] — it is the lighter primitive. Need a **one-way event channel** with no data-to-block mapping? Return an [[docs/build-apps/streaming-updates/server-sent-events|EventStream]] directly. The reactive system is the layer above both: it maps *what changed* to *which blocks re-render*.
-:::
+Use a [[docs/build-apps/streaming-updates/signals|signal]] for one value shown
+in several places. For a shared SQLite list that other processes can edit,
+consider [[docs/build-apps/streaming-updates/burrow|Burrow]]. This experimental watcher checks permissions for each viewer.
 
 Three pieces work together. You will touch all three in the example below.
 

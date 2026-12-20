@@ -27,6 +27,8 @@ should paint progressively on first load, use
 - [[docs/build-apps/streaming-updates/sse-patterns|SSE patterns]] — pub/sub, broadcast, and presence recipes built on `EventStream`.
 :::
 
+For a live SQLite list, [[docs/build-apps/streaming-updates/burrow|Burrow]] checks access per viewer and sends a fresh snapshot on reconnect. Its API is experimental.
+
 ## EventStream
 
 Return an `EventStream` from a route handler to start pushing events:
