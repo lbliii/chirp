@@ -2,8 +2,8 @@
 #    uv pip compile --python-version 3.14 --universal --no-annotate --output-file site/publisher.txt site/publisher.in
 anyio==4.16.0
 attrs==26.1.0
-bengal-chirp==0.15.2
-bengal-pounce==0.11.1
+bengal-chirp==0.15.3
+bengal-pounce==0.11.2
 brotlicffi==1.2.1.0
 cffi==2.1.1
 charset-normalizer==3.5.3
@@ -15,9 +15,9 @@ idna==3.22
 itsdangerous==2.2.0
 jsonschema==4.26.0
 jsonschema-specifications==2025.9.1
-kida-templates==0.15.0
+kida-templates==0.16.1
 milo-cli==0.5.1
-patitas==0.6.0
+patitas==0.7.0
 pillow==13.0.0
 pycparser==3.12 ; implementation_name != 'PyPy'
 pyjwt==2.15.1
@@ -27,7 +27,7 @@ pyyaml==6.0.5
 referencing==0.37.0
 reportlab==5.1.3
 resvg-py==0.5.0
-rosettes==0.2.0
+rosettes==0.2.1
 rpds-py==2026.9.1
 tinycss2==1.5.1
 typing-extensions==4.16.0 ; python_full_version < '3.15'

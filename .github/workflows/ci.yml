@@ -111,7 +111,7 @@ jobs:
       - name: Exercise rolling stream recovery with Plume and Pounce
         env:
           PYTHON_GIL: "0"
-        run: uv run --locked --no-sources --with plume-pages==0.1.0 python tests/check_stack_recovery.py
+        run: uv run --locked --no-sources --with plume-pages==0.4.0 python tests/check_stack_recovery.py
 
   # Browser checks for WebMCP, query tools, CORS and accessibility. Playwright needs
   # Chromium system deps that we install via `playwright install --with-deps`;
@@ -231,7 +231,7 @@ jobs:
       - name: Install project and protocol clients
         run: |
           uv sync --no-sources --group dev
-          uv pip install "bengal-pounce[h2,h3]==0.11.1" "httpx[http2]>=0.27.0" "uvicorn==0.32.0"
+          uv pip install "bengal-pounce[h2,h3]==0.11.2" "httpx[http2]>=0.27.0" "uvicorn==0.32.0"
 
       - name: Install Nginx interoperability proxy
         run: |
@@ -253,7 +253,7 @@ jobs:
               print(package, metadata.version(package))
           assert sysconfig.get_config_var("Py_GIL_DISABLED") == 1
           assert not sys._is_gil_enabled()
-          assert metadata.version("bengal-pounce") == "0.11.1"
+          assert metadata.version("bengal-pounce") == "0.11.2"
           PY
           nginx -v
 

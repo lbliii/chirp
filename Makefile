@@ -65,10 +65,10 @@ graphify-baseline:
 	$(UV_RUN) python scripts/graphify_baseline.py --package src/chirp --graphify --out docs/audits/graphify-baseline.md
 
 site-serve:
-	PYTHON_GIL=0 .publisher/.venv/bin/fura --app-root site serve --author
+	PYTHON_GIL=0 .publisher/.venv/bin/fura --app-root site serve
 
 site-build:
-	PYTHON_GIL=0 .publisher/.venv/bin/fura --app-root site export --fresh
+	PYTHON_GIL=0 .publisher/.venv/bin/fura --app-root site build --full
 
 # Usage: make bengal ARGS="s"   or   make bengal ARGS="build --environment local"
 bengal:

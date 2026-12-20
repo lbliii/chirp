@@ -49,7 +49,7 @@ def test_release_canary_is_pinned_artifact_based_and_advisory() -> None:
     assert "name: release-dists" in workflow
     assert "--force-reinstall" in workflow
     assert "--no-deps" in workflow
-    assert workflow.count("bengal-pounce==0.11.1") == 2
+    assert workflow.count("bengal-pounce==0.11.2") == 2
     assert "import_path.is_relative_to(environment)" in workflow
     assert "working-directory: furatena" in workflow
     assert all(node_id in workflow for node_id in CANARY_TESTS)

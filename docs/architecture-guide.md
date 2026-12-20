@@ -22,7 +22,7 @@ uv venv --python 3.14t .publisher/.venv
 uv pip install --python .publisher/.venv/bin/python -r site/publisher.txt
 uv pip check --python .publisher/.venv/bin/python
 export PYTHON_GIL=0
-.publisher/.venv/bin/fura --app-root site serve --author
+.publisher/.venv/bin/fura --app-root site serve
 ```
 
 Stop the preview and run the following from the same shell for a static build.
@@ -32,7 +32,7 @@ A fresh directory keeps prior exports out of the artifact.
 export FURA_OUTPUT_ROOT="$(mktemp -d)"
 fura=.publisher/.venv/bin/fura
 "$fura" --app-root site check --content-only --warnings-as-errors
-"$fura" --app-root site export --fresh --base-path /chirp --base-url https://lbliii.github.io/chirp
+"$fura" --app-root site build --full --base-path /chirp --base-url https://lbliii.github.io/chirp
 .publisher/.venv/bin/python site/verify_pages.py
 ```
 
