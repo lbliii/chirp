@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "bengal-chirp"
-version = "0.15.2"
+version = "0.15.3"
 description = "Hypermedia-native Python framework with typed returns and contract checks for server-rendered UIs"
 readme = "README.md"
 requires-python = ">=3.14"
@@ -75,7 +75,7 @@ ai = ["httpx>=0.27.0"]
 ai-bedrock = ["botocore>=1.34", "httpx>=0.27.0"]
 
 # Markdown rendering (patitas + rosettes syntax highlighting — same ecosystem)
-markdown = ["patitas[syntax]>=0.4.0"]
+markdown = ["patitas[syntax]>=0.7.0"]
 
 
 # Config from env (python-dotenv for local .env loading)
@@ -90,7 +90,7 @@ all = [
     "itsdangerous>=2.2.0",
     "argon2-cffi>=23.1.0",
     "httpx>=0.27.0",
-    "patitas[syntax]>=0.4.0",
+    "patitas[syntax]>=0.7.0",
 ]
 
 # Benchmark suite (Chirp vs FastHTML vs FastAPI vs Flask vs Starlette vs Litestar)
@@ -113,7 +113,7 @@ full = [
     "itsdangerous>=2.2.0",
     "argon2-cffi>=23.1.0",
     "httpx>=0.27.0",
-    "patitas[syntax]>=0.4.0",
+    "patitas[syntax]>=0.7.0",
 ]
 
 [project.scripts]
@@ -323,7 +323,7 @@ exclude_lines = [
 [dependency-groups]
 docs = [
     "bengal>=0.5.0",
-    "patitas>=0.4,<0.5", # Bengal 0.5 serializes Path context with newer parsers.
+    "patitas>=0.7.0",
     "lunr>=0.7.0",   # Pre-built search index
     "jsonschema>=4.0.0", # DCP catalog.json validation
 ]
@@ -350,7 +350,7 @@ dev = [
     "python-multipart>=0.0.18",
     "itsdangerous>=2.2.0",
     "webauthn>=2.8,<3",         # Lucky Cat passkey tests are part of the example suite
-    "patitas[syntax]>=0.4.0",   # Markdown + syntax highlighting for ollama example tests
+    "patitas[syntax]>=0.7.0",   # Markdown + syntax highlighting for ollama example tests
 ]
 browser = [
     "playwright==1.61.0",       # Chrome for Testing 149 WebMCP/fallback lane; install with: uv sync --group dev --group browser

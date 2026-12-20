@@ -1,1 +1,0 @@
-Docs pages now retain all handlers sharing a route, update the table of contents and active sidebar link on htmx navigation, and refresh changed Markdown in debug mode when Markdown reload is enabled.
