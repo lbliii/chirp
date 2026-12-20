@@ -27,7 +27,7 @@ def make_search_docs(holder: _CollectionHolder):
 
     def search_docs(query: str) -> list[dict]:
         """Search documentation by keyword. Returns matching pages ranked by relevance."""
-        results = holder.collection.search(query)
+        results = holder.snapshot().search(query)
         return [
             {
                 "slug": page.slug,
@@ -48,7 +48,7 @@ def make_get_doc(holder: _CollectionHolder):
 
     def get_doc(slug: str) -> dict:
         """Retrieve a specific documentation page by slug. Returns full content."""
-        page = holder.collection.get(slug)
+        page = holder.snapshot().get(slug)
         if page is None:
             return {"error": f"Document not found: {slug}"}
         return {
@@ -68,7 +68,7 @@ def make_list_docs(holder: _CollectionHolder):
 
     def list_docs(category: str | None = None) -> list[dict]:
         """List documentation pages. Optionally filter by category."""
-        pages = holder.collection.list(category=category)
+        pages = holder.snapshot().list(category=category)
         return [
             {
                 "slug": page.slug,

@@ -267,6 +267,31 @@ class TestRouterParams:
 
 
 class TestRouterMethods:
+    @pytest.mark.parametrize("reverse", [False, True])
+    @pytest.mark.parametrize(("converter", "value"), [("int", "12"), ("path", "a/b")])
+    def test_method_owns_parameter_names(self, reverse, converter, value) -> None:
+        router = Router()
+        read = _route(f"/files/{{key:{converter}}}")
+        write = _route(f"/files/{{item:{converter}}}", frozenset({"POST"}))
+        for route in [write, read] if reverse else [read, write]:
+            router.add(route)
+        router.compile()
+
+        url = f"/files/{value}"
+        assert router.match("GET", url).path_params == {"key": value}
+        assert router.match("HEAD", url).path_params == {"key": value}
+        assert router.match("POST", url).path_params == {"item": value}
+        with pytest.raises(MethodNotAllowed) as exc:
+            router.match("DELETE", url)
+        assert dict(exc.value.headers)["Allow"] == "GET, HEAD, POST"
+
+    def test_static_suffix_beats_dynamic_suffix_across_parameter_names(self) -> None:
+        router = Router()
+        router.add(_route("/{user}/{slug}"))
+        router.add(_route("/{owner}/settings"))
+        router.compile()
+        assert router.match("GET", "/alex/settings").path_params == {"owner": "alex"}
+
     def test_method_filtering(self) -> None:
         r = Router()
         r.add(_route("/users", frozenset({"GET"})))

@@ -21,16 +21,20 @@ in via OOB swap.
 from __future__ import annotations
 
 import re
+import threading
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from anyio import to_thread
 from kida import PackageLoader
 
 from chirp.docs.collection import DocsCollection
 from chirp.markdown import register_markdown_filter
-from chirp.templating.returns import Fragment, Page, Suspense, Template
+from chirp.templating.returns import OOB, Fragment, Page, Suspense, Template
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from chirp.app import App
 
 _TEMPLATE_NS = "chirp_docs"
@@ -46,21 +50,91 @@ def _block_body_text(html: object, max_len: int = _BLOCK_BODY_MAX) -> str:
     return _BLOCK_WS_RE.sub(" ", stripped).strip()[:max_len]
 
 
+type _FileVersions = dict[Path, tuple[int, int, int, int]]
+
+
+def _file_versions(root: Path) -> _FileVersions:
+    versions = {}
+    for path in sorted(root.rglob("*.md")):
+        stat = path.stat()
+        versions[path] = (stat.st_ino, stat.st_mtime_ns, stat.st_ctime_ns, stat.st_size)
+    return versions
+
+
 class _CollectionHolder:
-    """Mutable wrapper so startup hook can replace the collection.
+    """Publish one complete snapshot to page, navigation, search and tool readers."""
 
-    Route closures capture this holder — when autodoc merges pages,
-    the updated collection is visible to subsequent requests.
-    """
-
-    __slots__ = ("collection",)
-
-    def __init__(self, collection: DocsCollection) -> None:
+    def __init__(
+        self,
+        collection: DocsCollection,
+        *,
+        reload_root: Callable[[], Path | None] = lambda: None,
+        include_drafts: bool = False,
+    ) -> None:
+        self._reload_root = reload_root
+        self._include_drafts = include_drafts
         self.collection = collection
+        self.autodoc: DocsCollection | None = None
+        self._lock = threading.Lock()
+        self._files: _FileVersions | None = None
+
+    def merge_autodoc(self, autodoc: DocsCollection) -> None:
+        with self._lock:
+            self.autodoc = autodoc
+            self.collection = self.collection.merge(autodoc)
+
+    async def page_snapshot(self) -> DocsCollection:
+        if self._reload_root() is None:
+            return self.collection
+        return await to_thread.run_sync(self.snapshot)
+
+    def snapshot(self) -> DocsCollection:
+        """Refresh changed Markdown only, serialized on a worker in debug mode."""
+        root = self._reload_root()
+        if root is None:
+            return self.collection
+
+        with self._lock:
+            # An editor can replace a file between discovery and parsing.
+            # Retry once without publishing an inconsistent collection.
+            for attempt in range(2):
+                try:
+                    files = _file_versions(root)
+                    if files == self._files:
+                        return self.collection
+                    updated = self._refresh(root, files)
+                    if files == _file_versions(root):
+                        self.collection = updated
+                        self._files = files
+                        return updated
+                except FileNotFoundError:
+                    if attempt:
+                        raise
+            raise RuntimeError(f"Docs changed while reloading {root}. Retry the request.")
+
+    def _refresh(self, root: Path, files: _FileVersions) -> DocsCollection:
+        from chirp.docs.frontmatter import parse_file
+
+        previous = {p.source_path: p for p in self.collection.list() if p.source_path}
+        pages = []
+        for path, stamp in files.items():
+            if self._files is not None and self._files.get(path) == stamp:
+                # An unchanged file can be absent because it is a draft.
+                if path in previous:
+                    pages.append(previous[path])
+                continue
+            page = parse_file(path, root)
+            if self._include_drafts or not page.metadata.draft:
+                pages.append(page)
+        updated = DocsCollection(tuple(pages))
+        return updated.merge(self.autodoc) if self.autodoc is not None else updated
 
 
 class DocsPlugin:
     """Serve markdown documentation as first-class Chirp pages.
+
+    Debug builds with Markdown in ``reload_include`` refresh changed files on
+    the next docs request. Production uses the immutable startup collection.
 
     Args:
         content_dir: Path to the directory containing ``.md`` files.
@@ -102,11 +176,21 @@ class DocsPlugin:
 
     def register(self, app: App, prefix: str) -> None:
         """Wire routes, templates, filters, and globals into the app."""
-        markdown_collection = DocsCollection.load(
-            self._content_dir,
+
+        def reload_root() -> Path | None:
+            # The dev CLI can bind debug config after plugins are mounted.
+            if app.config.debug and ".md" in app.config.reload_include:
+                return self._content_dir
+            return None
+
+        holder = _CollectionHolder(
+            DocsCollection(())
+            if reload_root() is not None
+            else DocsCollection.load(self._content_dir, include_drafts=self._include_drafts),
+            reload_root=reload_root,
             include_drafts=self._include_drafts,
         )
-        holder = _CollectionHolder(markdown_collection)
+        holder.snapshot()
         title = self._title
 
         # Register template loader for default docs templates
@@ -115,7 +199,7 @@ class DocsPlugin:
         # Register markdown filter (idempotent — safe to call multiple times)
         register_markdown_filter(app)
 
-        # Template globals: navigation items (returns live nav from holder)
+        # Template globals read the last published snapshot without filesystem I/O.
         # docs_nav_items — callable, usable from any template in the app
         app.template_global("docs_nav_items")(lambda: holder.collection.as_nav())
         # docs_nav — alias, same callable
@@ -154,7 +238,7 @@ class DocsPlugin:
                 autodoc_pages = generate_autodoc(app)
                 if autodoc_pages:
                     autodoc_collection = DocsCollection(autodoc_pages)
-                    holder.collection = holder.collection.merge(autodoc_collection)
+                    holder.merge_autodoc(autodoc_collection)
 
         # -- MCP tools --
         if self._tools:
@@ -170,23 +254,26 @@ class DocsPlugin:
 
         # -- Routes --
 
+        # Production index and page handlers only read the in-memory collection.
+        # Keep those on the loop and leave full-text scans on a worker.
         use_suspense = self._suspense
 
         @app.route(f"{normalized_prefix}/")
-        def docs_index():
-            from chirp.freeze import SearchEntry, search_contribute
+        async def docs_index():
+            from chirp.freeze import SearchEntry, collecting_search_entries, search_contribute
 
-            search_contribute(
-                SearchEntry(
-                    url=f"{normalized_prefix}/",
-                    title=title,
-                    template_name=f"{_TEMPLATE_NS}/doc_list.html",
+            if collecting_search_entries():
+                search_contribute(
+                    SearchEntry(
+                        url=f"{normalized_prefix}/",
+                        title=title,
+                        template_name=f"{_TEMPLATE_NS}/doc_list.html",
+                    )
                 )
-            )
             return Template(
                 f"{_TEMPLATE_NS}/doc_list.html",
                 docs_title=title,
-                docs_nav_items=holder.collection.as_nav(),
+                docs_nav_items=(await holder.page_snapshot()).as_nav(),
                 docs_prefix=normalized_prefix,
             )
 
@@ -195,7 +282,7 @@ class DocsPlugin:
         @app.route(f"{normalized_prefix}/search")
         def docs_search(request):
             q = (request.query.get("q") or "").strip()
-            results = holder.collection.search(q) if q else ()
+            results = holder.snapshot().search(q) if q else ()
             return Fragment(
                 f"{_TEMPLATE_NS}/doc_search_results.html",
                 "doc_search_results",
@@ -206,41 +293,67 @@ class DocsPlugin:
 
         @app.freeze_params(f"{normalized_prefix}/{{slug:path}}")
         def _docs_freeze_params():
-            return [{"slug": p.slug} for p in holder.collection.list()]
+            return [{"slug": p.slug} for p in holder.snapshot().list()]
 
         @app.route(f"{normalized_prefix}/{{slug:path}}")
-        def docs_page(slug: str):
-            doc = holder.collection.get(slug)
+        async def docs_page(slug: str, request):
+            collection = await holder.page_snapshot()
+            doc = collection.get(slug)
             if doc is None:
                 from chirp.errors import NotFound
 
                 raise NotFound()
 
-            from chirp.freeze import BlockEntry, SearchEntry, search_contribute
+            from chirp.freeze import (
+                BlockEntry,
+                SearchEntry,
+                collecting_search_entries,
+                search_contribute,
+            )
 
-            block_entries = tuple(
-                BlockEntry(
-                    block_id=b.id,
-                    heading=b.heading,
-                    body=_block_body_text(b.html),
-                    anchor=b.anchor,
-                    depth=b.depth,
+            if collecting_search_entries():
+                block_entries = tuple(
+                    BlockEntry(
+                        block_id=b.id,
+                        heading=b.heading,
+                        body=_block_body_text(b.html),
+                        anchor=b.anchor,
+                        depth=b.depth,
+                    )
+                    for b in doc.blocks
                 )
-                for b in doc.blocks
-            )
-            search_contribute(
-                SearchEntry(
-                    url=f"{normalized_prefix}/{slug}",
-                    title=doc.title,
-                    description=doc.metadata.description,
-                    category=doc.metadata.category,
-                    tags=doc.metadata.tags,
-                    toc=tuple({"level": e.level, "id": e.id, "text": e.text} for e in doc.toc),
-                    template_name=f"{_TEMPLATE_NS}/doc_page.html",
-                    body=doc.raw[:500],
-                    blocks=block_entries,
+                search_contribute(
+                    SearchEntry(
+                        url=f"{normalized_prefix}/{slug}",
+                        title=doc.title,
+                        description=doc.metadata.description,
+                        category=doc.metadata.category,
+                        tags=doc.metadata.tags,
+                        toc=tuple({"level": e.level, "id": e.id, "text": e.text} for e in doc.toc),
+                        template_name=f"{_TEMPLATE_NS}/doc_page.html",
+                        body=doc.raw[:500],
+                        blocks=block_entries,
+                    )
                 )
-            )
+
+            # Only the built-in navigation target needs the wider article,
+            # table of contents and out-of-band sidebar. Keep other swaps narrow.
+            if request.is_narrow_fragment and request.htmx_target_id == "doc_list":
+                template = f"{_TEMPLATE_NS}/doc_page.html"
+                return (
+                    OOB(
+                        Fragment(template, "doc_view", doc=doc, navigating=True),
+                        Fragment(
+                            template,
+                            "doc_navigation",
+                            docs_prefix=normalized_prefix,
+                            docs_nav_items=collection.as_nav(),
+                            active_slug=slug,
+                        ),
+                    ),
+                    200,
+                    {"Vary": "HX-Request, HX-Request-Type, HX-Target, HX-History-Restore-Request"},
+                )
 
             if use_suspense:
 
@@ -251,14 +364,18 @@ class DocsPlugin:
                     f"{_TEMPLATE_NS}/doc_page.html",
                     defer_blocks=("doc_content", "doc_toc"),
                     doc=_load_doc(),
-                    docs_nav_items=holder.collection.as_nav(),
+                    doc_title=doc.title,
+                    docs_nav_items=collection.as_nav(),
+                    active_slug=slug,
                     docs_prefix=normalized_prefix,
                 )
 
-            return Page(
+            page = Page(
                 f"{_TEMPLATE_NS}/doc_page.html",
                 "doc_content",
                 doc=doc,
-                docs_nav_items=holder.collection.as_nav(),
+                docs_nav_items=collection.as_nav(),
+                active_slug=slug,
                 docs_prefix=normalized_prefix,
             )
+            return page, 200, {"Vary": "HX-Target, HX-History-Restore-Request"}

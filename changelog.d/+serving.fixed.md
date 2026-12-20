@@ -1,0 +1,1 @@
+Routes sharing a path across HTTP methods now bind each handler’s own parameter names. Interrupted HTML streams release their iterators without retrying a broken connection. Docs navigation targets remain available after searches, and live pages skip static search index preparation. Docs checks warn when the search endpoint hides a page.

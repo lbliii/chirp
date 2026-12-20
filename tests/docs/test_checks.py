@@ -255,3 +255,15 @@ class TestAppCheckIntegration:
         async with TestClient(app) as _client:
             # check() should pass — autodoc pages have unique slugs
             app.check()
+
+
+def test_search_endpoint_shadows_top_level_document_only(tmp_path: Path) -> None:
+    app = _make_app(
+        tmp_path, content_files={"search.md": "# Hidden", "guide/search.md": "# Visible"}
+    )
+    app.freeze()
+    issues = check_hypermedia_surface(app).issues
+    conflicts = [i for i in issues if i.category == "docs_duplicate_slug"]
+    assert len(conflicts) == 1
+    assert "/docs/search" in conflicts[0].message
+    assert "search.md" in conflicts[0].details

@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING, Any
 from kida.template import Markup
 
 from chirp.app.diagnostics import route_table
+from chirp.docs.frontmatter import _extract_toc
 from chirp.docs.models import (
     DocMetadata,
     DocPage,
@@ -51,8 +52,14 @@ def generate_autodoc(app: App) -> tuple[DocPage, ...]:
     if routes is None:
         return ()
     route_docs = introspect_routes(routes)
-    for i, rd in enumerate(route_docs):
-        pages.append(_route_doc_to_page(rd, order=i))
+    # A reference URL belongs to a slug, not an individual registration.
+    # Keep the existing URL even when multiple methods share the same path.
+    grouped: dict[str, list[RouteDoc]] = {}
+    for route in route_docs:
+        grouped.setdefault(_slug_for_route(route.path), []).append(route)
+    for i, group in enumerate(grouped.values()):
+        group.sort(key=lambda route: (route.path, sorted(route.methods)))
+        pages.append(_route_doc_to_page(*group, order=i))
 
     # A passive route table is published only after the compiler has finished
     # publishing the runtime, including the tool registry.
@@ -192,9 +199,10 @@ def _slug_for_tool(name: str) -> str:
     return f"api/tools/{name.replace('_', '-')}"
 
 
-def _route_doc_to_markdown(rd: RouteDoc) -> str:
+def _route_doc_to_markdown(rd: RouteDoc, *, grouped: bool = False) -> str:
     """Render a RouteDoc as markdown (for agent consumption via raw field)."""
-    lines = [f"# {rd.path}", ""]
+    heading = f"## {', '.join(sorted(rd.methods))} {rd.path}" if grouped else f"# {rd.path}"
+    lines = [heading, ""]
     lines.append(f"**Methods:** {', '.join(sorted(rd.methods))}")
     lines.append(f"**Handler:** `{rd.handler_name}`")
     if rd.query_media_types:
@@ -208,7 +216,7 @@ def _route_doc_to_markdown(rd: RouteDoc) -> str:
         lines.append("")
 
     if rd.parameters:
-        lines.append("## Parameters")
+        lines.append("### Parameters" if grouped else "## Parameters")
         lines.append("")
         lines.append("| Name | Type | Required | Default |")
         lines.append("|------|------|----------|---------|")
@@ -257,18 +265,22 @@ def _markdown_to_html(md: str) -> Markup:
         return Markup(f"<pre>{escape(md)}</pre>")
 
 
-def _route_doc_to_page(rd: RouteDoc, *, order: int) -> DocPage:
-    """Convert a RouteDoc to a DocPage."""
-    raw = _route_doc_to_markdown(rd)
+def _route_doc_to_page(rd: RouteDoc, *others: RouteDoc, order: int) -> DocPage:
+    """Keep each handler's parameters, docstring and protocol metadata together."""
+    routes = (rd, *others)
+    title = " · ".join(f"{', '.join(sorted(r.methods))} {r.path}" for r in routes)
+    raw = "\n".join(_route_doc_to_markdown(r, grouped=bool(others)) for r in routes)
+    if others:
+        heading = rd.path if all(r.path == rd.path for r in others) else "Routes"
+        raw = f"# {heading}\n\n{raw}"
     html = _markdown_to_html(raw)
-    title = f"{', '.join(sorted(rd.methods))} {rd.path}"
 
     return DocPage(
         slug=_slug_for_route(rd.path),
         title=title,
         raw=raw,
         html=html,
-        toc=(),
+        toc=_extract_toc(str(html)),
         metadata=DocMetadata(
             order=order,
             category=_AUTODOC_CATEGORY,
@@ -288,7 +300,7 @@ def _tool_doc_to_page(td: ToolDoc, *, order: int) -> DocPage:
         title=f"Tool: {td.name}",
         raw=raw,
         html=html,
-        toc=(),
+        toc=_extract_toc(str(html)),
         metadata=DocMetadata(
             order=order,
             category=_AUTODOC_CATEGORY,

@@ -406,3 +406,37 @@ async def test_mid_stream_error_propagates_to_consumer() -> None:
     assert "1" in chunks
     # And the worker thread did not leak on the error path either.
     assert _render_threads() == [], "render worker thread leaked after error"
+
+
+async def test_disconnected_send_joins_stream_worker_before_return() -> None:
+    from chirp.server.sender import send_streaming_response
+
+    response = StreamingResponse(
+        render_stream_async(
+            _slow_env(sleep_s=0.02), Stream("slow.html", x="hi", items=list(range(100)))
+        )
+    )
+
+    async def send(message):
+        if message["type"] == "http.response.body":
+            raise ConnectionResetError
+
+    await send_streaming_response(response, send)
+    assert not _render_threads()
+
+
+async def test_closing_html_injection_releases_upstream_before_return() -> None:
+    closed = []
+
+    async def source():
+        try:
+            yield "<body>first</body>"
+            yield "more"
+        finally:
+            closed.append(True)
+
+    raw = source()
+    wrapped = async_stream_inject_before_body(raw, snippet="inserted")
+    assert "inserted" in await anext(wrapped)
+    await wrapped.aclose()
+    assert closed == [True]

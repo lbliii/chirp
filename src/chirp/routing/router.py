@@ -112,15 +112,15 @@ def parse_path(path: str) -> list[PathSegment]:
 class _TrieNode:
     """A node in the route trie. Mutable during compilation only."""
 
-    __slots__ = ("catch_all_route", "children", "param_edges", "routes_by_method")
+    __slots__ = ("catch_all", "children", "param_edges", "routes_by_method")
 
     def __init__(self) -> None:
         # Static segment children: "users" -> node
         self.children: dict[str, _TrieNode] = {}
-        # Parameter children. Multiple typed/name variants can share a level.
+        # Parameter children. Multiple converter types can share a level.
         self.param_edges: list[_ParamEdge] = []
         # Catch-all route (path converter)
-        self.catch_all_route: _CatchAllEdge | None = None
+        self.catch_all: _TrieNode | None = None
         # Routes at this node, keyed by HTTP method
         self.routes_by_method: dict[str, Route] = {}
 
@@ -129,18 +129,9 @@ class _TrieNode:
 class _ParamEdge:
     """A parameter edge in the trie."""
 
-    param_name: str
     param_type: str
     regex: re.Pattern[str]
     node: _TrieNode
-
-
-@dataclass(slots=True)
-class _CatchAllEdge:
-    """A catch-all (path) edge — consumes remaining path."""
-
-    param_name: str
-    route_by_method: dict[str, Route]
 
 
 @dataclass(frozen=True, slots=True)
@@ -164,10 +155,13 @@ class Router:
         match = router.match("GET", "/users/42")
     """
 
-    __slots__ = ("_root", "_route_shapes", "_route_table")
+    __slots__ = ("_bindings", "_root", "_route_shapes", "_route_table")
 
     def __init__(self) -> None:
         self._root = _TrieNode()
+        # Path selection depends on converters, not names. Bind names only
+        # after choosing the method, including HEAD fallback to GET.
+        self._bindings: dict[str, tuple[tuple[str, int, bool], ...]] = {}
         self._route_shapes: dict[tuple[tuple[str, str], ...], dict[str, Route]] = {}
         self._route_table: tuple[Route, ...] | None = None
 
@@ -179,19 +173,20 @@ class Router:
 
         segments = parse_path(route.path)
         self._register_shape(route, segments)
+        self._bindings[route.path] = tuple(
+            (seg.param_name, index, seg.param_type == "path")
+            for index, seg in enumerate(segments)
+            if seg.param_name is not None
+        )
         node = self._root
 
         for seg in segments:
             if seg.is_param and seg.param_type == "path":
                 # Catch-all: consumes rest of path, must be last segment
-                if node.catch_all_route is None:
-                    node.catch_all_route = _CatchAllEdge(
-                        param_name=seg.param_name or "path",
-                        route_by_method={},
-                    )
-                for method in route.methods:
-                    node.catch_all_route.route_by_method[method] = route
-                return
+                if node.catch_all is None:
+                    node.catch_all = _TrieNode()
+                node = node.catch_all
+                break
 
             if seg.is_param:
                 # Parameter segment
@@ -234,15 +229,13 @@ class Router:
             routes_by_method[method] = route
 
     def _get_or_create_param_edge(self, node: _TrieNode, segment: PathSegment) -> _ParamEdge:
-        param_name = segment.param_name or ""
         param_type = segment.param_type
         for edge in node.param_edges:
-            if edge.param_name == param_name and edge.param_type == param_type:
+            if edge.param_type == param_type:
                 return edge
 
         pattern, _ = CONVERTERS[param_type]
         edge = _ParamEdge(
-            param_name=param_name,
             param_type=param_type,
             regex=re.compile(f"^{pattern}$"),
             node=_TrieNode(),
@@ -284,12 +277,8 @@ class Router:
         for edge in node.param_edges:
             self._collect_routes(edge.node, seen, result)
 
-        if node.catch_all_route is not None:
-            for route in node.catch_all_route.route_by_method.values():
-                route_id = id(route)
-                if route_id not in seen:
-                    seen.add(route_id)
-                    result.append(route)
+        if node.catch_all is not None:
+            self._collect_routes(node.catch_all, seen, result)
 
     def compile(self) -> None:
         """Freeze the router. No more routes can be added."""
@@ -307,18 +296,20 @@ class Router:
         Raises ``MethodNotAllowed`` if the path matches but the method doesn't.
         """
         parts = [p for p in path.strip("/").split("/") if p]
-        result = self._match_node(self._root, parts, 0, {})
+        node = self._match_node(self._root, parts, 0)
 
-        if result is None:
+        if node is None:
             raise NotFound(f"No route matches {method} {path!r}")
 
-        node, params = result
-
-        # Check for catch-all at this node (if we consumed all parts)
-        if method in node.routes_by_method:
-            return RouteMatch(route=node.routes_by_method[method], path_params=params)
-        if method == "HEAD" and "GET" in node.routes_by_method:
-            return RouteMatch(route=node.routes_by_method["GET"], path_params=params)
+        route = node.routes_by_method.get(method)
+        if route is None and method == "HEAD":
+            route = node.routes_by_method.get("GET")
+        if route is not None:
+            params = {
+                name: "/".join(parts[index:]) if catch_all else parts[index]
+                for name, index, catch_all in self._bindings[route.path]
+            }
+            return RouteMatch(route=route, path_params=params)
 
         # Method not allowed?
         if node.routes_by_method:
@@ -347,10 +338,9 @@ class Router:
     def _discover_path(self, path: str) -> _PathDiscovery | None:
         """Return method and QUERY metadata for a matched path, ignoring method."""
         parts = [part for part in path.strip("/").split("/") if part]
-        result = self._match_node(self._root, parts, 0, {})
-        if result is None:
+        node = self._match_node(self._root, parts, 0)
+        if node is None:
             return None
-        node, _ = result
         query_route = node.routes_by_method.get("QUERY")
         return _PathDiscovery(
             allowed_methods=self._effective_methods(node.routes_by_method),
@@ -363,38 +353,28 @@ class Router:
         node: _TrieNode,
         parts: list[str],
         index: int,
-        params: dict[str, str],
-    ) -> tuple[_TrieNode, dict[str, str]] | None:
+    ) -> _TrieNode | None:
         """Recursively match path parts against the trie."""
         # All parts consumed — return this node
         if index == len(parts):
             if node.routes_by_method:
-                return node, params
+                return node
             return None
 
         part = parts[index]
 
         # 1. Try static child first (exact match)
         if part in node.children:
-            result = self._match_node(node.children[part], parts, index + 1, params)
+            result = self._match_node(node.children[part], parts, index + 1)
             if result is not None:
                 return result
 
         # 2. Try parameter children in specificity order
         for edge in node.param_edges:
             if edge.regex.match(part):
-                new_params = {**params, edge.param_name: part}
-                result = self._match_node(edge.node, parts, index + 1, new_params)
+                result = self._match_node(edge.node, parts, index + 1)
                 if result is not None:
                     return result
 
         # 3. Try catch-all
-        if node.catch_all_route is not None:
-            remaining = "/".join(parts[index:])
-            new_params = {**params, node.catch_all_route.param_name: remaining}
-            # Create a synthetic node with the catch-all routes
-            synthetic = _TrieNode()
-            synthetic.routes_by_method = node.catch_all_route.route_by_method
-            return synthetic, new_params
-
-        return None
+        return node.catch_all

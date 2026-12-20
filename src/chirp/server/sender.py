@@ -15,6 +15,7 @@ from chirp.context import request_var
 from chirp.http.response import FileResponse, Response, StreamingResponse
 from chirp.logging import request_id_var
 from chirp.server.conditional import etag_matches, parse_http_date
+from chirp.server.streaming import close_on_abort
 
 logger = logging.getLogger("chirp.server")
 
@@ -253,26 +254,27 @@ async def send_streaming_response(
         g_token = g._restore(response.g_snapshot)
 
     try:
-        if isinstance(response.chunks, AsyncIterator):
-            async for chunk in response.chunks:
-                if chunk:
-                    await send(
-                        {
-                            "type": "http.response.body",
-                            "body": _encode_chunk(cast(str, chunk)),
-                            "more_body": True,
-                        }
-                    )
-        else:
-            for chunk in response.chunks:
-                if chunk:
-                    await send(
-                        {
-                            "type": "http.response.body",
-                            "body": _encode_chunk(cast(str, chunk)),
-                            "more_body": True,
-                        }
-                    )
+        async with close_on_abort(response.chunks):
+            if isinstance(response.chunks, AsyncIterator):
+                async for chunk in response.chunks:
+                    if chunk:
+                        await send(
+                            {
+                                "type": "http.response.body",
+                                "body": _encode_chunk(cast(str, chunk)),
+                                "more_body": True,
+                            }
+                        )
+            else:
+                for chunk in response.chunks:
+                    if chunk:
+                        await send(
+                            {
+                                "type": "http.response.body",
+                                "body": _encode_chunk(cast(str, chunk)),
+                                "more_body": True,
+                            }
+                        )
     except Exception as exc:
         # Mid-stream error: log with structured formatting, emit visible error
         import sys
@@ -290,6 +292,7 @@ async def send_streaming_response(
             # Log at DEBUG and fall through to cleanup — do NOT log a 500-class
             # "Server error" for a client that simply left.
             logger.debug("streaming client disconnected mid-stream: %r", exc)
+            return
         else:
             log_error(exc)
 

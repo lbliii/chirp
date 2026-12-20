@@ -66,8 +66,21 @@ def check_docs_no_duplicate_slugs(
     if collection is None:
         return
 
+    prefix = snapshot.extras.get("docs_prefix", "/docs")
     seen: dict[str, str] = {}
     for page in collection._pages:
+        if page.slug == "search":
+            result.issues.append(
+                ContractIssue(
+                    severity=Severity.WARNING,
+                    category="docs_duplicate_slug",
+                    message=(
+                        f"Documentation slug 'search' is hidden by the {prefix}/search "
+                        "endpoint. Rename the page or move it into a subdirectory."
+                    ),
+                    details=str(page.source_path),
+                )
+            )
         source_label = page.source.value
         if page.slug in seen:
             result.issues.append(

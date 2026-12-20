@@ -58,6 +58,22 @@ class TestAppE2E:
             assert response.status == 200
             assert "42" in response.text
 
+    async def test_shared_shape_binds_the_selected_handlers_parameters(self) -> None:
+        app = App()
+
+        @app.route("/users/{user:int}/files/{key:path}")
+        def read(user: int, key: str):
+            return {"user": user, "key": key}
+
+        @app.route("/users/{owner:int}/files/{item:path}", methods=["POST"])
+        def write(owner: int, item: str):
+            return {"owner": owner, "item": item}
+
+        async with TestClient(app) as client:
+            url = "/users/42/files/a/b"
+            assert (await client.get(url)).json == {"user": 42, "key": "a/b"}
+            assert (await client.post(url)).json == {"owner": 42, "item": "a/b"}
+
     async def test_multiple_methods(self) -> None:
         app = App()
 

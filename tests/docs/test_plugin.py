@@ -265,3 +265,166 @@ class TestLandingPageRouting:
             assert 'href="/docs/guides"' in body
             # Child page also linked
             assert 'href="/docs/guides/routing"' in body
+
+
+async def test_serving_skips_freeze_search_extraction(app_with_docs: App, monkeypatch) -> None:
+    from chirp.docs import plugin
+
+    def unexpected_extraction(html: object) -> str:
+        pytest.fail("live requests do not need static search data")
+
+    monkeypatch.setattr(plugin, "_block_body_text", unexpected_extraction)
+    async with TestClient(app_with_docs) as client:
+        for headers in ({}, {"HX-Request": "true"}):
+            response = await client.get("/docs/intro", headers=headers)
+            assert response.status == 200
+            assert "Welcome" in response.text
+
+
+async def test_index_search_and_page_share_persistent_navigation_target(app_with_docs: App) -> None:
+    """Replacing the article must leave a target for the next link or search."""
+    import re
+
+    async with TestClient(app_with_docs) as client:
+        for path in ("/docs/", "/docs/search?q=introduction", "/docs/intro"):
+            page = await client.get(path)
+            assert page.status == 200
+            assert page.text.count('id="doc_list"') == 1
+            links = re.findall(r"<a [^>]*hx-get=[^>]*>", page.text)
+            assert links
+            for link in links:
+                assert 'hx-target="#doc_list"' in link
+                assert 'hx-swap="innerHTML"' in link
+
+        fragment = await client.get(
+            "/docs/intro", headers={"HX-Request": "true", "HX-Target": "doc_list"}
+        )
+        assert fragment.status == 200
+        assert fragment.text.count('id="doc_content"') == 1
+        assert 'id="doc_list"' not in fragment.text
+        assert 'id="doc_sidebar"' not in fragment.text
+
+
+async def test_suspense_docs_link_does_not_nest_another_shell(content_dir: Path) -> None:
+    from chirp.docs import DocsPlugin
+
+    app = App(AppConfig(template_dir=str(content_dir)))
+    app.mount("/docs", DocsPlugin(content_dir, suspense=True, autodoc=False))
+    async with TestClient(app) as client:
+        full = await client.get("/docs/intro")
+        assert 'id="doc_sidebar"' in full.text
+        assert "Loading content" in full.text
+        link = await client.get(
+            "/docs/intro", headers={"HX-Request": "true", "HX-Target": "doc_list"}
+        )
+        assert link.status == 200
+        assert 'id="doc_sidebar"' not in link.text
+        assert 'id="doc_list"' not in link.text
+        assert link.text.count('id="doc_content"') == 1
+        assert "Welcome" in link.text
+
+
+async def test_debug_markdown_snapshot_refreshes_on_edits(tmp_path: Path, monkeypatch) -> None:
+    import asyncio
+
+    from chirp.docs import DocsPlugin, frontmatter
+
+    source = tmp_path / "guide.md"
+    source.write_text("# Old title\n\nOld content")
+    (tmp_path / "other.md").write_text("# Other")
+    app = App(AppConfig(debug=True, template_dir=str(tmp_path), dev_browser_reload=False))
+    app.mount("/docs", DocsPlugin(tmp_path))
+    async with TestClient(app) as client:
+        assert "Old content" in (await client.get("/docs/guide")).text
+        parsed = []
+        original = frontmatter.parse_file
+
+        def record(path, root):
+            parsed.append(path)
+            return original(path, root)
+
+        monkeypatch.setattr(frontmatter, "parse_file", record)
+        source.write_text("# New title\n\nNew content")
+        responses = await asyncio.gather(*(client.get("/docs/guide") for _ in range(4)))
+        for response in responses:
+            assert "New content" in response.text
+            assert "Old title" not in response.text
+        assert parsed == [source]
+        assert "New title" in (await client.get("/docs/search?q=New")).text
+        assert "New title" in (await client.get("/docs/")).text
+        assert "API Reference" in responses[0].text
+
+        source.write_text("---\ndraft: true\n---\n# Hidden")
+        assert (await client.get("/docs/guide")).status == 404
+        new = tmp_path / "added.md"
+        new.write_text("# Added")
+        assert "Hidden" not in (await client.get("/docs/")).text
+        assert (await client.get("/docs/added")).status == 200
+        new.unlink()
+        assert (await client.get("/docs/added")).status == 404
+
+
+@pytest.mark.parametrize("debug", [True, False])
+async def test_snapshot_stays_fixed_without_markdown_reload(tmp_path: Path, debug: bool) -> None:
+    from chirp.docs import DocsPlugin
+
+    source = tmp_path / "guide.md"
+    source.write_text("# Original")
+    config = AppConfig(
+        debug=debug, template_dir=str(tmp_path), reload_include=() if debug else (".md",)
+    )
+    app = App(config)
+    app.mount("/docs", DocsPlugin(tmp_path, autodoc=False))
+    async with TestClient(app) as client:
+        source.write_text("# Changed")
+        assert "Original" in (await client.get("/docs/guide")).text
+
+
+async def test_targeted_navigation_carries_toc_and_sidebar_only_for_doc_list(
+    app_with_docs: App,
+) -> None:
+    async with TestClient(app_with_docs) as client:
+        url = "/docs/intro"
+        narrow = await client.get(url, headers={"HX-Request": "true", "HX-Target": "doc_content"})
+        assert "doc_navigation" not in narrow.text
+        assert "doc_toc" not in narrow.text
+        targeted = await client.get(
+            url, headers={"HX-Request": "true", "HX-Target": "main#doc_list"}
+        )
+        assert '<nav id="doc_toc"' in targeted.text
+        assert '<div id="doc_navigation" hx-swap-oob="true">' in targeted.text
+        assert 'href="/docs/intro" aria-current="page"' in targeted.text
+        assert "HX-Target" in targeted.header("vary")
+        restore = await client.get(
+            url,
+            headers={
+                "HX-Request": "true",
+                "HX-Target": "doc_list",
+                "HX-History-Restore-Request": "true",
+            },
+        )
+        assert "<body>" in restore.text
+        assert "hx-swap-oob=" not in restore.text
+
+
+async def test_debug_reload_retries_an_editor_replacement(tmp_path: Path, monkeypatch) -> None:
+    from chirp.docs import DocsPlugin, frontmatter
+
+    path = tmp_path / "guide.md"
+    path.write_text("# First")
+    app = App(AppConfig(debug=True, template_dir=str(tmp_path), dev_browser_reload=False))
+    app.mount("/docs", DocsPlugin(tmp_path, autodoc=False))
+    async with TestClient(app) as client:
+        original = frontmatter.parse_file
+
+        def replace_during_read(source, root):
+            doc = original(source, root)
+            if doc.title == "Intermediate":
+                source.write_text("# Final revision")
+            return doc
+
+        monkeypatch.setattr(frontmatter, "parse_file", replace_during_read)
+        path.write_text("# Intermediate")
+        response = await client.get("/docs/guide")
+        assert "Final revision" in response.text
+        assert "Intermediate" not in response.text

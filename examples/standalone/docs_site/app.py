@@ -8,7 +8,7 @@ Run:
 
 Browse:
     http://localhost:8000/docs/          — docs index with search
-    http://localhost:8000/docs/intro     — hand-written guide
+    http://localhost:8000/docs/getting-started/intro  — hand-written guide
     http://localhost:8000/docs/api/routes/contacts  — autodoc route page
     http://localhost:8000/docs/api/tools/search-docs  — autodoc tool page
 
@@ -27,7 +27,7 @@ BASE_DIR = Path(__file__).parent
 TEMPLATES_DIR = BASE_DIR / "templates"
 CONTENT_DIR = BASE_DIR / "content"
 
-app = App(AppConfig(template_dir=TEMPLATES_DIR))
+app = App(AppConfig(template_dir=TEMPLATES_DIR, htmx=True, managed_assets="bundle"))
 
 # ── Routes ──────────────────────────────────────────────────────────────
 

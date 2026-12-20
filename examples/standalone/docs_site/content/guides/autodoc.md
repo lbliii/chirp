@@ -20,8 +20,11 @@ and generates API reference pages automatically.
 
 Autodoc pages live under `api/` to avoid collision with hand-written docs:
 
-- `/docs/api/routes/contacts` — the `GET /contacts` route
+- `/docs/api/routes/contacts` — both `GET /contacts` and `POST /contacts`
 - `/docs/api/tools/echo` — the `echo` tool
+
+When several handlers share a route, the page has a section for each handler.
+The table of contents links to its methods, parameters and description.
 
 ## The Pipeline
 
