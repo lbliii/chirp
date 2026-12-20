@@ -428,3 +428,32 @@ async def test_debug_reload_retries_an_editor_replacement(tmp_path: Path, monkey
         response = await client.get("/docs/guide")
         assert "Final revision" in response.text
         assert "Intermediate" not in response.text
+
+
+async def test_search_reuses_matches_but_renders_each_query(tmp_path: Path, monkeypatch) -> None:
+    from chirp.docs import DocsPlugin, search
+
+    source = tmp_path / "guide.md"
+    source.write_text("# First\n\nLive topic")
+    app = App(AppConfig(debug=True, template_dir=str(tmp_path), dev_browser_reload=False))
+    app.mount("/docs", DocsPlugin(tmp_path, autodoc=False))
+    async with TestClient(app) as client:
+
+        async def find(term):
+            r = await client.get(f"/docs/search?q={term}", headers={"HX-Request": "true"})
+            assert r.status == 200
+            return r.text
+
+        assert "First" in await find("live")
+        with monkeypatch.context() as patch:
+            patch.setattr(search, "_score", lambda *_: pytest.fail("repeated full scan"))
+            assert "LIVE" in await find("LIVE")
+
+        source.write_text("# Second\n\nLive replacement")
+        updated = await find("live")
+        assert "Second" in updated
+        assert "First" not in updated
+        source.unlink()
+        assert "No pages found" in await find("live")
+        source.write_text("# Third\n\nLive")
+        assert "Third" in await find("live")

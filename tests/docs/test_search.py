@@ -107,3 +107,92 @@ class TestKeywordSearch:
 
         results = keyword_search(PAGES, "tools")
         assert isinstance(results, tuple)
+
+
+def test_cached_refinement_rescores_in_source_order(monkeypatch) -> None:
+    from chirp.docs import DocsCollection, search
+    from chirp.docs.plugin import _CollectionHolder
+    from chirp.docs.tools import make_search_docs
+
+    a = _page("a", "First", "routers")
+    b = _page("b", "Router", "routers")
+    pages = (
+        a,
+        b,
+        _page("other", "Elsewhere", "unrelated"),
+        _page("draft", "routers", "", draft=True),
+    )
+    holder = _CollectionHolder(DocsCollection(pages))
+    scans = []
+    original = search._score
+
+    def record(candidates, tokens):
+        scans.append(candidates)
+        return original(candidates, tokens)
+
+    monkeypatch.setattr(search, "_score", record)
+    tool = make_search_docs(holder)
+    assert [p["slug"] for p in tool("router")] == ["b", "a"]
+    assert holder.search(" ROUTER ") == (b, a)
+    assert holder.search("routers") == (a, b)
+    assert holder.search("routers first") == (a,)
+    assert holder.search("routers\t FIRST") == (a,)
+    assert scans == [pages, (a, b), (a, b)]
+
+
+def test_search_cache_limits_and_recency(monkeypatch) -> None:
+    from chirp.docs import DocsCollection, search
+    from chirp.docs.plugin import _CollectionHolder
+
+    monkeypatch.setattr(search, "_MAX_QUERIES", 2)
+    monkeypatch.setattr(search, "_MAX_MATCHES", 1)
+    holder = _CollectionHolder(DocsCollection(PAGES))
+    scans = []
+    original = search._score
+
+    def record(candidates, tokens):
+        scans.append(tokens)
+        return original(candidates, tokens)
+
+    monkeypatch.setattr(search, "_score", record)
+    for term in ("absent", "kida", "absent", "tools", "kida"):
+        holder.search(term)
+    assert scans == [["absent"], ["kida"], ["tools"], ["kida"]]
+    for term in ("routing", "x" * 129):
+        assert holder.search(term) == holder.search(term)
+        assert scans[-2:] == [[term], [term]]
+
+
+def test_in_flight_search_cannot_repopulate_new_snapshot(monkeypatch) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+
+    from chirp.docs import DocsCollection, search
+    from chirp.docs.plugin import _CollectionHolder
+
+    old = _page("guide", "Old", "topic")
+    new = _page("guide", "New", "topic")
+    holder = _CollectionHolder(DocsCollection((old,)))
+    other = _CollectionHolder(DocsCollection((new,)))
+    started = Event()
+    release = Event()
+    original = search._score
+
+    def pause(pages, tokens):
+        if pages == (old,):
+            started.set()
+            assert release.wait(timeout=5)
+        return original(pages, tokens)
+
+    monkeypatch.setattr(search, "_score", pause)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        pending = pool.submit(holder.search, "topic")
+        try:
+            assert started.wait(timeout=5)
+            assert other.search("topic") == (new,)
+            holder.merge_autodoc(DocsCollection((new,)))
+            assert holder.search("topic") == (new,)
+        finally:
+            release.set()
+        assert pending.result() == (old,)
+    assert holder.search("topic") == (new,)

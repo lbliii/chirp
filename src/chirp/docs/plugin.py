@@ -29,6 +29,7 @@ from anyio import to_thread
 from kida import PackageLoader
 
 from chirp.docs.collection import DocsCollection
+from chirp.docs.search import _SearchCache
 from chirp.markdown import register_markdown_filter
 from chirp.templating.returns import OOB, Fragment, Page, Suspense, Template
 
@@ -36,6 +37,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
     from chirp.app import App
+    from chirp.docs.models import DocPage
 
 _TEMPLATE_NS = "chirp_docs"
 
@@ -73,15 +75,27 @@ class _CollectionHolder:
     ) -> None:
         self._reload_root = reload_root
         self._include_drafts = include_drafts
-        self.collection = collection
+        self._publish(collection)
         self.autodoc: DocsCollection | None = None
         self._lock = threading.Lock()
         self._files: _FileVersions | None = None
 
+    def _publish(self, collection: DocsCollection) -> None:
+        # In-flight readers can finish against their old cache without ever
+        # inserting those results into the replacement snapshot.
+        self.collection = collection
+        self._search = _SearchCache(collection._pages)
+
+    def search(self, query: str) -> tuple[DocPage, ...]:
+        self.snapshot()
+        with self._lock:
+            cache = self._search
+        return cache.search(query)
+
     def merge_autodoc(self, autodoc: DocsCollection) -> None:
         with self._lock:
             self.autodoc = autodoc
-            self.collection = self.collection.merge(autodoc)
+            self._publish(self.collection.merge(autodoc))
 
     async def page_snapshot(self) -> DocsCollection:
         if self._reload_root() is None:
@@ -104,7 +118,7 @@ class _CollectionHolder:
                         return self.collection
                     updated = self._refresh(root, files)
                     if files == _file_versions(root):
-                        self.collection = updated
+                        self._publish(updated)
                         self._files = files
                         return updated
                 except FileNotFoundError:
@@ -282,7 +296,7 @@ class DocsPlugin:
         @app.route(f"{normalized_prefix}/search")
         def docs_search(request):
             q = (request.query.get("q") or "").strip()
-            results = holder.snapshot().search(q) if q else ()
+            results = holder.search(q) if q else ()
             return Fragment(
                 f"{_TEMPLATE_NS}/doc_search_results.html",
                 "doc_search_results",
