@@ -58,6 +58,11 @@ jobs:
           "$bin/playwright" install --with-deps chromium
           "$bin/python" -m furatena.catalog.theme_audit site/pages --base-path /chirp --expect-scene fura-edition
 
+      - name: Audit search discovery
+        run: |
+          python3 -I .github/discovery/test_audit.py
+          python3 -I .github/discovery/audit.py "site/pages" https://lbliii.github.io/chirp/ \
+            --baseline .github/discovery/baseline.json
       - name: Include Search Console verification in the Pages artifact
         run: |
           printf '%s\n' 'google-site-verification: google5f2426d7aeb66519.html' > "site/pages/google5f2426d7aeb66519.html"
