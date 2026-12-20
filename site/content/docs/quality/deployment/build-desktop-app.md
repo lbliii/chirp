@@ -62,7 +62,9 @@ has a literal external script URL. `chirp desktop build --dry-run` prints
 the PyInstaller plan on Linux and macOS. A real `.app` is built only on
 macOS. Signing stays in `desktop/RELEASING.md`.
 
-The command reference is [[docs/quality/deployment/desktop|Perch]].
+If a file opens in development but disappears from the Mac app,
+[compare its PyInstaller data mapping in two Perch plans](/chirp/docs/quality/deployment/desktop/#why-pyinstaller-cannot-find-a-data-file).
+See [[docs/quality/deployment/desktop|Perch]] for the full command reference.
 
 ## Bring an existing app
 

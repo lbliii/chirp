@@ -1,7 +1,7 @@
 ---
 title: "Package a Python web app for macOS with Chirp and Perch"
 nav_title: "Perch"
-description: "Open an existing Chirp app in a Mac window, inspect its bundle plan and build a local app with free-threaded Python 3.14."
+description: "Package a Chirp app for macOS and diagnose missing PyInstaller data files by comparing two Perch dry runs before you build."
 draft: false
 weight: 50
 lang: en
@@ -92,6 +92,15 @@ A desktop launch sets `managed_assets="bundle"` unless the app already set
 
 ## Commands
 
+The Ollama demo imports `httpx` and uses Patitas for highlighted Markdown.
+Install its dependencies in the same environment and activate it before
+running the examples.
+
+```bash
+uv pip install --python .venv-desktop/bin/python httpx 'patitas[syntax]'
+source .venv-desktop/bin/activate
+```
+
 ```bash
 perch run --project examples/standalone/ollama
 perch build --project examples/standalone/ollama --dry-run
@@ -120,6 +129,65 @@ data without naming Kida's modules. A real `.app` is written only on macOS.
 
 The Ollama chat and CSV inspector examples are the two demo apps. Their
 project tables live next to each app.
+
+## Why PyInstaller cannot find a data file
+
+A report opens in your browser. You package the same app for macOS and
+get `FileNotFoundError` for `sample.csv`. Start with the build plan. It
+can tell you whether the file was included before you change any Python.
+
+Try this in a fresh folder with the environment above active. Put a file
+called `sample.csv` next to `app.py` and create `templates/report.html`.
+For this dry run, the files can be empty. Save these two lines as `app.py`.
+
+```python
+from chirp import App
+app = App()
+```
+
+Use this `pyproject.toml` for the first run.
+
+```toml
+[tool.perch]
+app = "app:app"
+name = "Report"
+bundle-id = "com.example.report"
+```
+
+Run `perch build --dry-run` in that folder. Look for `--add-data` in
+the PyInstaller arguments. Perch finds the template directory through
+the app. It has no way to infer which CSV file your code will open.
+
+Add `resources = ["sample.csv"]` under `[tool.perch]` and repeat the
+command. Compare the ends of the paths in the two plans.
+
+```text
+Project                  First plan              With resources
+├── app.py               app:app                 app:app
+├── templates/           …/templates:templates   …/templates:templates
+│   └── report.html
+└── sample.csv           absent                  …/sample.csv:.
+```
+
+The part after the colon is the [destination inside the bundle](https://pyinstaller.org/en/stable/spec-files.html#adding-data-files).
+The dot puts the CSV beside the top-level module. If that mapping is
+already present, check how the report opens the file. A relative path
+like `open("sample.csv")` starts from the working directory, which can
+change when someone opens the app from Finder.
+
+Read the bundled sample [relative to the module](https://pyinstaller.org/en/stable/runtime-information.html#using-file)
+in `app.py`.
+
+```python
+from pathlib import Path
+
+sample = Path(__file__).with_name("sample.csv")
+rows = sample.read_text(encoding="utf-8").splitlines()
+```
+
+Build the real app and open it from Finder to test that last step. Keep
+the bundled sample read-only. Save edits in the user’s
+[application data directory](/chirp/docs/quality/deployment/build-desktop-app/).
 
 ## Experimental Swift host
 
