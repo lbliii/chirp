@@ -69,6 +69,10 @@ htmx resource:
 resources = ["templates", "static", "sample.csv"]
 ```
 
+[Move a PyInstaller data flag to Perch](https://lbliii.github.io/chirp/docs/quality/deployment/desktop/#move-a-pyinstaller-data-flag-to-perch).
+If [a CSV goes missing in the bundle](https://lbliii.github.io/chirp/docs/quality/deployment/desktop/#why-pyinstaller-cannot-find-a-data-file), compare the build plan with the path the app opens.
+[Diagnose a blank or incomplete page](https://lbliii.github.io/lbliii/python-web-troubleshooting/).
+
 ## Commands
 
 From a checkout, with this directory on `PYTHONPATH` (the repo's pytest config
