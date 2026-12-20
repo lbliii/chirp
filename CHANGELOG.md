@@ -1,3 +1,18 @@
+## [0.15.3] — 2026-12-20
+
+### Changed
+
+- New apps and Perch start with Chirp 0.15.3. The Markdown extras now use Patitas 0.7.0 or later with Rosettes 0.2.1 or later.
+
+### Fixed
+
+- Docs pages now retain all handlers sharing a route, update the table of contents and active sidebar link on htmx navigation, and refresh changed Markdown in debug mode when Markdown reload is enabled.
+- Live docs search reuses recent results for repeated and more specific queries. Editing or removing a page in debug mode refreshes search results with the new content.
+- Pages using managed Alpine now stream HTML as it becomes available, including when htmx is enabled. Chirp still recognizes an existing Alpine script split across chunks.
+- Pages with managed htmx now send HTML as it becomes available, so readers can see the first content while slower items are still loading.
+- Routes sharing a path across HTTP methods now bind each handler’s own parameter names. Interrupted HTML streams release their iterators without retrying a broken connection. Docs navigation targets remain available after searches, and live pages skip static search index preparation. Docs checks warn when the search endpoint hides a page.
+
+
 ## [0.15.2] — 2026-12-17
 
 ### Changed

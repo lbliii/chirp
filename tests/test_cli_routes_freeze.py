@@ -108,25 +108,25 @@ class TestChirpRoutes:
                 autospec=True,
                 side_effect=FileSystemLoader.list_templates,
             ) as inventory,
-            patch.object(
-                FileSystemLoader,
-                "get_source",
-                autospec=True,
-                side_effect=FileSystemLoader.get_source,
-            ) as source,
+            # Kida can read source and probe metadata in one pass. Observe the
+            # template read itself across both loader implementations.
+            patch.object(Path, "read_text", autospec=True, side_effect=Path.read_text) as reads,
             patch.object(
                 parse, "schema_from_migrations", wraps=parse.schema_from_migrations
             ) as schema,
         ):
             listing = collect_routes_result(app_import)
             assert "/notes" in [row["path"] for row in listing["routes"]]
-            for spy in (load, inventory, source, schema):
+            for spy in (load, inventory, schema):
                 spy.assert_not_called()
+            template = (tmp_path / "page.html").resolve()
+            assert all(call.args[0].resolve() != template for call in reads.call_args_list)
 
             # Positive control: the very same app and instrumentation observe a full check.
             check_hypermedia_surface(app)
-            for spy in (load, inventory, source, schema):
+            for spy in (load, inventory, schema):
                 spy.assert_called()
+            assert any(call.args[0].resolve() == template for call in reads.call_args_list)
 
     def test_no_router_exits_one(
         self,
