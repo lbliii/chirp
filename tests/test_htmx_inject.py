@@ -280,11 +280,13 @@ class TestHtmxInjectNonce:
         try:
             resp = await mw(FakeRequest(), next_ok)
             assert isinstance(resp, StreamingResponse)
-            parts = [chunk async for chunk in resp.chunks]
         finally:
             _reset_csp_nonce(token)
 
-        text = "".join(parts)
+        # Draining happens after the request middleware has unwound.
+        first = await anext(resp.chunks)
+        assert first == "<!DOCTYPE html><html><head></head><body>ok"
+        text = first + "".join([chunk async for chunk in resp.chunks])
         assert 'nonce="STREAM-NONCE-456"' in text
         assert "htmx.org@2.0.10/dist/htmx.min.js" in text
 

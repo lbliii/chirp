@@ -17,6 +17,54 @@ from chirp.templating.streaming import render_stream_async
 
 
 class TestAsyncStreamInjectBeforeBody:
+    async def test_consumer_can_close_before_the_next_item_is_requested(self) -> None:
+        closed = False
+
+        async def source():
+            nonlocal closed
+            try:
+                yield "<body>ready</bo"
+                pytest.fail("Read ahead before sending the available HTML")
+            finally:
+                closed = True
+
+        stream = async_stream_inject_before_body(
+            source(), snippet="S", dedup_marker='data-chirp="htmx"'
+        )
+        assert await anext(stream) == "<body>ready"
+        await stream.aclose()
+        assert closed
+
+    @pytest.mark.parametrize(
+        ("html", "expected"),
+        [
+            ('☀data-chirp="htmx"</body>', '☀data-chirp="htmx"</body>'),
+            ('☀</body>data-chirp="htmx"', '☀S</body>data-chirp="htmx"'),
+            ("</bo</body></body>", "</boS</body></body>"),
+            ("<body>unfinished</bo", "<body>unfinished</bo"),
+        ],
+    )
+    async def test_literal_tokens_split_one_character_at_a_time(self, html, expected) -> None:
+        stream = async_stream_inject_before_body(
+            iter(html), snippet="S", dedup_marker='data-chirp="htmx"'
+        )
+        assert "".join([part async for part in stream]) == expected
+
+    @pytest.mark.parametrize(
+        ("parts", "expected"),
+        [
+            (["", ""], ""),
+            (["pl", "ain"], "plainS"),
+            (["abc", "de", "</body>"], "abcdeS</body>"),
+            (["abc", "def", "</body>"], "abcdef</body>"),
+            (["abc", "def</body>"], "abcdefS</body>"),
+        ],
+    )
+    async def test_limit_counts_already_sent_text(self, monkeypatch, parts, expected) -> None:
+        monkeypatch.setattr("chirp.middleware.streaming_html._MAX_BUFFER_NO_BODY", 5)
+        stream = async_stream_inject_before_body(iter(parts), snippet="S", full_page_only=False)
+        assert "".join([part async for part in stream]) == expected
+
     async def test_injects_before_first_body_close(self) -> None:
         async def chunks() -> object:
             yield "<html><body>x"
