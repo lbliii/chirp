@@ -10,6 +10,8 @@ import re
 from collections.abc import AsyncIterator, Iterator
 from typing import cast
 
+from chirp.server.streaming import close_on_abort
+
 _SCRIPT_CHIRP_MARKER = re.compile(
     r"""<script\b[^>]*\bdata-chirp=["']([^"']+)["']""",
     re.IGNORECASE,
@@ -66,43 +68,44 @@ async def async_stream_inject_before_body(
     buf = ""
     passthrough = False
 
-    async for chunk in _chunks_to_async(chunks):
-        if passthrough:
-            yield chunk
-            continue
+    async with close_on_abort(chunks):
+        async for chunk in _chunks_to_async(chunks):
+            if passthrough:
+                yield chunk
+                continue
 
-        buf += chunk
+            buf += chunk
 
-        while not passthrough:
-            i_body = buf.find(before)
-            i_dup = -1
-            if dedup_script_chirp and _html_has_script_chirp_marker(buf, dedup_script_chirp):
-                i_dup = 0
-            elif dedup_marker:
-                i_dup = buf.find(dedup_marker)
+            while not passthrough:
+                i_body = buf.find(before)
+                i_dup = -1
+                if dedup_script_chirp and _html_has_script_chirp_marker(buf, dedup_script_chirp):
+                    i_dup = 0
+                elif dedup_marker:
+                    i_dup = buf.find(dedup_marker)
 
-            if i_body != -1:
-                if i_dup != -1 and i_dup < i_body:
+                if i_body != -1:
+                    if i_dup != -1 and i_dup < i_body:
+                        passthrough = True
+                        yield buf
+                        buf = ""
+                        break
+                    head = buf[:i_body]
+                    tail = buf[i_body + len(before) :]
+                    yield head + snippet + before
+                    buf = ""
+                    passthrough = True
+                    if tail:
+                        yield tail
+                    break
+
+                if len(buf) > _MAX_BUFFER_NO_BODY:
                     passthrough = True
                     yield buf
                     buf = ""
                     break
-                head = buf[:i_body]
-                tail = buf[i_body + len(before) :]
-                yield head + snippet + before
-                buf = ""
-                passthrough = True
-                if tail:
-                    yield tail
-                break
 
-            if len(buf) > _MAX_BUFFER_NO_BODY:
-                passthrough = True
-                yield buf
-                buf = ""
                 break
-
-            break
 
     if not passthrough and buf:
         if full_page_only:

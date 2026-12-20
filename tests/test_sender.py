@@ -54,3 +54,46 @@ class TestSendResponseNoBodyStatuses:
         assert headers[b"content-length"] == b"2"
         assert headers[b"x-chirp-render-intent"] == b"unknown"
         assert messages[1]["body"] == b"ok"
+
+
+@pytest.mark.parametrize("asynchronous", [False, True])
+@pytest.mark.parametrize("cancel", [False, True])
+async def test_aborted_send_closes_iterator_without_another_write(asynchronous, cancel) -> None:
+    import asyncio
+
+    from chirp.http.response import StreamingResponse
+    from chirp.server.sender import send_streaming_response
+
+    closed = []
+
+    def sync_chunks():
+        try:
+            yield "first"
+        finally:
+            closed.append("sync")
+
+    async def async_chunks():
+        try:
+            yield "first"
+        finally:
+            await asyncio.sleep(0)
+            closed.append("async")
+
+    attempts = []
+
+    async def send(message):
+        if message["type"] == "http.response.body":
+            attempts.append(message["body"])
+            if cancel:
+                raise asyncio.CancelledError
+            raise BrokenPipeError
+
+    # Hold a reference so GC cannot hide missing cleanup.
+    response = StreamingResponse(async_chunks() if asynchronous else sync_chunks())
+    if cancel:
+        with pytest.raises(asyncio.CancelledError):
+            await send_streaming_response(response, send)
+    else:
+        await send_streaming_response(response, send)
+    assert attempts == [b"first"]
+    assert closed == ["async" if asynchronous else "sync"]
