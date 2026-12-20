@@ -27,7 +27,7 @@ def make_search_docs(holder: _CollectionHolder):
 
     def search_docs(query: str) -> list[dict]:
         """Search documentation by keyword. Returns matching pages ranked by relevance."""
-        results = holder.snapshot().search(query)
+        results = holder.search(query)
         return [
             {
                 "slug": page.slug,
