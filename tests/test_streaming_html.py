@@ -17,7 +17,8 @@ from chirp.templating.streaming import render_stream_async
 
 
 class TestAsyncStreamInjectBeforeBody:
-    async def test_consumer_can_close_before_the_next_item_is_requested(self) -> None:
+    @pytest.mark.parametrize("alpine", [False, True])
+    async def test_consumer_can_close_before_the_next_item_is_requested(self, alpine) -> None:
         closed = False
 
         async def source():
@@ -29,11 +30,42 @@ class TestAsyncStreamInjectBeforeBody:
                 closed = True
 
         stream = async_stream_inject_before_body(
-            source(), snippet="S", dedup_marker='data-chirp="htmx"'
+            source(),
+            snippet="S",
+            dedup_marker=None if alpine else 'data-chirp="htmx"',
+            dedup_script_chirp="alpine" if alpine else None,
         )
         assert await anext(stream) == "<body>ready"
         await stream.aclose()
         assert closed
+
+    @pytest.mark.parametrize(
+        ("prefix", "duplicate"),
+        [
+            ("<SCRIPT defer data-chirp='alpine'></SCRIPT>", True),
+            ('<script data-chirp="alpine-focus"></script>', False),
+            ('<script src="/app.js"></script><p>data-chirp="alpine"</p>', False),
+            ('<script data-chirp="alpine"></script><p>ok</p>', True),
+            ('<div data-chirp="alpine">☀</div>', False),
+            pytest.param(
+                "<script defer " + "a" * 8192 + ' data-chirp="alpine">', True, id="long-tag"
+            ),
+        ],
+    )
+    async def test_alpine_marker_across_single_character_chunks(self, prefix, duplicate) -> None:
+        stream = async_stream_inject_before_body(
+            iter(prefix + "</body>"), snippet="S", dedup_script_chirp="alpine"
+        )
+        expected = prefix + ("" if duplicate else "S") + "</body>"
+        assert "".join([part async for part in stream]) == expected
+
+    async def test_alpine_can_flush_inside_a_tag_and_still_deduplicate(self) -> None:
+        parts = ["<body><scr", 'ipt data-chirp="alp', 'ine"></script>', "</body>"]
+        stream = async_stream_inject_before_body(
+            iter(parts), snippet="S", dedup_script_chirp="alpine"
+        )
+        assert await anext(stream) == parts[0]
+        assert "".join([part async for part in stream]) == "".join(parts[1:])
 
     @pytest.mark.parametrize(
         ("html", "expected"),

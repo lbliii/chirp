@@ -8,6 +8,7 @@ chunks is detected without materializing the entire body.
 import inspect
 import re
 from collections.abc import AsyncIterator, Iterator
+from io import StringIO
 from typing import cast
 
 from chirp.server.streaming import close_on_abort
@@ -20,6 +21,29 @@ _SCRIPT_CHIRP_MARKER = re.compile(
 
 def _html_has_script_chirp_marker(html: str, chirp_value: str) -> bool:
     return any(match.group(1) == chirp_value for match in _SCRIPT_CHIRP_MARKER.finditer(html))
+
+
+def _scan_script_marker(chunk: str, value: str, pending: StringIO, *, final: bool) -> bool:
+    """Scan complete tags once, independently of what can already be sent.
+
+    A script opening tag can span arbitrarily many chunks. Accumulate its
+    unfinished text without repeatedly copying or searching it. On the chunk
+    containing the injection target, match the entire remainder as before.
+    """
+    end = len(chunk) if final else chunk.rfind(">") + 1
+    if end:
+        complete = chunk[:end]
+        if pending.tell():
+            complete = pending.getvalue() + complete
+            pending.seek(0)
+            pending.truncate()
+        if _html_has_script_chirp_marker(complete, value):
+            return True
+
+    start = end if pending.tell() else chunk.find("<", end)
+    if start != -1:
+        pending.write(chunk[start:])
+    return False
 
 
 # Stop looking for the delimiter after this many characters without a match.
@@ -73,13 +97,14 @@ async def async_stream_inject_before_body(
     If *before* never appears and *full_page_only* is True, the buffered tail is
     yielded as-is (same as :class:`HTMLInject` when ``</body>`` is absent).
 
-    Literal matching keeps only possible split tokens between chunks. The
-    script-tag matcher needs the whole opening tag and retains its bounded
-    page buffer until the delimiter arrives.
+    Only possible split literal tokens delay output. Script detection keeps
+    its own unfinished tag within the same overall scan limit.
     """
     buf = ""
     size = 0
     marker_seen = False
+    script_seen = False
+    pending = StringIO() if dedup_script_chirp else None
     passthrough = False
 
     async with close_on_abort(chunks):
@@ -91,22 +116,33 @@ async def async_stream_inject_before_body(
             size += len(chunk)
             buf += chunk
             body = buf.find(before)
+            if body == -1 and size > _MAX_BUFFER_NO_BODY:
+                passthrough = True
+                pending = None
+                yield buf
+                buf = ""
+                continue
+
+            if dedup_script_chirp and pending is not None:
+                script_seen = _scan_script_marker(
+                    chunk, dedup_script_chirp, pending, final=body != -1
+                )
+                if script_seen or body != -1:
+                    pending = None
+
             marker = buf.find(dedup_marker) if dedup_marker and not marker_seen else -1
             if body != -1:
                 duplicate = marker_seen or 0 <= marker < body
-                if dedup_script_chirp and _html_has_script_chirp_marker(buf, dedup_script_chirp):
-                    duplicate = body > 0
+                if script_seen:
+                    # Compare the absolute target position, including flushed text.
+                    duplicate = size - len(buf) + body > 0
                 passthrough = True
                 if duplicate:
                     yield buf
                 else:
                     yield buf[:body] + snippet + buf[body:]
                 buf = ""
-            elif size > _MAX_BUFFER_NO_BODY:
-                passthrough = True
-                yield buf
-                buf = ""
-            elif not dedup_script_chirp:
+            else:
                 # A later chunk can complete either token. Only remember a
                 # marker once its start precedes every possible delimiter.
                 safe = _partial_start(buf, before)
