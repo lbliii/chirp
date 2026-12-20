@@ -1,6 +1,6 @@
 ---
 title: Forms & Validation
-description: Parse POST bodies into typed dataclasses, validate them in one pass, and re-render the form with errors.
+description: "Validate a form with Chirp and htmx, display a 422 error on blur, and bind a submitted POST to a typed Python dataclass."
 draft: false
 weight: 20
 lang: en
@@ -28,6 +28,75 @@ Drop to manual `request.form()` + [`validate()`](#manual-validation-without-a-da
 only when you are *not* binding to a dataclass — for example validating raw query
 params or a partial sub-form.
 :::
+
+## Why does htmx receive a 422 but show no validation error?
+
+You type a two-letter task title and leave the field. The server sends
+“Use at least three characters”, but the form looks unchanged. Open
+the request in the browser’s Network panel and follow the message.
+
+```text
+Title loses focus → GET /check?title=Go → 422 HTML
+                                         ↓
+                   status allows swap? → #errors exists? → message appears
+```
+
+If the response body contains JSON or a complete page, fix the response
+first. If it already contains the right HTML, check which htmx version
+the browser loaded. [htmx 2's default response handling](https://htmx.org/docs/#response-handling)
+skips a 422. Chirp's managed htmx 4 bundle swaps 4xx HTML.
+`HX-Retarget` changes the destination of an allowed swap.
+
+### Validate one field on blur
+
+In a fresh directory with `bengal-chirp` installed, save this as `app.py`.
+The check only reads a public task title. Keep secrets out of query strings
+and repeat validation when saving.
+
+```python
+from chirp import App, AppConfig, Fragment, Request, Template, ValidationError
+
+app = App(config=AppConfig(htmx=True, workers=1))
+
+@app.route("/")
+def home():
+    return Template("task.html", message="")
+
+@app.route("/check")
+def check_title(request: Request):
+    title = request.query.get("title", "").strip()
+    if len(title) < 3:
+        return ValidationError("task.html", "feedback",
+                               message="Use at least three characters")
+    return Fragment("task.html", "feedback", message="Title looks good")
+
+if __name__ == "__main__":
+    app.run()
+```
+
+Save this as `templates/task.html`. The live region stays on the page.
+Only its contents change, so the field retains its value.
+
+```html
+<!doctype html>
+<html lang="en">
+<head><title>New task</title></head>
+<body>
+  <label>Title
+    <input name="title" hx-get="/check" hx-trigger="blur"
+           hx-target="#errors" hx-swap="innerHTML" aria-describedby="errors">
+  </label>
+  <div id="errors" aria-live="polite">{% block feedback %}{{ message }}{% endblock %}</div>
+</body>
+</html>
+```
+
+Run `python app.py` and open the address it prints. Type `Go` and press
+Tab. Expect a 422 and the length hint. Repeat with `Go home`. Expect 200
+and “Title looks good”. If only the second message appears, inspect
+the status policy. If neither appears, check the selector and the
+loaded script. [Simulate the two responses](https://lbliii.github.io/lbliii/htmx-response-simulator/)
+before changing the form.
 
 ## The happy path: declare, bind, validate
 
