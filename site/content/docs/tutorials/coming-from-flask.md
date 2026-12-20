@@ -16,6 +16,50 @@ If you know Flask, most of Chirp is a one-line rename — same routes, same temp
 
 This page maps every Flask move you know to its Chirp equivalent, then shows the handful of things Chirp adds.
 
+## Port one Flask search route
+
+A reader bookmarks `/search?q=tea`. Before changing the template, check
+that the same bookmark still selects tea. Run this as a Python script
+with Flask and Chirp installed.
+
+```python
+import asyncio
+from flask import Flask, request as flask_request
+from chirp import App, Request
+from chirp.testing import TestClient
+
+old = Flask(__name__)
+new = App()
+
+def results(term):
+    return "Results for tea" if term == "tea" else "Results for all"
+
+@old.get("/search")
+def old_search():
+    return results(flask_request.args.get("q", "all"))
+
+@new.route("/search")
+def new_search(request: Request):
+    return results(request.query.get("q", "all"))
+
+async def check():
+    client = old.test_client()
+    async with TestClient(new) as migrated:
+        for url, term in [("/search?q=tea", "tea"), ("/search", "all")]:
+            before = client.get(url)
+            after = await migrated.get(url)
+            assert before.status_code == after.status == 200
+            assert before.get_data(as_text=True) == after.text == f"Results for {term}"
+
+asyncio.run(check())
+```
+
+A silent run verifies the bookmark and the default search. Flask reads
+the current request through a proxy. Chirp hands it to the route. These
+test clients skip your reverse proxy. If the deployed bookmark shows
+only the results, [check which response the cache saved](https://lbliii.github.io/chirp/docs/get-started/search/#why-the-search-form-disappears-behind-a-cache).
+For failures later in the request, [trace the page through the stack](https://lbliii.github.io/lbliii/python-web-troubleshooting/).
+
 ## App Setup
 
 ::::{code-tabs}

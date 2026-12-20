@@ -189,6 +189,33 @@ Build the real app and open it from Finder to test that last step. Keep
 the bundled sample read-only. Save edits in the user’s
 [application data directory](/chirp/docs/quality/deployment/build-desktop-app/).
 
+## Move a PyInstaller data flag to Perch
+
+If your existing macOS build uses
+[`--add-data "sample.csv:."`](https://pyinstaller.org/en/stable/usage.html#cmdoption-add-data),
+the dot puts the CSV at the bundle’s data root. In the
+[Report example above](https://lbliii.github.io/chirp/docs/quality/deployment/desktop/#why-pyinstaller-cannot-find-a-data-file), `resources = ["sample.csv"]` expresses
+that choice. Check it before you retire the old build command.
+
+Run this from the Report folder with the `perch` command on your path.
+
+```python
+from pathlib import Path
+from subprocess import check_output
+
+sample = Path("sample.csv").resolve(strict=True)
+plan = check_output(["perch", "build", "--dry-run"], text=True)
+lines = [line.strip() for line in plan.splitlines()]
+assert any(flag == "--add-data" and value == f"{sample}:."
+           for flag, value in zip(lines, lines[1:]))
+```
+
+A silent run confirms the planned source and destination for this one
+file. If your old destination was a subdirectory, check that directory
+before changing how your app opens the file. Only launching the built
+app tests the read. If that succeeds but a page fails to load,
+[trace the local web request](https://lbliii.github.io/lbliii/python-web-troubleshooting/).
+
 ## Experimental Swift host
 
 The `ChirpDesktopHost` Swift package in `desktop/` can open a loopback URL in

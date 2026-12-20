@@ -99,6 +99,10 @@ Restore `#results` and run it again.
 
 [Walk through the search example](https://lbliii.github.io/chirp/docs/get-started/search/) · [Build a form](https://lbliii.github.io/chirp/docs/get-started/first-fragment-app/)
 
+[Port a Flask search route](https://lbliii.github.io/chirp/docs/tutorials/coming-from-flask/#port-one-flask-search-route) and test the same bookmark in both apps.
+If [the form disappears behind a cache](https://lbliii.github.io/chirp/docs/get-started/search/#why-the-search-form-disappears-behind-a-cache), compare the full page and fragment.
+[Follow the request through the stack](https://lbliii.github.io/lbliii/python-web-troubleshooting/).
+
 ## When to choose Chirp
 
 Chirp fits search pages, editable tables and live dashboards where Python
@@ -226,6 +230,9 @@ Uvicorn, and Nginx proof exists, but stable promotion and universal proxy/CDN su
 
 See the [HTTP QUERY adoption guide](https://lbliii.github.io/chirp/docs/build-apps/pages-navigation/http-query/)
 for compatibility evidence and release gates.
+
+Packaging a desktop app? [Check a missing PyInstaller data file](https://lbliii.github.io/chirp/docs/quality/deployment/desktop/#why-pyinstaller-cannot-find-a-data-file)
+and [verify the Perch resource plan](https://lbliii.github.io/chirp/docs/quality/deployment/desktop/#move-a-pyinstaller-data-flag-to-perch).
 
 ## Project status
 
