@@ -28,3 +28,10 @@ app = App(AppConfig(htmx=True, managed_assets="bundle"))
 app.mount("/docs", DocsPlugin(content_dir="content"))
 app.run()
 ```
+
+## Editing guides
+
+With `debug=True` and `.md` in `reload_include`, the next docs request picks up
+Markdown edits, additions and deletions. For automatic browser refresh, keep
+the content under a watched directory or add it to `reload_dirs`. Production
+loads the collection at startup.

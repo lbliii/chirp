@@ -8,7 +8,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{% if doc is deferred %}Documentation{% else %}{{ doc.title }}{% endif %}</title>
+<title>{% if doc is deferred %}{{ doc_title }}{% else %}{{ doc.title }}{% endif %}</title>
 {% include "chirp_docs/_docs_styles.html" %}
 </head>
 <body>
@@ -26,12 +26,14 @@
            hx-sync="this:replace"
            aria-label="Search documentation">
   </div>
+  <div id="doc_navigation">
+  {% block doc_navigation %}
   {% if docs_nav_items %}
   {% for group in docs_nav_items %}
   <details open>
     <summary>
       {% if group.landing_page %}
-      <a href="{{ docs_prefix }}/{{ group.landing_page.slug }}"
+      <a href="{{ docs_prefix }}/{{ group.landing_page.slug }}"{% if group.landing_page.slug == active_slug %} aria-current="page"{% endif %}
          hx-get="{{ docs_prefix }}/{{ group.landing_page.slug }}"
          hx-target="#doc_list"
          hx-swap="innerHTML"
@@ -42,8 +44,8 @@
     </summary>
     <ul>
       {% for page in group.pages %}
-      <li{% if doc is not deferred and page.slug == doc.slug %} class="active"{% endif %}>
-        <a href="{{ docs_prefix }}/{{ page.slug }}"
+      <li{% if page.slug == active_slug %} class="active"{% endif %}>
+        <a href="{{ docs_prefix }}/{{ page.slug }}"{% if page.slug == active_slug %} aria-current="page"{% endif %}
            hx-get="{{ docs_prefix }}/{{ page.slug }}"
            hx-target="#doc_list"
            hx-swap="innerHTML"
@@ -54,10 +56,14 @@
   </details>
   {% endfor %}
   {% endif %}
+  {% endblock %}
+  </div>
 </nav>
 {% endblock %}
 
 <div id="doc_list">
+{% block doc_view %}
+{% if navigating | default(false) %}<title>{{ doc.title }}</title>{% endif %}
 {% block doc_toc %}
 <nav id="doc_toc" class="chirp-docs-toc">
   {% if doc is deferred %}
@@ -85,6 +91,7 @@
   {{ doc.html }}
   {% endif %}
 </article>
+{% endblock %}
 {% endblock %}
 </div>
 

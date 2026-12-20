@@ -24,6 +24,7 @@
            hx-sync="this:replace"
            aria-label="Search documentation">
   </div>
+  <div id="doc_navigation">
   {% if docs_nav_items %}
   {% for group in docs_nav_items %}
   <details open>
@@ -52,6 +53,7 @@
   </details>
   {% endfor %}
   {% endif %}
+  </div>
 </nav>
 {% endblock %}
 

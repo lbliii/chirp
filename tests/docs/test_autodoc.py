@@ -432,3 +432,28 @@ class TestPluginAutodoc:
             # Autodoc pages not generated
             resp = await client.get("/docs/api/routes/api-health")
             assert resp.status == 404
+
+
+@pytest.mark.parametrize("reverse", [True, False])
+def test_same_path_keeps_every_handler_in_one_reference_page(reverse: bool) -> None:
+    from chirp.docs.autodoc import generate_autodoc
+
+    app = App()
+
+    def read():
+        """List records."""
+
+    def write():
+        """Add a record."""
+
+    handlers = [("GET", read), ("POST", write)]
+    for method, handler in handlers[::-1] if reverse else handlers:
+        app.route("/records", methods=[method])(handler)
+    app.freeze()
+    pages = [p for p in generate_autodoc(app) if p.slug == "api/routes/records"]
+    assert len(pages) == 1
+    page = pages[0]
+    assert page.raw.index("List records.") < page.raw.index("Add a record.")
+    assert "GET /records" in page.title
+    assert "POST /records" in page.title
+    assert {"get-records", "post-records"} <= {entry.id for entry in page.toc}
