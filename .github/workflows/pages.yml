@@ -58,6 +58,10 @@ jobs:
           "$bin/playwright" install --with-deps chromium
           "$bin/python" -m furatena.catalog.theme_audit site/pages --base-path /chirp --expect-scene fura-edition
 
+      - name: Include Search Console verification in the Pages artifact
+        run: |
+          printf '%s\n' 'google-site-verification: google5f2426d7aeb66519.html' > "site/pages/google5f2426d7aeb66519.html"
+
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v5
         with:

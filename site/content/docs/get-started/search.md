@@ -1,12 +1,26 @@
 ---
-title: One search page, two responses
-description: Use one Python route to serve a page and update its results.
+title: "Build live search with Python and htmx in one route"
+nav_title: "One search page, two responses"
+description: "Serve a full search page and update only its results with Chirp. Download the two-file example and try the form with JavaScript off."
 weight: 5
 ---
 
 Type **ap** in the fruit search field. Pear disappears. The cursor stays in
 the search field. Open the same query in another tab and you get the form
 and the two matching fruits together.
+
+## One URL, two responses
+
+| Request to `/search?q=ap` | HTML you get |
+| --- | --- |
+| Visit the URL or submit the plain form | A document with the search field, apple and apricot |
+| Send `HX-Request: true` and `HX-Target: results` | Just the results list with those two matches |
+
+Disable JavaScript and submit the form to exercise the first path. The
+second path leaves the input in place. A named [Kida block](https://lbliii.github.io/kida/docs/usage/components/)
+keeps the markup in the same file. Django 6 also has [native template
+partials](https://docs.djangoproject.com/en/6.0/ref/templates/language/#template-partials).
+Here the route selects the response through a single `Page` return value.
 
 ## Run the example
 
