@@ -2,7 +2,8 @@
    Block: doc_search_results #}
 
 {% block doc_search_results %}
-<main id="doc_list" class="chirp-docs-list chirp-docs-search-results">
+<main id="doc_list">
+<div class="chirp-docs-list chirp-docs-search-results">
   {% if query %}
   <h2>Results for "{{ query }}"</h2>
   {% if results %}
@@ -11,7 +12,8 @@
     <li>
       <a href="{{ docs_prefix }}/{{ page.slug }}"
          hx-get="{{ docs_prefix }}/{{ page.slug }}"
-         hx-target="#doc_content"
+         hx-target="#doc_list"
+         hx-swap="innerHTML"
          hx-push-url="true">
         <strong>{{ page.title }}</strong>
         {% if page.metadata.description %}
@@ -27,5 +29,6 @@
   {% else %}
   <p class="chirp-docs-no-results">Type to search documentation.</p>
   {% endif %}
+</div>
 </main>
 {% endblock %}

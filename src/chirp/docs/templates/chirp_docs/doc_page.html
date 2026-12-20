@@ -3,7 +3,15 @@
    Works with Page("chirp_docs/doc_page.html", "doc_content", doc=doc)
    Also works with Suspense — doc_content and doc_toc defer when doc is awaitable. #}
 
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% if doc is deferred %}Documentation{% else %}{{ doc.title }}{% endif %}</title>
 {% include "chirp_docs/_docs_styles.html" %}
+</head>
+<body>
 
 <div class="chirp-docs-layout">
 
@@ -25,7 +33,8 @@
       {% if group.landing_page %}
       <a href="{{ docs_prefix }}/{{ group.landing_page.slug }}"
          hx-get="{{ docs_prefix }}/{{ group.landing_page.slug }}"
-         hx-target="#doc_content"
+         hx-target="#doc_list"
+         hx-swap="innerHTML"
          hx-push-url="true">{{ group.category }}</a>
       {% else %}
       {{ group.category }}
@@ -36,7 +45,8 @@
       <li{% if doc is not deferred and page.slug == doc.slug %} class="active"{% endif %}>
         <a href="{{ docs_prefix }}/{{ page.slug }}"
            hx-get="{{ docs_prefix }}/{{ page.slug }}"
-           hx-target="#doc_content"
+           hx-target="#doc_list"
+           hx-swap="innerHTML"
            hx-push-url="true">{{ page.title }}</a>
       </li>
       {% endfor %}
@@ -79,3 +89,5 @@
 </div>
 
 </div>
+</body>
+</html>

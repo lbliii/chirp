@@ -21,10 +21,10 @@ from a single `DocsPlugin` mount.
 ## Quick Start
 
 ```python
-from chirp import App
+from chirp import App, AppConfig
 from chirp.docs import DocsPlugin
 
-app = App()
+app = App(AppConfig(htmx=True, managed_assets="bundle"))
 app.mount("/docs", DocsPlugin(content_dir="content"))
 app.run()
 ```

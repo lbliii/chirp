@@ -265,3 +265,60 @@ class TestLandingPageRouting:
             assert 'href="/docs/guides"' in body
             # Child page also linked
             assert 'href="/docs/guides/routing"' in body
+
+
+async def test_serving_skips_freeze_search_extraction(app_with_docs: App, monkeypatch) -> None:
+    from chirp.docs import plugin
+
+    def unexpected_extraction(html: object) -> str:
+        pytest.fail("live requests do not need static search data")
+
+    monkeypatch.setattr(plugin, "_block_body_text", unexpected_extraction)
+    async with TestClient(app_with_docs) as client:
+        for headers in ({}, {"HX-Request": "true"}):
+            response = await client.get("/docs/intro", headers=headers)
+            assert response.status == 200
+            assert "Welcome" in response.text
+
+
+async def test_index_search_and_page_share_persistent_navigation_target(app_with_docs: App) -> None:
+    """Replacing the article must leave a target for the next link or search."""
+    import re
+
+    async with TestClient(app_with_docs) as client:
+        for path in ("/docs/", "/docs/search?q=introduction", "/docs/intro"):
+            page = await client.get(path)
+            assert page.status == 200
+            assert page.text.count('id="doc_list"') == 1
+            links = re.findall(r"<a [^>]*hx-get=[^>]*>", page.text)
+            assert links
+            for link in links:
+                assert 'hx-target="#doc_list"' in link
+                assert 'hx-swap="innerHTML"' in link
+
+        fragment = await client.get(
+            "/docs/intro", headers={"HX-Request": "true", "HX-Target": "doc_list"}
+        )
+        assert fragment.status == 200
+        assert fragment.text.count('id="doc_content"') == 1
+        assert 'id="doc_list"' not in fragment.text
+        assert 'id="doc_sidebar"' not in fragment.text
+
+
+async def test_suspense_docs_link_does_not_nest_another_shell(content_dir: Path) -> None:
+    from chirp.docs import DocsPlugin
+
+    app = App(AppConfig(template_dir=str(content_dir)))
+    app.mount("/docs", DocsPlugin(content_dir, suspense=True, autodoc=False))
+    async with TestClient(app) as client:
+        full = await client.get("/docs/intro")
+        assert 'id="doc_sidebar"' in full.text
+        assert "Loading content" in full.text
+        link = await client.get(
+            "/docs/intro", headers={"HX-Request": "true", "HX-Target": "doc_list"}
+        )
+        assert link.status == 200
+        assert 'id="doc_sidebar"' not in link.text
+        assert 'id="doc_list"' not in link.text
+        assert link.text.count('id="doc_content"') == 1
+        assert "Welcome" in link.text

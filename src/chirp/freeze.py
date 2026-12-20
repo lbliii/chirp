@@ -100,6 +100,11 @@ _search_entries: ContextVar[list[SearchEntry] | None] = ContextVar(
 )
 
 
+def collecting_search_entries() -> bool:
+    """Let built-in handlers skip preparing contributions outside static export."""
+    return _search_entries.get() is not None
+
+
 def search_contribute(entry: SearchEntry) -> None:
     """Register a search contribution for the current freeze render.
 

@@ -170,19 +170,22 @@ class DocsPlugin:
 
         # -- Routes --
 
+        # Live index and page handlers now only read the in-memory collection.
+        # Keep those on the loop and leave full-text scans on a worker.
         use_suspense = self._suspense
 
         @app.route(f"{normalized_prefix}/")
-        def docs_index():
-            from chirp.freeze import SearchEntry, search_contribute
+        async def docs_index():
+            from chirp.freeze import SearchEntry, collecting_search_entries, search_contribute
 
-            search_contribute(
-                SearchEntry(
-                    url=f"{normalized_prefix}/",
-                    title=title,
-                    template_name=f"{_TEMPLATE_NS}/doc_list.html",
+            if collecting_search_entries():
+                search_contribute(
+                    SearchEntry(
+                        url=f"{normalized_prefix}/",
+                        title=title,
+                        template_name=f"{_TEMPLATE_NS}/doc_list.html",
+                    )
                 )
-            )
             return Template(
                 f"{_TEMPLATE_NS}/doc_list.html",
                 docs_title=title,
@@ -209,40 +212,50 @@ class DocsPlugin:
             return [{"slug": p.slug} for p in holder.collection.list()]
 
         @app.route(f"{normalized_prefix}/{{slug:path}}")
-        def docs_page(slug: str):
+        async def docs_page(slug: str, request):
             doc = holder.collection.get(slug)
             if doc is None:
                 from chirp.errors import NotFound
 
                 raise NotFound()
 
-            from chirp.freeze import BlockEntry, SearchEntry, search_contribute
-
-            block_entries = tuple(
-                BlockEntry(
-                    block_id=b.id,
-                    heading=b.heading,
-                    body=_block_body_text(b.html),
-                    anchor=b.anchor,
-                    depth=b.depth,
-                )
-                for b in doc.blocks
-            )
-            search_contribute(
-                SearchEntry(
-                    url=f"{normalized_prefix}/{slug}",
-                    title=doc.title,
-                    description=doc.metadata.description,
-                    category=doc.metadata.category,
-                    tags=doc.metadata.tags,
-                    toc=tuple({"level": e.level, "id": e.id, "text": e.text} for e in doc.toc),
-                    template_name=f"{_TEMPLATE_NS}/doc_page.html",
-                    body=doc.raw[:500],
-                    blocks=block_entries,
-                )
+            from chirp.freeze import (
+                BlockEntry,
+                SearchEntry,
+                collecting_search_entries,
+                search_contribute,
             )
 
-            if use_suspense:
+            if collecting_search_entries():
+                block_entries = tuple(
+                    BlockEntry(
+                        block_id=b.id,
+                        heading=b.heading,
+                        body=_block_body_text(b.html),
+                        anchor=b.anchor,
+                        depth=b.depth,
+                    )
+                    for b in doc.blocks
+                )
+                search_contribute(
+                    SearchEntry(
+                        url=f"{normalized_prefix}/{slug}",
+                        title=doc.title,
+                        description=doc.metadata.description,
+                        category=doc.metadata.category,
+                        tags=doc.metadata.tags,
+                        toc=tuple({"level": e.level, "id": e.id, "text": e.text} for e in doc.toc),
+                        template_name=f"{_TEMPLATE_NS}/doc_page.html",
+                        body=doc.raw[:500],
+                        blocks=block_entries,
+                    )
+                )
+
+            # A sidebar link swaps into the existing shell. Streaming a second
+            # shell here would duplicate its IDs and the deferred OOB targets.
+            if use_suspense and not (
+                request.is_narrow_fragment and request.htmx_target_id == "doc_list"
+            ):
 
                 async def _load_doc():
                     return doc

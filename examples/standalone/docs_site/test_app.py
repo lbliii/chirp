@@ -27,3 +27,19 @@ class TestDocsSite:
             response = await client.get("/contacts")
             assert response.status == 200
             assert response.json[0]["name"] == "Alice"
+
+    async def test_navigation_loads_htmx_only_for_full_pages(self, example_app) -> None:
+        async with TestClient(example_app) as client:
+            path = "/docs/getting-started/intro"
+            for url in ("/docs/", path):
+                response = await client.get(url)
+                assert response.status == 200
+                assert response.text.count('data-chirp="htmx"') == 1
+                assert "cdn.jsdelivr.net" not in response.text
+            fragment = await client.get(
+                path, headers={"HX-Request": "true", "HX-Target": "doc_list"}
+            )
+            assert fragment.status == 200
+            assert 'id="doc_content"' in fragment.text
+            assert "<body>" not in fragment.text
+            assert 'data-chirp="htmx"' not in fragment.text

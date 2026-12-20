@@ -1,7 +1,15 @@
 {# Default docs index/listing template.
    Blocks: doc_list, doc_sidebar #}
 
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ docs_title }}</title>
 {% include "chirp_docs/_docs_styles.html" %}
+</head>
+<body>
 
 <div class="chirp-docs-layout">
 
@@ -23,7 +31,8 @@
       {% if group.landing_page %}
       <a href="{{ docs_prefix }}/{{ group.landing_page.slug }}"
          hx-get="{{ docs_prefix }}/{{ group.landing_page.slug }}"
-         hx-target="#doc_content"
+         hx-target="#doc_list"
+         hx-swap="innerHTML"
          hx-push-url="true">{{ group.category }}</a>
       {% else %}
       {{ group.category }}
@@ -34,7 +43,8 @@
       <li>
         <a href="{{ docs_prefix }}/{{ page.slug }}"
            hx-get="{{ docs_prefix }}/{{ page.slug }}"
-           hx-target="#doc_content"
+           hx-target="#doc_list"
+           hx-swap="innerHTML"
            hx-push-url="true">{{ page.title }}</a>
       </li>
       {% endfor %}
@@ -46,14 +56,16 @@
 {% endblock %}
 
 {% block doc_list %}
-<main id="doc_list" class="chirp-docs-list">
+<main id="doc_list">
+<div class="chirp-docs-list">
   <h1>{{ docs_title }}</h1>
   {% for group in docs_nav_items %}
   <section>
     {% if group.landing_page %}
     <h2><a href="{{ docs_prefix }}/{{ group.landing_page.slug }}"
            hx-get="{{ docs_prefix }}/{{ group.landing_page.slug }}"
-           hx-target="#doc_content"
+           hx-target="#doc_list"
+           hx-swap="innerHTML"
            hx-push-url="true">{{ group.category }}</a></h2>
     {% if group.landing_page.metadata.description %}
     <p>{{ group.landing_page.metadata.description }}</p>
@@ -66,7 +78,8 @@
       <li>
         <a href="{{ docs_prefix }}/{{ page.slug }}"
            hx-get="{{ docs_prefix }}/{{ page.slug }}"
-           hx-target="#doc_content"
+           hx-target="#doc_list"
+           hx-swap="innerHTML"
            hx-push-url="true">
           <strong>{{ page.title }}</strong>
           {% if page.metadata.description %}
@@ -78,7 +91,10 @@
     </ul>
   </section>
   {% endfor %}
+</div>
 </main>
 {% endblock %}
 
 </div>
+</body>
+</html>
