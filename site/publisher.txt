@@ -9,7 +9,7 @@ cffi==2.1.1
 charset-normalizer==3.5.3
 cryptography==51.0.1
 fonttools==4.69.1
-furatena==0.8.3
+furatena==0.8.4
 h11==0.16.0
 idna==3.22
 itsdangerous==2.2.0
