@@ -1,6 +1,6 @@
 ---
-title: Configuration
-description: How AppConfig works — set fields in code for dev, load from the environment for prod, both produce the same frozen config.
+title: "Configure a Chirp app with AppConfig and environment variables"
+description: "Set options in Python for local development and load production settings from the environment into the same immutable configuration."
 draft: false
 weight: 90
 lang: en
@@ -8,15 +8,12 @@ type: doc
 tags: [configuration, appconfig, settings]
 keywords: [config, appconfig, settings, debug, host, port, secret-key, from_env, env-vars]
 category: explanation
+nav_title: "Configuration"
 ---
 
 ## Overview
 
-Chirp reads all configuration from one immutable object: `AppConfig`. You set
-fields in code for local development, or load them from environment variables
-for production — both produce the same frozen config that the app runs against.
-
-For most apps, start here:
+Set a field directly on `AppConfig` when you control the value in Python. Use `AppConfig.from_env()` for values supplied by the host. Both paths produce the same frozen configuration.
 
 ::::{code-tabs}
 

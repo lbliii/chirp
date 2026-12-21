@@ -1,6 +1,6 @@
 ---
-title: About
-description: Architecture, philosophy, framework comparisons, and thread-safety guidance for Chirp
+title: "How Chirp serves HTML from Python"
+description: "Explore the framework design, compare it with other web frameworks and see how requests run concurrently."
 draft: false
 weight: 2
 lang: en
@@ -12,6 +12,7 @@ icon: info
 
 cascade:
   type: doc
+nav_title: "About"
 ---
 
 Chirp fits apps where Python already has the data and the browser can use

@@ -1,6 +1,6 @@
 ---
-title: Philosophy
-description: The design principles that shape every Chirp decision
+title: "Why Chirp returns HTML from Python handlers"
+description: "See how rendering HTML on the server shapes the way a Chirp application handles navigation and partial updates."
 draft: false
 weight: 10
 lang: en
@@ -8,6 +8,7 @@ type: doc
 tags: [philosophy, design, principles]
 keywords: [philosophy, design, principles, ergonomic, honest, transparent]
 category: explanation
+nav_title: "Philosophy"
 ---
 
 Chirp's API didn't fall out of one big decision -- it falls out of a handful of consistent instincts about what a web framework should and shouldn't do for you. This page names those instincts so you can judge whether Chirp's bets match yours. If you'd rather see the code, jump to [[docs/about/architecture|Architecture]]; if you want the hard lines on what Chirp won't do, see [[docs/about/non-goals|Non-Goals]].

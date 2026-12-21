@@ -1,6 +1,6 @@
 ---
-title: Fragments
-description: Render a single named template block on its own, so htmx can swap just the piece of the DOM it asked for.
+title: "Return one HTML fragment for an htmx request in Chirp"
+description: "Render a named template block and match it to the browser target so only the results list changes."
 draft: false
 weight: 20
 lang: en
@@ -8,6 +8,7 @@ type: doc
 tags: [fragments, htmx, blocks, page, oob]
 keywords: [fragment, page, oob, htmx, block, partial, render-block, content negotiation]
 category: guide
+nav_title: "Fragments"
 ---
 
 ## What a fragment is

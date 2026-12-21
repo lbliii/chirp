@@ -1,6 +1,6 @@
 ---
-title: Build Apps
-description: Pages, fragments, forms, streaming, UI extensions, and request pipelines in Chirp
+title: "Build a server-rendered web app with Chirp"
+description: "Choose a route, render the page and connect its forms and live updates to Python handlers."
 draft: false
 weight: 10
 lang: en
@@ -12,6 +12,7 @@ icon: layers
 
 cascade:
   type: doc
+nav_title: "Build Apps"
 ---
 
 Start with [[docs/get-started/search|a working search page]] or choose the part of your app you want to change.

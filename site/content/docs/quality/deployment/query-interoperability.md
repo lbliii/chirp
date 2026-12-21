@@ -1,6 +1,6 @@
 ---
-title: HTTP QUERY Interoperability
-description: Browser, Pounce, ASGI, proxy, retry, redirect, body-limit, and observability evidence for experimental HTTP QUERY routes.
+title: "Test experimental HTTP QUERY across browsers and proxies"
+description: "Check how a QUERY request travels through a client, proxy and ASGI server before deploying the route."
 draft: false
 weight: 45
 lang: en
@@ -8,6 +8,7 @@ type: doc
 tags: [deployment, http-query, pounce, cors, proxy]
 keywords: [QUERY, RFC 10008, Pounce, HTTP/2, HTTP/3, CORS, Nginx, retry]
 category: guide
+nav_title: "HTTP QUERY Interoperability"
 ---
 
 Chirp's HTTP `QUERY` support remains experimental and explicit-route only. The

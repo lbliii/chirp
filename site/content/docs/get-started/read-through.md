@@ -1,9 +1,10 @@
 ---
-title: Read the guides in order
-description: Read the search, notes and project guides in order.
+title: "Chirp setup and first application in reading order"
+description: "Read the introductory guides as one continuous walkthrough from installation to your first application."
 layout: collection
 collection: get-started
 weight: 50
+nav_title: "Read the guides in order"
 ---
 
 Follow one change through three small applications. Stop the server with

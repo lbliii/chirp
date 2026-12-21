@@ -1,6 +1,6 @@
 ---
-title: CLI
-description: "Command reference for the chirp CLI: chirp new (scaffold), chirp check (validate contracts), and chirp shapes-codegen."
+title: "Chirp CLI commands for project setup and validation"
+description: "Find the options for generating an application with chirp new and validating it with chirp check."
 draft: false
 weight: 30
 lang: en
@@ -8,6 +8,7 @@ type: doc
 tags: ["cli", "chirp new", "chirp check", "shapes-codegen"]
 keywords: ["cli", "chirp new", "chirp check", "shapes-codegen", "command", "scaffold", "deploy", "warnings-as-errors"]
 category: reference
+nav_title: "CLI"
 ---
 
 ## Overview

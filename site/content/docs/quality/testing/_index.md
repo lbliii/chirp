@@ -1,6 +1,6 @@
 ---
-title: Testing
-description: TestClient, fragment assertions, SSE testing, and executable hypermedia checks
+title: "Test Chirp web apps with a Python client"
+description: "Exercise a route, check fragment responses and test server-sent events without relying on a manual browser session."
 draft: false
 weight: 20
 lang: en
@@ -12,6 +12,7 @@ icon: check-circle
 
 cascade:
   type: doc
+nav_title: "Testing"
 ---
 
 Test your Chirp app the way it actually runs — drive real requests through the

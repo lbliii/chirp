@@ -1,6 +1,6 @@
 ---
-title: Documentation
-description: Run a search page, add a feature or look up a Python import.
+title: "Chirp documentation for Python and htmx web apps"
+description: "Build a search page, return an HTML fragment, validate a form or look up the Python import for a handler."
 draft: false
 weight: 10
 lang: en
@@ -10,6 +10,7 @@ category: overview
 
 cascade:
   type: doc
+nav_title: "Documentation"
 ---
 
 ## Get Oriented

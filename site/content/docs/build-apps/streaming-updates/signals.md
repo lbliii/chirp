@@ -1,6 +1,6 @@
 ---
-title: Signals
-description: Server-owned reactive values — declare once, bind many, over one SSE connection
+title: "Bind server-owned values to HTML with Chirp signals"
+description: "Declare a reactive value once and update several elements through a shared stream."
 draft: false
 weight: 22
 lang: en
@@ -8,6 +8,7 @@ type: doc
 tags: [signals, sse, real-time, reactive, htmx]
 keywords: [signal, derived, emit, server reactive values, signal_connect, sse-swap, one connection, audience session]
 category: guide
+nav_title: "Signals"
 ---
 
 ## What is a signal?

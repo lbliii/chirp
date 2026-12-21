@@ -1,6 +1,6 @@
 ---
-title: Glossary
-description: Chirp and hypermedia terminology used across the docs
+title: "Chirp and htmx terminology for Python developers"
+description: "Look up the terms used for route handlers, fragments and other parts of a hypermedia application."
 draft: false
 weight: 10
 lang: en
@@ -8,6 +8,7 @@ type: doc
 tags: [reference, glossary, terminology]
 keywords: [glossary, fragment, page, oob, suspense, eventstream, signal, shape, contract]
 category: reference
+nav_title: "Glossary"
 ---
 
 Short definitions for terms used throughout the documentation. For return-type

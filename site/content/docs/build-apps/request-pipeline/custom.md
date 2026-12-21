@@ -1,6 +1,6 @@
 ---
-title: Custom Middleware
-description: Writing your own middleware with functions and classes
+title: "Write custom middleware for a Chirp app"
+description: "Implement a middleware function or class when a request or response needs application-specific behavior."
 draft: false
 weight: 30
 lang: en
@@ -8,6 +8,7 @@ type: doc
 tags: [middleware, custom, patterns]
 keywords: [custom-middleware, function, class, pattern, rate-limit, timing]
 category: guide
+nav_title: "Custom Middleware"
 ---
 
 ## Overview

@@ -1,6 +1,6 @@
 ---
-title: Shapes
-description: Declare the SQL for a row next to the dataclass it fills, then verify at startup that your templates only read columns that SQL fetched.
+title: "Check SQL columns against Chirp template fields"
+description: "Keep a query beside its row type and catch a template that reads a column the query never selected."
 draft: false
 weight: 30
 lang: en
@@ -8,6 +8,7 @@ type: doc
 tags: [shapes, data, contracts, sql]
 keywords: [shape, shapecheck, registry drift, under-fetch, over-fetch, tenant scope, nested, composite, repository seam, shapes-codegen]
 category: guide
+nav_title: "Shapes"
 ---
 
 Shapes let you declare the SQL for a row right next to the dataclass it fills,

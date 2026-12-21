@@ -1,6 +1,6 @@
 ---
-title: Server-Sent Events
-description: Push real-time HTML updates to the browser
+title: "Push HTML updates with server-sent events in Chirp"
+description: "Use EventStream to send rendered fragments after the page loads and let the browser update a target."
 draft: false
 weight: 20
 lang: en
@@ -8,6 +8,7 @@ type: doc
 tags: [sse, real-time, events, htmx]
 keywords: [sse, server-sent-events, eventstream, real-time, push, htmx]
 category: guide
+nav_title: "Server-Sent Events"
 ---
 
 Return an `EventStream` from a handler and Chirp holds the HTTP connection open,

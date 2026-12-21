@@ -1,6 +1,6 @@
 ---
-title: Experimental HTTP QUERY
-description: Adopt safe body-bearing searches with explicit routes, GET fallbacks, and verified deployment boundaries.
+title: "Define an experimental HTTP QUERY route in Chirp"
+description: "Send a search body to an explicit QUERY route and provide a GET fallback for clients that need one."
 draft: false
 weight: 25
 lang: en
@@ -8,6 +8,7 @@ type: doc
 tags: [routing, http-query, hypermedia, experimental]
 keywords: [QUERY, RFC 10008, search, GET fallback, CORS, cache]
 category: guide
+nav_title: "Experimental HTTP QUERY"
 ---
 
 HTTP `QUERY` is a safe, idempotent, body-bearing method for read-only queries

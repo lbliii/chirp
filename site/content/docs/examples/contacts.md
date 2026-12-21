@@ -1,6 +1,6 @@
 ---
-title: Contacts
-description: Plain htmx CRUD with validation, OOB swaps, and response headers
+title: "Build a contacts editor with Chirp and htmx"
+description: "Try a working CRUD form and inspect its validation errors, response headers and out-of-band updates."
 draft: false
 weight: 30
 lang: en
@@ -8,6 +8,7 @@ type: doc
 tags: [examples, htmx, forms, fragments, oob]
 keywords: [contacts, crud, validation, oob, htmx]
 category: examples
+nav_title: "Contacts"
 ---
 
 Start with [[docs/examples|the setup commands]], then

@@ -1,6 +1,6 @@
 ---
-title: Reference
-description: Complete API reference, errors, and configuration
+title: "Chirp Python API, configuration and error reference"
+description: "Find the class to import, a configuration field or the meaning of a framework exception."
 draft: false
 weight: 90
 lang: en
@@ -12,6 +12,7 @@ icon: file-text
 
 cascade:
   type: doc
+nav_title: "Reference"
 ---
 
 | Look up | Reference |

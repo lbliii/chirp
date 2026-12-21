@@ -1,6 +1,6 @@
 ---
-title: Assertions
-description: Assert on the shape of a hypermedia response — fragment vs page, HX-* headers, OOB targets, SSE events
+title: "Assert htmx headers and HTML fragments in Chirp tests"
+description: "Tell a full page from a fragment and check the HX response headers your browser relies on."
 draft: false
 weight: 20
 lang: en
@@ -8,6 +8,7 @@ type: doc
 tags: [testing, assertions, fragments, sse, htmx]
 keywords: [assertions, fragment, sse, testing, htmx, oob, headers, helpers]
 category: guide
+nav_title: "Assertions"
 ---
 
 ## Overview

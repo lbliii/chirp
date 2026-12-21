@@ -1,5 +1,5 @@
 ---
-title: App Lifecycle
+title: "How a Chirp app starts and shuts down"
 description: How Chirp's App transitions from mutable setup to frozen runtime
 draft: false
 weight: 80
@@ -8,9 +8,10 @@ type: doc
 tags: [app, lifecycle, freeze, startup]
 keywords: [app, lifecycle, freeze, mutable, immutable, startup, shutdown]
 category: explanation
+nav_title: "App Lifecycle"
 ---
 
-# App Lifecycle
+# How a Chirp app starts and shuts down
 
 A Chirp `App` lives in two phases. During **setup** you register everything —
 routes, middleware, filters, lifecycle hooks. Then the app **freezes**: it

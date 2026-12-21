@@ -1,6 +1,6 @@
 ---
-title: Returns Gallery
-description: Every Chirp return type on one page
+title: "Compare Chirp handler return types in one example"
+description: "See the result of each Python return type and choose a response for a page, a fragment or a stream."
 draft: false
 weight: 20
 lang: en
@@ -8,6 +8,7 @@ type: doc
 tags: [examples, return-values, fragments, streaming]
 keywords: [returns gallery, template, page, fragment, oob, suspense, stream, eventstream]
 category: examples
+nav_title: "Returns Gallery"
 ---
 
 ## What It Teaches

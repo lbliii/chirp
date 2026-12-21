@@ -1,6 +1,6 @@
 ---
-title: Mounting
-description: Compose reusable plugins and full sub-apps under a URL prefix
+title: "Mount a plugin or sub-application under a Chirp URL"
+description: "Choose a URL prefix and compose reusable routes or an entire application inside a larger site."
 draft: false
 weight: 40
 lang: en
@@ -8,6 +8,7 @@ type: doc
 tags: [routing, mounting, plugins, composition]
 keywords: [mount, mount_app, plugin, compose, sub-app, prefix]
 category: guide
+nav_title: "Mounting"
 ---
 
 ## What mounting is

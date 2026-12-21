@@ -1,6 +1,6 @@
 ---
-title: Shells
-description: The three root layouts you can extend, when to pick each, and what is not a shell
+title: "Choose a root layout for a Chirp application"
+description: "Compare the available page shells and decide which layout a template needs to extend."
 draft: false
 weight: 33
 lang: en
@@ -8,6 +8,7 @@ type: doc
 tags: [shells, layout, boost, htmx, app-shell]
 keywords: [shell, app-shell, boost.html, shell.html, app_shell_layout, root layout]
 category: guide
+nav_title: "Shells"
 ---
 
 ## What a shell is

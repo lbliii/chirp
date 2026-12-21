@@ -1,5 +1,5 @@
 ---
-title: Accessibility
+title: "Run Chirp accessibility checks at startup and in CI"
 description: The five startup/CI accessibility contract checks Chirp runs, and the semantic-HTML and ARIA patterns it expects
 draft: false
 weight: 10
@@ -8,6 +8,7 @@ type: doc
 tags: [accessibility, aria, wcag, semantic]
 keywords: [accessibility, aria, wcag, semantic, screen-reader]
 category: guide
+nav_title: "Accessibility"
 ---
 
 ## Overview

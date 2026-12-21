@@ -1,6 +1,6 @@
 ---
-title: Routes
-description: Route registration, methods, and path parameters
+title: "Register Chirp routes and read path parameters"
+description: "Connect a URL and HTTP method to a Python function and receive variable parts of the path."
 draft: false
 weight: 10
 lang: en
@@ -8,6 +8,7 @@ type: doc
 tags: [routing, routes, decorators, path-params]
 keywords: [route, decorator, methods, get, post, path, parameters, trie]
 category: guide
+nav_title: "Routes"
 ---
 
 A route connects a URL to a handler — a function that returns a value Chirp turns into a response. You register one with the `@app.route()` decorator.

@@ -1,6 +1,6 @@
 ---
-title: Learning Path
-description: From a local search page to a deployed application
+title: "Learn Chirp by building and deploying a search page"
+description: "Follow the stages from the first local search request to a running web application."
 draft: false
 weight: 40
 lang: en
@@ -8,6 +8,7 @@ type: doc
 tags: [getting-started, learning-path, curriculum]
 keywords: [learning path, curriculum, onboarding, tutorial order]
 category: onboarding
+nav_title: "Learning Path"
 ---
 
 Use the same search app for steps 1–3 and 6. Pick a larger example when you need forms or live data.
