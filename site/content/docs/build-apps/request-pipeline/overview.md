@@ -1,6 +1,6 @@
 ---
-title: Overview
-description: How Chirp's protocol-based middleware works — the function shape, the pipeline order, and how to short-circuit
+title: "How the Chirp middleware pipeline handles requests"
+description: "Follow a request through the middleware chain and decide which behavior belongs outside a route handler."
 draft: false
 weight: 10
 lang: en
@@ -8,6 +8,7 @@ type: doc
 tags: [middleware, protocol, pipeline]
 keywords: [middleware, protocol, pipeline, next, request, response, short-circuit]
 category: guide
+nav_title: "Overview"
 ---
 
 ## Overview

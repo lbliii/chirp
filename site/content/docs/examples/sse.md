@@ -1,6 +1,6 @@
 ---
-title: SSE
-description: Minimal Server-Sent Events with strings, SSEEvent, and Fragment payloads
+title: "Run a minimal Chirp server-sent events example"
+description: "Compare strings, SSEEvent objects and rendered fragments in a small streaming application."
 draft: false
 weight: 50
 lang: en
@@ -8,6 +8,7 @@ type: doc
 tags: [examples, sse, eventstream, realtime]
 keywords: [sse, server sent events, eventstream, fragments]
 category: examples
+nav_title: "SSE"
 ---
 
 ## Live feed over SSE

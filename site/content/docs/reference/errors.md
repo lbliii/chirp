@@ -1,6 +1,6 @@
 ---
-title: Errors
-description: Error hierarchy, error handlers, and debug pages
+title: "Handle Chirp exceptions and inspect debug pages"
+description: "Trace a failure through the error hierarchy and choose the handler that will return its HTTP response."
 draft: false
 weight: 20
 lang: en
@@ -8,6 +8,7 @@ type: doc
 tags: [errors, exceptions, error-handling, debug]
 keywords: [errors, exceptions, chirperror, httperror, notfound, error-handler, debug]
 category: reference
+nav_title: "Errors"
 ---
 
 Chirp's exceptions all inherit from `ChirpError`. You have two jobs: **raise**

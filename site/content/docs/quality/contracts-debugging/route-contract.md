@@ -1,6 +1,6 @@
 ---
-title: Route Directory Contract
-description: Reserved files, inheritance rules, route kinds, and shell contract for filesystem routes
+title: "Chirp filesystem routes and reserved file names"
+description: "Check the directory layout, inheritance rules and shell requirements for a filesystem route."
 draft: false
 weight: 30
 lang: en
@@ -8,6 +8,7 @@ type: doc
 tags: [routing, contracts, filesystem]
 keywords: [route contract, _meta.py, _context.py, _actions.py, RouteMeta, sections, route_tabs]
 category: reference
+nav_title: "Route Directory Contract"
 ---
 
 ## Overview

@@ -1,6 +1,6 @@
 ---
-title: Deployment
-description: Production deployment, Pounce, Docker, Kubernetes, metrics, and runtime configuration
+title: "Deploy a Chirp application to a server or desktop"
+description: "Choose how to run a Chirp application, prepare production settings or package a macOS window."
 draft: false
 weight: 30
 lang: en
@@ -12,6 +12,7 @@ icon: server
 
 cascade:
   type: doc
+nav_title: "Deployment"
 ---
 
 ## Ship a Chirp app to production

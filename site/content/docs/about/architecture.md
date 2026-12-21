@@ -1,6 +1,6 @@
 ---
-title: Architecture
-description: Chirp's three-layer architecture and startup contract compiler
+title: "How Chirp connects routing, rendering and startup checks"
+description: "Follow the three layers of an application and see how the startup compiler checks its contracts."
 draft: false
 weight: 20
 lang: en
@@ -8,6 +8,7 @@ type: doc
 tags: [architecture, design, layers]
 keywords: [architecture, surface, core, engine, layers, modules]
 category: explanation
+nav_title: "Architecture"
 ---
 
 This page is the mental map of how Chirp is built — the three layers a request passes through, where each module lives, and how a template becomes rendered HTML. It's for contributors and anyone evaluating the design; you never need to read it to *use* Chirp.

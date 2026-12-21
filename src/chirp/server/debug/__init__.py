@@ -1,4 +1,4 @@
-"""Self-contained debug error page renderer.
+"""Render a Chirp development error page with traceback and request details.
 
 Re-exports render_debug_page and test-imported helpers for backward compatibility.
 """

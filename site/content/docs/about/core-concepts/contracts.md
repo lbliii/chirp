@@ -1,6 +1,6 @@
 ---
-title: Contracts
-description: "The app.check() model: fail-loud-at-startup validation of your hypermedia wiring."
+title: "Check Chirp routes and templates at startup"
+description: "Use app.check() to find mismatches between handlers and HTML before a request reaches them."
 draft: false
 weight: 50
 lang: en
@@ -8,6 +8,7 @@ type: doc
 tags: ["contracts", "app.check", "validation", "startup"]
 keywords: ["contracts", "app.check", "validation", "startup", "categories", "severity"]
 category: explanation
+nav_title: "Contracts"
 ---
 
 ## What contracts are

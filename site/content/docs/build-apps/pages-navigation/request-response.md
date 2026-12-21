@@ -1,6 +1,6 @@
 ---
-title: Request & Response
-description: The immutable Request and chainable Response API
+title: "Read requests and build HTTP responses in Chirp"
+description: "Inspect an immutable Request and set the status and headers of a Response from a Python handler."
 draft: false
 weight: 20
 lang: en
@@ -8,6 +8,7 @@ type: doc
 tags: [request, response, http, headers, cookies]
 keywords: [request, response, headers, cookies, query, body, json, form, chainable]
 category: guide
+nav_title: "Request & Response"
 ---
 
 Every handler receives a `Request` and returns a value that Chirp turns into a

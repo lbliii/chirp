@@ -1,6 +1,6 @@
 ---
-title: API Reference
-description: The searchable index of Chirp's public API — what to import, its one-line job, and how stable it is.
+title: "Chirp public Python imports and API index"
+description: "Look up a public name, its import statement and the guide that demonstrates its use."
 draft: false
 weight: 10
 lang: en
@@ -8,6 +8,7 @@ type: doc
 tags: [reference, api, exports]
 keywords: [api, reference, exports, chirp, public-api, types, stability]
 category: reference
+nav_title: "API Reference"
 ---
 
 ## Overview

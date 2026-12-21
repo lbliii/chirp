@@ -1,6 +1,6 @@
 ---
-title: Installation
-description: Install Chirp and optional extras
+title: "Install bengal-chirp and optional Python dependencies"
+description: "Create a Python environment, install Chirp and choose the extras for forms, sessions or testing."
 draft: false
 weight: 10
 lang: en
@@ -8,6 +8,7 @@ type: doc
 tags: [installation, setup]
 keywords: [install, pip, uv, extras, forms, sessions, auth, testing]
 category: onboarding
+nav_title: "Installation"
 ---
 
 ## Prerequisites

@@ -1,6 +1,6 @@
 ---
-title: Examples
-description: Run a search, edit contacts or stream updates.
+title: "Runnable Python and htmx examples for Chirp"
+description: "Start a search page, edit a contact or stream changes, then inspect the handler and template behind the example."
 draft: false
 weight: 100
 lang: en
@@ -12,6 +12,7 @@ icon: cube
 
 cascade:
   type: doc
+nav_title: "Examples"
 ---
 
 ## Canonical Examples

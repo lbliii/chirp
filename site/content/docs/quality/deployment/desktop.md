@@ -1,7 +1,7 @@
 ---
-title: "Package a Python web app for macOS with Chirp and Perch"
+title: "Package an existing Chirp app for macOS with Perch"
 nav_title: "Perch"
-description: "Turn a Chirp web app into a macOS app with Perch. Diagnose a blank PyInstaller window and missing data when launched from Finder."
+description: "Configure the entry point and data files for an existing app, then diagnose a blank PyInstaller window after launch."
 draft: false
 weight: 50
 lang: en

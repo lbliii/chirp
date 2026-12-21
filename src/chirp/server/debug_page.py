@@ -1,4 +1,4 @@
-"""Self-contained debug error page renderer.
+"""Compatibility imports for apps using the older chirp.server.debug_page path.
 
 Backward-compatible shim. Implementation lives in chirp.server.debug.
 """

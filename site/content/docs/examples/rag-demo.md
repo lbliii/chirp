@@ -1,11 +1,12 @@
 ---
-title: RAG demo migration
-description: Find the retired example and its maintained alternative
+title: "Replace the retired Chirp RAG streaming demo"
+description: "Compare a streaming template and an event stream in the minimal example without starting a model server."
 draft: false
 weight: 10
 lang: en
 type: doc
 category: examples
+nav_title: "RAG demo migration"
 ---
 
 This example was retired with ChirpUI. [Read the original source](https://github.com/lbliii/chirp/tree/5f6b934128fd359867d5d0f6fcc10917bc469ef6/examples/chirpui/rag_demo) if you maintain an existing copy.

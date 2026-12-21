@@ -1,6 +1,6 @@
 ---
-title: Build a desktop app with Chirp
-description: Scaffold a native window with chirp new --desktop, offline assets, and per-user data.
+title: "Create a macOS app with chirp new --desktop"
+description: "Generate a new project, run a native window with bundled htmx assets and inspect the Perch build plan."
 draft: false
 weight: 45
 lang: en
@@ -8,7 +8,10 @@ type: doc
 tags: [deployment, desktop, macos, packaging]
 keywords: [chirp new --desktop, perch, offline assets, bundle id]
 category: guide
+nav_title: "Build a desktop app with Chirp"
 ---
+
+Starting with an existing app? [Configure Perch for that project](../desktop/). To create a new app, use the desktop scaffold below.
 
 `chirp new myapp --desktop` writes a project that opens in a native window
 with `chirp desktop run` and prints a macOS bundle plan with

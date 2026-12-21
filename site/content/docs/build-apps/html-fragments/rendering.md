@@ -1,6 +1,6 @@
 ---
-title: Rendering
-description: Return a full HTML page from a template with the Template return type
+title: "Render a complete HTML page from a Chirp handler"
+description: "Return a Template with its context for a full page and decide when a fragment would better fit an update."
 draft: false
 weight: 10
 lang: en
@@ -8,6 +8,7 @@ type: doc
 tags: [templates, rendering, kida]
 keywords: [template, rendering, kida, context, environment]
 category: guide
+nav_title: "Rendering"
 ---
 
 ## Overview

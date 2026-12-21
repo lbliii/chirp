@@ -1,9 +1,10 @@
 ---
-title: Burrow
+title: "Watch a shared SQLite list with Chirp Burrow"
 description: Watch a shared SQLite list and send each authorized viewer the current rows.
 weight: 25
 tags: [burrow, sqlite, shapes, sse]
 keywords: [Burrow, live data, SQLite, watch, reconnect, authorization, shared rows]
+nav_title: "Burrow"
 ---
 
 A board shows the 50 newest posts. Someone edits post 200 from last year.

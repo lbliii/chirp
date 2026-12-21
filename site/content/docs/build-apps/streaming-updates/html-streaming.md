@@ -1,6 +1,6 @@
 ---
-title: Streaming HTML
-description: Send a large page to the browser in chunks for a faster first paint, with no JavaScript
+title: "Stream an initial HTML page in chunks with Chirp"
+description: "Send the first part of a large page while the server prepares the remaining HTML."
 draft: false
 weight: 10
 lang: en
@@ -8,6 +8,7 @@ type: doc
 tags: [streaming, html, progressive, chunked]
 keywords: [stream, streaming, progressive, chunked, transfer, rendering, templatestream]
 category: guide
+nav_title: "Streaming HTML"
 ---
 
 ## Overview

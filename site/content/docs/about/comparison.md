@@ -1,5 +1,5 @@
 ---
-title: When to Use Chirp
+title: "When to use Chirp for a Python web app"
 description: When Chirp fits, how it differs from mainstream Python and hypermedia frameworks, and when to choose alternatives
 draft: false
 weight: 30
@@ -8,6 +8,7 @@ type: doc
 tags: [choosing, features]
 keywords: [python web framework, htmx framework, fragments, streaming, flask alternative]
 category: explanation
+nav_title: "When to Use Chirp"
 ---
 
 ## What Chirp is

@@ -1,6 +1,6 @@
 ---
-title: Islands
-description: Mount client-owned JavaScript surfaces with no VDOM, no build step, and zero per-client server state.
+title: "Mount JavaScript islands in a server-rendered Chirp page"
+description: "Give a client-side component control of one part of an HTML page without taking over the surrounding layout."
 draft: false
 weight: 30
 lang: en
@@ -8,6 +8,7 @@ type: doc
 tags: [guides, islands, htmx, progressive-enhancement]
 keywords: [islands, data-island, optimistic_apply, fragment_island, hydration, remount, fallback]
 category: guide
+nav_title: "Islands"
 ---
 
 ## What islands are

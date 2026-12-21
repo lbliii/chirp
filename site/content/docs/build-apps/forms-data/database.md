@@ -1,6 +1,6 @@
 ---
-title: Database
-description: Async SQL access that maps rows to frozen dataclasses — SQLite built in, PostgreSQL via one extra.
+title: "Read SQL rows into Python dataclasses with Chirp"
+description: "Use async SQL with SQLite or the PostgreSQL extra and map query results to frozen dataclasses."
 draft: false
 weight: 10
 lang: en
@@ -8,6 +8,7 @@ type: doc
 tags: [database, sqlite, postgresql, async]
 keywords: [database, sqlite, postgresql, pelt, query, row-mapping, transactions, migrations]
 category: guide
+nav_title: "Database"
 ---
 
 ## Overview

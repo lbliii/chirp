@@ -1,6 +1,6 @@
 ---
-title: Coming from Flask
-description: Translate your Flask knowledge to Chirp
+title: "Translate a Flask application to Chirp"
+description: "Map familiar Flask routing and template patterns to Chirp handlers and return types."
 draft: false
 weight: 10
 lang: en
@@ -8,6 +8,7 @@ type: doc
 tags: [tutorial, flask, migration]
 keywords: [flask, migration, translate, side-by-side, comparison]
 category: tutorial
+nav_title: "Coming from Flask"
 ---
 
 ## Overview
