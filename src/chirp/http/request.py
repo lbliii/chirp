@@ -508,6 +508,9 @@ class Request:
 
         False for boosted navigations and history restores, which need
         full page content despite using htmx transport.
+
+        [Trace a Back navigation](https://lbliii.github.io/chirp/docs/build-apps/html-fragments/fragments/#why-does-the-htmx-back-button-show-only-results)
+        to distinguish a history restore from a results swap.
         """
         if not self.htmx or self.htmx.boosted or self.htmx.history_restore:
             return False
