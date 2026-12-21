@@ -178,6 +178,38 @@ headers depend on your htmx version and settings. If the cache treats the
 restore and the narrow swap as identical, bypass shared caching for this
 route while you [compare the response variants](https://lbliii.github.io/lbliii/htmx-cache-debugger/).
 
+### Can one route handle both filtering and Back?
+
+Here is the tempting shortcut. Whenever `HX-Request` is true, send only
+the list. It works until the browser needs the whole search screen again
+and sends that same header on a history restore.
+
+With Chirp, name the part that changes once. The fruit search in the
+download returns this page.
+
+```python
+from chirp import Page
+
+def search_page(matches, query):
+    return Page("search.html", "results", items=matches, query=query)
+```
+
+Keep the form outside the `results` block. Now follow a search for
+`ap` through three requests to the same address.
+
+| Request | Branch on HX-Request alone | Chirp Page |
+|---|---|---|
+| Open the page | Form and matches | Form and matches |
+| Filter the list | Matches only | Matches only |
+| Restore with both htmx headers | Matches only | Form and matches |
+
+[Switch between filtering and Back](https://lbliii.github.io/lbliii/htmx-cache-debugger/#compare)
+and run the fruit search locally. Look for `apricot` in every response
+and the form in just the first and last. A hand-written handler can do
+the same by checking the restore header too. `Page` keeps that decision
+in one place across routes. A proxy that serves an old response can still
+bypass the handler entirely.
+
 ## OOB (out-of-band swaps)
 
 Sometimes one action updates several parts of the page. `OOB` sends a primary fragment plus additional out-of-band fragments in a single response.
