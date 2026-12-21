@@ -22,6 +22,9 @@ Use [Page](#page) when the same URL also serves the full page. Use `Fragment`
 for a single block, `OOB` for multiple targets and `ValidationError` for form
 errors with a 422 status. See [[docs/about/core-concepts/return-values|all response types]].
 
+If clicking Back leaves just the list on screen,
+[compare the three requests](#why-does-the-htmx-back-button-show-only-results).
+
 ## Fragment
 
 Here the handler chooses explicitly between a fragment and a full page.
@@ -130,6 +133,50 @@ return Page(
 
 For mounted page-directory templates that follow Chirp's conventional `page_root` / `page_content` blocks, `Page.mounted("dashboard/page.html", **ctx)` wires both names for you.
 ::::{/dropdown}
+
+### Why does the htmx Back button show only results?
+
+You open `/search`, filter the list, follow a result and press Back.
+The rows reappear but the search form is gone. First find out whether
+the browser requested a page or restored a saved snapshot.
+
+```text
+Back
+ ├─ No request  → inspect the saved history snapshot
+ └─ GET /search → inspect the response body
+                  ├─ form and rows → inspect the history target
+                  └─ rows only     → check the cache and the handler
+```
+
+On a [history cache miss](https://htmx.org/docs/#history), htmx needs
+enough HTML to reconstruct the page. A handler that returns a fragment
+whenever it sees `HX-Request` can mistake a restore for a list update.
+Use [Page](#page) above, with the form outside the `results_list` block.
+For a manual branch, check `request.is_narrow_fragment` before returning
+only the rows.
+
+In a test using Chirp’s `TestClient`, compare the same URL three ways.
+This assumes your search template has one form outside the block.
+
+```python
+from chirp.testing import TestClient
+
+async def test_search_history():
+    async with TestClient(app) as client:
+        visit = await client.get("/search")
+        swap = await client.fragment("/search", target="results")
+        back = await client.fragment("/search", history_restore=True)
+        assert "<form" in visit.text
+        assert "<form" not in swap.text
+        assert "<form" in back.text
+```
+
+If these checks pass but the deployed site still loses the form, compare
+the origin and cached responses in the Network panel. Look for
+`HX-History-Restore-Request: true` on the restore. The exact request
+headers depend on your htmx version and settings. If the cache treats the
+restore and the narrow swap as identical, bypass shared caching for this
+route while you [compare the response variants](https://lbliii.github.io/lbliii/htmx-cache-debugger/).
 
 ## OOB (out-of-band swaps)
 

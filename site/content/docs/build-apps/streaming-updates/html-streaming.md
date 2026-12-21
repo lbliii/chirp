@@ -13,9 +13,33 @@ nav_title: "Streaming HTML"
 
 ## Overview
 
-`Stream` sends a large page to the browser in chunks as each section finishes rendering, so the user sees the top of the page before the slow parts are ready. No JavaScript, no skeleton screens — just chunked transfer encoding and a template with independent sections.
+`Stream` waits for the data you pass in, then sends the HTML in chunks
+as the template renders. Use it when the data is ready quickly but a
+large page takes time to render. If one slow query holds up the whole
+page, [compare the other return types](#when-to-reach-for-it).
 
-Reach for `Stream` when all your data resolves reasonably fast but the template is big and you want a faster first paint.
+Try a small dashboard first. In an existing Chirp app, add this route.
+
+```python
+from chirp import Stream
+
+@app.route("/dashboard")
+def dashboard():
+    return Stream("dashboard.html", orders=["A17", "B04"])
+```
+
+Save this as `dashboard.html` in the app’s template directory.
+
+```html
+<h1>Orders</h1>
+{% for order in orders %}<p>{{ order }}</p>{% end %}
+```
+
+Open `/dashboard`. Expect **Orders**, then **A17** and **B04** in that
+order. A browser can display this tiny response all at once. To check
+when bytes arrive, [compare a direct stream with a buffered response](https://lbliii.github.io/lbliii/asgi-streaming-debugger/).
+The [larger dashboard below](#minimal-working-example) replaces both
+files and adds two data sources.
 
 ## When to reach for it
 
