@@ -30,3 +30,4 @@ Do not open `.stewards/PROTOCOL.md` or `.stewards/manifest.toml` unless the task
 - Ask before a public contract, compatibility promise, or safety boundary changes.
 - Irreversible actions, external writes, and publication need explicit authority.
 - Typed return values and named blocks are the architecture; see README.md `one-template/named-block render surface`.
+- Principles: `docs/PRODUCT.md`, `docs/DESIGN.md`, `SECURITY.md`. Verify skill: `.cursor/skills/verify-chirp/SKILL.md` (Codex symlink at `.agents/skills/verify-chirp`).

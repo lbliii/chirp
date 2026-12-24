@@ -5,7 +5,7 @@ VENV_DIR ?= .venv
 ENV_FILE ?= config/python.env
 UV_RUN = uv run --env-file $(ENV_FILE)
 
-.PHONY: all help install test lint format ty preflight check-internal-imports graphify-baseline site-serve site-build bengal clean build publish release gh-release changelog changelog-draft changelog-check
+.PHONY: all help install test lint format ty preflight verify-personas check-internal-imports graphify-baseline site-serve site-build bengal clean build publish release gh-release changelog changelog-draft changelog-check
 
 all: help
 
@@ -129,6 +129,18 @@ gh-release:
 # =============================================================================
 # Cleanup
 # =============================================================================
+
+# Persona verification (see .cursor/skills/verify-chirp/SKILL.md).
+# Set FURATENA=/path/to/furatena to include the downstream Furatena run.
+FURATENA ?=
+PORT_DEV ?= 8775
+PORT_USER ?= 8775
+PORT_OPS ?= 8786
+verify-personas:
+	$(UV_RUN) python scripts/verify/persona_checks.py developer --port $(PORT_DEV)
+	$(UV_RUN) python scripts/verify/persona_checks.py end-user --port $(PORT_USER)
+	$(UV_RUN) python scripts/verify/persona_checks.py operator --port $(PORT_OPS)
+	$(UV_RUN) python scripts/verify/persona_checks.py downstream $(if $(FURATENA),--furatena $(FURATENA),)
 
 clean:
 	rm -rf $(VENV_DIR)
