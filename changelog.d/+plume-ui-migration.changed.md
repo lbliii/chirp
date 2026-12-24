@@ -1,0 +1,1 @@
+The ChirpUI migration guide now points existing apps at Plume: shared `{% def %}` components in `_components/`, shells in `_layout.plume`, and Chirp mounts through `PlumeRoutes` or `PlumePlugin`. App-owned Kida components remain a secondary path.
