@@ -1,0 +1,44 @@
+{
+  "glass-tumbler": {
+    "id": "glass-tumbler",
+    "name": "Glass Tumbler",
+    "price": "$24",
+    "blurb": "Hand-blown, faintly iridescent, holds 12 oz.",
+    "hue": "#cfe6ff"
+  },
+  "opal-notebook": {
+    "id": "opal-notebook",
+    "name": "Opal Notebook",
+    "price": "$18",
+    "blurb": "Pearl-foil cover, 160 dotted pages.",
+    "hue": "#f7d8ff"
+  },
+  "prism-lamp": {
+    "id": "prism-lamp",
+    "name": "Prism Lamp",
+    "price": "$86",
+    "blurb": "Throws a soft rainbow across the desk at dusk.",
+    "hue": "#fff0c9"
+  },
+  "mist-candle": {
+    "id": "mist-candle",
+    "name": "Mist Candle",
+    "price": "$32",
+    "blurb": "Sea salt and white tea, 50 hour burn.",
+    "hue": "#d4fbef"
+  },
+  "halo-coaster": {
+    "id": "halo-coaster",
+    "name": "Halo Coasters",
+    "price": "$14",
+    "blurb": "Set of four frosted glass rounds.",
+    "hue": "#e7e0ff"
+  },
+  "pearl-pen": {
+    "id": "pearl-pen",
+    "name": "Pearl Pen",
+    "price": "$22",
+    "blurb": "Weighted brass body, mother-of-pearl finish.",
+    "hue": "#ffe3ec"
+  }
+}

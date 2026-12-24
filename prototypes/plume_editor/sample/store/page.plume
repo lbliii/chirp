@@ -1,0 +1,32 @@
+@plume 1
+title = "Shop · Opaline"
+
+@data
+[types.Product]
+id = "str"
+name = "str"
+price = "str"
+blurb = "str"
+hue = "str"
+
+[products]
+type = "list[Product]"
+file = "products.json"
+
+@layout
+<section>
+  <div class="glass opal tilt sheen" style="padding:34px 30px;margin-bottom:26px">
+    <span class="pill">Winter light</span>
+    <h1 style="margin-top:10px">Objects that catch the light</h1>
+    <p class="muted">Glass, pearl and prism pieces for a calmer desk.</p>
+  </div>
+  <div class="grid" style="grid-template-columns:repeat(3,1fr)">
+  {% for p in products %}
+    <a class="glass" href="/products/{{ p.id }}" style="padding:14px;display:block">
+      <div style="height:130px;border-radius:14px;background:radial-gradient(circle at 30% 25%,#fff,{{ p.hue }} 60%,#c9c3ff);margin-bottom:12px"></div>
+      <div style="display:flex;justify-content:space-between"><strong>{{ p.name }}</strong><span>{{ p.price }}</span></div>
+      <div class="muted" style="font-size:13px">{{ p.blurb }}</div>
+    </a>
+  {% end %}
+  </div>
+</section>
