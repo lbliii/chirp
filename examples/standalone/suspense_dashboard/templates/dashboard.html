@@ -82,6 +82,7 @@
     <div id="orders" class="card orders-card">
       <h2>Recent Orders</h2>
       {% if orders is deferred %}
+        {{ orders_pending }}
         {% for _ in range(4) %}
         <div class="skeleton skeleton-line"></div>
         {% endfor %}

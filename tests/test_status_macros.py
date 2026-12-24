@@ -134,7 +134,7 @@ class TestPendingRegion:
         )
         assert 'aria-live="polite"' in default
         assert "htmx-indicator" in default
-        assert 'style="opacity:1"' in default
+        assert 'style="opacity:1;visibility:visible"' in default
         assert ">Working<" in default
         assert ">Building the report<" in custom
         assert "hx-sse" not in custom

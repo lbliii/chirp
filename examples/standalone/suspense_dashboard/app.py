@@ -12,12 +12,27 @@ import asyncio
 import random
 from pathlib import Path
 
-from chirp import App, AppConfig, Suspense
+from kida.template import Markup
+
+from chirp.app import App
+from chirp.config import AppConfig
+from chirp.templating.integration import create_environment
+from chirp.templating.returns import Suspense
 
 TEMPLATES_DIR = Path(__file__).parent / "templates"
 
 config = AppConfig(template_dir=TEMPLATES_DIR, worker_mode="async", htmx=True)
-app = App(config=config)
+env = create_environment(config, {}, {})
+app = App(config=config, kida_env=env)
+
+# Imports in a Suspense template make its dependencies opaque. Render this
+# constant macro once so each card can still stream as its own data arrives.
+ORDERS_PENDING = Markup(
+    env.from_string(
+        '{% from "chirp/status.html" import pending_region %}'
+        '{{ pending_region("Loading recent orders") }}'
+    ).render()
+)
 
 
 # ---------------------------------------------------------------------------
@@ -71,6 +86,7 @@ def dashboard():
     return Suspense(
         "dashboard.html",
         title="Sales Dashboard",
+        orders_pending=ORDERS_PENDING,
         revenue=load_revenue(),
         orders=load_orders(),
         visitors=load_visitors(),

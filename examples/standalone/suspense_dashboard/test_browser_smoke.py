@@ -56,6 +56,8 @@ def test_dashboard_paints_before_deferred_cards_resolve(example_app, browser, mo
         for card in ("revenue", "orders", "visitors"):
             expect(page.locator(f"#{card} .skeleton").first).to_be_visible()
 
+        pending = page.get_by_role("status")
+        expect(pending).to_have_text("Loading recent orders")
         visitors.set_result({"current": 123, "peak_today": 456, "source": "organic"})
         live_visitors = page.locator("#visitors .big")
         expect(live_visitors).to_have_text("123")
@@ -63,11 +65,13 @@ def test_dashboard_paints_before_deferred_cards_resolve(example_app, browser, mo
         expect(page.locator("#revenue .skeleton").first).to_be_visible()
         expect(page.locator("#orders .skeleton").first).to_be_visible()
 
+        expect(pending).to_be_visible()
         orders.set_result([{"id": 1000, "customer": "Alice", "amount": "$25", "status": "shipped"}])
         expect(page.locator("#orders tbody td")).to_have_text(["#1000", "Alice", "$25", "shipped"])
         expect(page.locator("#revenue .skeleton").first).to_be_visible()
         assert live_visitors.evaluate("node => node === window.visitorCount")
 
+        expect(pending).to_have_count(0)
         revenue.set_result({"total": "$105,000", "change": 2.5, "period": "last 30 days"})
         expect(page.locator("#revenue .big")).to_have_text("$105,000")
         page.wait_for_load_state()
