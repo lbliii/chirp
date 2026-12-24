@@ -126,4 +126,4 @@ Read `tab_items` and `breadcrumb_items` in your template. A route joins a sectio
 
 Run `chirp check app:app`. In debug mode, press `Ctrl+Shift+D` to compare normal, boosted and targeted requests. Check the selected wrapper, OOB ids, and form targets. Verify the title and keyboard focus after navigation.
 
-For a pre-existing integration see [[docs/build-apps/ui-extensions/chirp-ui|Migrate from ChirpUI]].
+For a pre-existing ChirpUI integration see [[docs/build-apps/ui-extensions/chirp-ui|Migrate from ChirpUI to Plume]].

@@ -150,7 +150,7 @@ python app.py
 ```
 
 Use `chirp new myapp --shell` for persistent navigation or `chirp new myapp --desktop`
-for a native window. See [migration](docs/ui-migration.md) for existing apps.
+for a native window. See [migration](docs/ui-migration.md) to move a ChirpUI app to Plume.
 
 | During development | Command |
 | --- | --- |

@@ -23,3 +23,5 @@ Chirp routes a request to a Python function. Kida renders the response and Pounc
 | Drive QUIC and HTTP/3 | [Zoomies](https://lbliii.github.io/zoomies/) |
 | Expose a command to a terminal and an MCP client | [Milo](https://lbliii.github.io/milo-cli/) |
 | Validate and render a page from a single file | [Plume](https://github.com/lbliii/plume) |
+
+Plume is the replacement for the archived ChirpUI component library. Shared markup lives in `_components/` as `{% def %}` blocks, shells live in `_layout.plume`, and Chirp mounts a tree with `PlumeRoutes` or individual files with `PlumePlugin`. See [[docs/build-apps/ui-extensions/chirp-ui|Migrate from ChirpUI to Plume]].

@@ -45,4 +45,4 @@ For persistent navigation, generate `chirp new project --shell` and follow [[doc
 
 ## Maintaining an older app
 
-[[docs/build-apps/ui-extensions/chirp-ui|Migration guide]] · [[docs/examples/contacts-shell|Contacts shell]] · [[docs/examples/kanban-shell|Kanban shell]] · [[docs/examples/lucky-cat|Lucky Cat]] · [[docs/examples/rag-demo|RAG demo]]
+[[docs/build-apps/ui-extensions/chirp-ui|Migrate from ChirpUI to Plume]] · [[docs/examples/contacts-shell|Contacts shell]] · [[docs/examples/kanban-shell|Kanban shell]] · [[docs/examples/lucky-cat|Lucky Cat]] · [[docs/examples/rag-demo|RAG demo]]

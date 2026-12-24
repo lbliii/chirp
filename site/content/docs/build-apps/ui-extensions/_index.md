@@ -76,8 +76,8 @@ Layered CSS and light/dark/system without a UI runtime or Alpine.
 :::{card} Migrate from ChirpUI
 :icon: palette
 :link: /chirp/docs/build-apps/ui-extensions/chirp-ui/
-:description: Replace the deprecated integration
-Move an existing screen to local components, HTML and CSS.
+:description: Move a ChirpUI screen to Plume
+Replace the archived integration with Plume components, or with application-owned Kida templates.
 :::{/card}
 
 :::{card} Islands Contract
