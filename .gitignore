@@ -95,3 +95,6 @@ uv.lock
 
 # Isolated Furatena environment for documentation
 /.publisher/
+
+# Persona verification evidence (local proof artifacts)
+.verify-artifacts/
