@@ -242,6 +242,15 @@ Chirp is **alpha**. APIs and scaffolds can change. Check the
 [public API](docs/public-api.md), [reference](https://lbliii.github.io/chirp/docs/reference/)
 and [changelog](CHANGELOG.md) before upgrading.
 
+## Preview the documentation theme
+
+Run `./studio.sh` with uv to build a temporary Pages site and open Plume
+Studio. Pass a staged Pages directory to reuse an export. Click an element
+to trace its styles, then use **Compare live** to try edits across the home
+page and reader at phone or desktop widths. Review can patch local
+presentation CSS. Generated theme files stay preview-only.
+Stop with Ctrl-C.
+
 ## License
 
 MIT
