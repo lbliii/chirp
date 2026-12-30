@@ -1,24 +1,26 @@
 name: Deploy to GitHub Pages
 
 on:
+  pull_request:
+    branches: [main]
   push:
     branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: pages
-  cancel-in-progress: false
+  group: pages-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Install uv
         uses: astral-sh/setup-uv@v7
@@ -58,6 +60,11 @@ jobs:
           "$bin/playwright" install --with-deps chromium
           "$bin/python" -m furatena.catalog.theme_audit site/pages --base-path /chirp --expect-scene fura-edition
 
+      - name: Stress-test the staged Docs theme
+        uses: lbliii/furatena/.github/actions/docs-theme-stress@005152b88fcc02b65742acf401825828f2db9bec
+        with:
+          pages: site/pages
+
       - name: Audit search discovery
         run: |
           python3 -I .github/discovery/test_audit.py
@@ -68,11 +75,17 @@ jobs:
           printf '%s\n' 'google-site-verification: google5f2426d7aeb66519.html' > "site/pages/google5f2426d7aeb66519.html"
 
       - name: Upload Pages artifact
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@v5
         with:
           path: site/pages
 
   deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
