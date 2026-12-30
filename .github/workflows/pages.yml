@@ -61,7 +61,7 @@ jobs:
           "$bin/python" -m furatena.catalog.theme_audit site/pages --base-path /chirp --expect-scene fura-edition
 
       - name: Stress-test the staged Docs theme
-        uses: lbliii/furatena/.github/actions/docs-theme-stress@f3308e2876f167a9eae1ccae3fe9f9407163dddb
+        uses: lbliii/furatena/.github/actions/docs-theme-stress@9c9d7f58673240228a2a5a8ab1a58b89c5ee740c
         with:
           pages: site/pages
 
