@@ -1568,36 +1568,40 @@ async def test_upload_save_yields_and_serializes_access_to_the_spool(tmp_path):
     upload.close()
 
 
-async def test_cancelled_save_keeps_event_loop_responsive_through_request_cleanup(
-    tmp_path, monkeypatch
+@pytest.mark.parametrize("operation", ["save", "read"])
+async def test_cancelled_upload_io_keeps_event_loop_responsive_through_request_cleanup(
+    tmp_path, monkeypatch, operation
 ):
     import asyncio
-    import shutil
     import threading
 
     loop = asyncio.get_running_loop()
-    copying = asyncio.Event()
+    reading = asyncio.Event()
     handler_unwound = asyncio.Event()
-    release_copy = threading.Event()
+    release_worker = threading.Event()
     spools = []
     destination = tmp_path / "saved"
-    original_copy = shutil.copyfileobj
-
-    def slow_copy(source, dest, *, length):
-        loop.call_soon_threadsafe(copying.set)
-        # A synchronous close on the loop would block until this deadline.
-        assert release_copy.wait(timeout=3)
-        original_copy(source, dest, length)
-
-    monkeypatch.setattr(shutil, "copyfileobj", slow_copy)
     app = App(AppConfig(template_dir=None))
 
     @app.route("/", methods=["POST"])
     async def upload(request: Request):
         form = await request.form()
         spools.extend(file._spool for file in form.files.values())
+        file = form.files["file"]
+        original_read = file._spool.read
+
+        def slow_read(size=-1):
+            loop.call_soon_threadsafe(reading.set)
+            # A synchronous close on the loop would block until this deadline.
+            assert release_worker.wait(timeout=3)
+            return original_read(size)
+
+        monkeypatch.setattr(file._spool, "read", slow_read)
         try:
-            await form.files["file"].save(destination)
+            if operation == "save":
+                await file.save(destination)
+            else:
+                await file.read()
         finally:
             handler_unwound.set()
         return "ok"
@@ -1607,7 +1611,7 @@ async def test_cancelled_save_keeps_event_loop_responsive_through_request_cleanu
         TestClient(app).post("/", body=raw, headers={"content-type": _MP_CT})
     )
     try:
-        await asyncio.wait_for(copying.wait(), timeout=3)
+        await asyncio.wait_for(reading.wait(), timeout=3)
         request_task.cancel()
         await asyncio.wait_for(handler_unwound.wait(), timeout=3)
         # The loop keeps running while the worker still owns the cursor. These
@@ -1618,11 +1622,12 @@ async def test_cancelled_save_keeps_event_loop_responsive_through_request_cleanu
             assert not request_task.done()
             assert not spools[0].closed
     finally:
-        release_copy.set()
+        release_worker.set()
         with pytest.raises(asyncio.CancelledError):
             await request_task
 
-    assert destination.read_bytes() == b"saved bytes"
+    if operation == "save":
+        assert destination.read_bytes() == b"saved bytes"
     assert all(spool.closed for spool in spools)
 
 
