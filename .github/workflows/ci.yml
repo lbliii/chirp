@@ -111,7 +111,7 @@ jobs:
       - name: Exercise rolling stream recovery with Plume and Pounce
         env:
           PYTHON_GIL: "0"
-        run: uv run --locked --no-sources --with plume-pages==0.4.0 python tests/check_stack_recovery.py
+        run: uv run --locked --no-sources --with plume-pages==0.5.0 python tests/check_stack_recovery.py
 
   # Browser checks for WebMCP, query tools, CORS and accessibility. Playwright needs
   # Chromium system deps that we install via `playwright install --with-deps`;
