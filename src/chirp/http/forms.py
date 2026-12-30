@@ -23,6 +23,7 @@ from dataclasses import fields as dc_fields
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from enum import Enum
+from inspect import signature
 from pathlib import Path
 from tempfile import SpooledTemporaryFile
 from threading import Lock
@@ -51,6 +52,17 @@ DEFAULT_SPOOL_THRESHOLD = 1024 * 1024  # 1 MB
 
 # Chunk size used when streaming an UploadFile to disk in save().
 _SAVE_CHUNK_SIZE = 64 * 1024  # 64 KB
+
+# AnyIO 4.1 renamed the cancellation option. Keep support for 4.0.
+_HAS_ABANDON_ON_CANCEL = "abandon_on_cancel" in signature(run_sync).parameters
+
+
+async def _run_upload_io[T, *Args](func: Callable[[*Args], T], *args: *Args) -> T:
+    # Let the handler unwind on cancellation. The worker keeps the spool lock
+    # until it finishes, and request cleanup waits for that lock off the loop.
+    if _HAS_ABANDON_ON_CANCEL:
+        return await run_sync(func, *args, abandon_on_cancel=True)
+    return await run_sync(func, *args, cancellable=True)
 
 
 def _sanitize_upload_filename(filename: str) -> str:
@@ -118,7 +130,7 @@ class UploadFile:
 
     async def read(self) -> bytes:
         """Return the full file content as bytes."""
-        return await run_sync(self._read)
+        return await _run_upload_io(self._read)
 
     def _read(self) -> bytes:
         with self._io_lock:
@@ -152,7 +164,7 @@ class UploadFile:
             raise ValueError(msg)
         safe_name = _sanitize_upload_filename(path.name)
         dest = path.with_name(safe_name)
-        await run_sync(self._copy_to, dest)
+        await _run_upload_io(self._copy_to, dest)
 
     def _copy_to(self, dest: Path) -> None:
         with self._io_lock:
