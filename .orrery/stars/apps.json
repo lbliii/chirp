@@ -1,0 +1,18 @@
+{
+  "spec": "orrery-listing/0.2",
+  "kind": "skill",
+  "name": "chirp/apps",
+  "summary": "Build Chirp hypermedia apps with typed HTML returns, htmx fragments, and the chirp CLI.",
+  "use_when": [
+    "Scaffold or run a Chirp web app",
+    "Return Page, Fragment, or Template from a route",
+    "Add htmx search, forms, or live HTML updates",
+    "Validate routes and templates with chirp check"
+  ],
+  "skill": {
+    "path": ".orrery/skills/apps/SKILL.md",
+    "files": [
+      ".orrery/skills/apps/reference.md"
+    ]
+  }
+}

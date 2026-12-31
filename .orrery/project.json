@@ -1,0 +1,9 @@
+{
+  "spec": "orrery-project/0.1",
+  "prefix": "chirp",
+  "stars": [
+    {
+      "path": ".orrery/stars/apps.json"
+    }
+  ]
+}
