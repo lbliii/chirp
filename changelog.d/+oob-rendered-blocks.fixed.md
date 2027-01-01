@@ -1,0 +1,1 @@
+Chirp registers every OOB region name with Kida so layouts that extend ``chirp/layouts/shell.html`` no longer raise K-WARN-003 for blocks rendered by ``render_block()``, including with ``Environment(strict_warnings=True)``. Older Kida releases without ``register_rendered_block`` are unchanged.
