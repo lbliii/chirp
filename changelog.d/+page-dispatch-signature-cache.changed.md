@@ -1,0 +1,1 @@
+Filesystem page dispatch reuses evaluated signatures for context providers, meta providers, actions, and service factories instead of calling ``inspect.signature()`` on every request. Hot reload still picks up a new callable.

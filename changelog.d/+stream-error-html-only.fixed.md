@@ -1,0 +1,1 @@
+Mid-stream ``StreamingResponse`` errors append HTML comments or debug error markup only for ``text/html`` and ``application/xhtml+xml``. Text, JSON, CSV, SSE, and binary streams close without corrupted payloads.

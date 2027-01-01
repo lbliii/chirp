@@ -51,7 +51,9 @@ def _call_meta_provider(
     service_providers: dict[type, Any],
 ) -> Any:
     """Call meta provider with path params, context, and services."""
-    sig = inspect.signature(func, eval_str=True)
+    from chirp.pages.resolve import eval_signature
+
+    sig = eval_signature(func)
     kwargs: dict[str, Any] = {}
 
     for name, param in sig.parameters.items():

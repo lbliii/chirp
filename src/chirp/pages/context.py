@@ -106,8 +106,9 @@ def _call_provider(
             ...  # doc_id from path, store from app.provide()
     """
     from chirp.http.request import Request as RequestType
+    from chirp.pages.resolve import eval_signature
 
-    sig = inspect.signature(func, eval_str=True)
+    sig = eval_signature(func)
     kwargs: dict[str, Any] = {}
 
     for name, param in sig.parameters.items():
