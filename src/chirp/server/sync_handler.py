@@ -7,9 +7,11 @@ from typing import Any
 from pounce.sync_protocol import RawRequest, RawResponse
 
 from chirp._internal.invoke_plan import InvokePlan
-from chirp.errors import MethodNotAllowed, NotFound
+from chirp.errors import HTTPError, MethodNotAllowed, NotFound
 from chirp.http.sync_request import SyncRequest
 from chirp.routing.router import Router
+
+_HTML_CONTENT_TYPE = ((b"content-type", b"text/html; charset=utf-8"),)
 
 
 def handle_sync(
@@ -22,16 +24,22 @@ def handle_sync(
 
     Returns RawResponse for sync handling, or None to fall through to ASGI.
     Requires no middleware (middleware bypasses sync path).
+
+    Once a handler has been invoked, this function never returns None:
+    Pounce would otherwise fall through to ASGI and run the handler again.
     """
 
     # Middleware must be empty for sync path — we bypass it
     if middleware:
         return None
 
-    method = raw.method.decode("ascii")
+    try:
+        method = raw.method.decode("ascii")
+        path = raw.path.split(b"?", 1)[0].decode("ascii")
+    except UnicodeDecodeError:
+        return None
     if method == "QUERY":
         return None
-    path = raw.path.split(b"?", 1)[0].decode("ascii")
 
     try:
         match = router.match(method, path)
@@ -54,12 +62,21 @@ def handle_sync(
 
     try:
         result = match.route.handler(**kwargs)
+    except HTTPError as exc:
+        detail = exc.detail or f"Error {exc.status}"
+        headers = list(_HTML_CONTENT_TYPE)
+        headers.extend(
+            (name.lower().encode("latin-1"), value.encode("latin-1")) for name, value in exc.headers
+        )
+        return RawResponse(exc.status, tuple(headers), detail.encode())
     except Exception:
         logging.getLogger("chirp.server").exception(
             "Sync handler %s raised an exception",
             path,
         )
-        return None
+        # Never return None after executing the handler: falling through to
+        # ASGI would re-execute the handler (and any side effects) a second time.
+        return RawResponse(500, _HTML_CONTENT_TYPE, b"Internal Server Error")
 
     # Fast negotiate for common types — use pre-encoded content-type when available
     content_type = getattr(plan, "response_content_type_bytes", None)
@@ -76,7 +93,9 @@ def handle_sync(
             ct = content_type if content_type else b"application/octet-stream"
             return RawResponse(200, ((b"content-type", ct),), result)
         case _:
-            return None
+            # Eligibility is decided before invocation, but a mismatched runtime
+            # return must still not fall through and re-run the handler.
+            return RawResponse(500, _HTML_CONTENT_TYPE, b"Internal Server Error")
 
 
 def _build_sync_kwargs(

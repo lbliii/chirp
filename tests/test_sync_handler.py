@@ -104,3 +104,196 @@ def test_handle_sync_with_request_param() -> None:
     result = handle_sync(raw, router, middleware=(), providers=None)
     assert isinstance(result, RawResponse)
     assert result.body == b'{"path":"/with-req"}'
+
+
+def test_handle_sync_non_ascii_path_returns_none() -> None:
+    router = Router()
+    router.add(_route("/", _json_handler))
+    router.compile()
+    raw = _raw(path=b"/caf\xc3\xa9")
+    result = handle_sync(raw, router, middleware=(), providers=None)
+    assert result is None
+
+
+def _middleware_free_app():
+    from chirp import App, AppConfig
+
+    app = App(AppConfig(template_dir=None))
+    return app
+
+
+def _freeze_without_middleware(app) -> None:
+    app.freeze()
+    # Builtin middleware forces App.handle_sync() to fall through. Clearing it
+    # isolates the fused path the same way Pounce SyncWorker uses it.
+    app._middleware = ()
+    if app._router is not None:
+        app._runtime_state.middleware = ()
+
+
+async def _dispatch_like_pounce(app, raw: RawRequest, method: str, path: str):
+    """Mirror Pounce SyncWorker: fused path first, ASGI only when it returns None."""
+    from chirp.testing import TestClient
+
+    fused = app.handle_sync(raw)
+    if fused is not None:
+        headers = {name.decode("latin-1"): value.decode("latin-1") for name, value in fused.headers}
+        return fused.status, headers, fused.body
+    async with TestClient(app) as client:
+        response = await client.request(method, path)
+    header_map = {name.lower(): value for name, value in response.headers}
+    header_map["content-type"] = response.content_type
+    cookies = [value for name, value in response.headers if name.lower() == "set-cookie"]
+    if cookies:
+        header_map["set-cookie"] = cookies[0] if len(cookies) == 1 else cookies
+    body = response.body if isinstance(response.body, bytes) else response.body.encode()
+    return response.status, header_map, body
+
+
+async def test_pounce_post_handler_runs_once() -> None:
+    app = _middleware_free_app()
+    calls: list[str] = []
+
+    @app.route("/count", methods=["POST"])
+    def count() -> str:
+        calls.append("count")
+        return "ok"
+
+    _freeze_without_middleware(app)
+    raw = _raw(method=b"POST", path=b"/count")
+    status, _headers, body = await _dispatch_like_pounce(app, raw, "POST", "/count")
+    assert status == 200
+    assert body == b"ok"
+    assert calls == ["count"]
+
+
+async def test_pounce_response_return_runs_once_and_keeps_headers() -> None:
+    from chirp import Response
+
+    app = _middleware_free_app()
+    calls: list[str] = []
+
+    @app.route("/cookie", methods=["POST"])
+    def cookie() -> Response:
+        calls.append("cookie")
+        return (
+            Response("saved", status=201, content_type="text/plain; charset=utf-8")
+            .with_header("X-Test", "yes")
+            .with_cookie("sid", "abc", httponly=True)
+        )
+
+    _freeze_without_middleware(app)
+    raw = _raw(method=b"POST", path=b"/cookie")
+    status, headers, body = await _dispatch_like_pounce(app, raw, "POST", "/cookie")
+    assert calls == ["cookie"]
+    assert status == 201
+    assert body == b"saved"
+    assert headers.get("x-test") == "yes" or headers.get("X-Test") == "yes"
+    set_cookie = headers.get("set-cookie", "")
+    if isinstance(set_cookie, list):
+        set_cookie = ";".join(set_cookie)
+    assert "sid=abc" in set_cookie
+
+
+async def test_pounce_http_error_runs_once() -> None:
+    from chirp.errors import HTTPError
+
+    app = _middleware_free_app()
+    calls: list[str] = []
+
+    @app.route("/missing", methods=["POST"])
+    def missing() -> str:
+        calls.append("missing")
+        raise HTTPError(404, "gone")
+
+    _freeze_without_middleware(app)
+    raw = _raw(method=b"POST", path=b"/missing")
+    status, _headers, body = await _dispatch_like_pounce(app, raw, "POST", "/missing")
+    assert calls == ["missing"]
+    assert status == 404
+    assert b"gone" in body
+
+
+async def test_pounce_unexpected_exception_runs_once() -> None:
+    app = _middleware_free_app()
+    calls: list[str] = []
+
+    @app.route("/boom", methods=["POST"])
+    def boom() -> str:
+        calls.append("boom")
+        raise RuntimeError("boom")
+
+    _freeze_without_middleware(app)
+    raw = _raw(method=b"POST", path=b"/boom")
+    status, _headers, body = await _dispatch_like_pounce(app, raw, "POST", "/boom")
+    assert calls == ["boom"]
+    assert status == 500
+    assert b"Internal Server Error" in body
+
+
+async def test_pounce_unannotated_template_runs_once(tmp_path) -> None:
+    from chirp import App, AppConfig
+    from chirp.templating.returns import Template
+
+    template_dir = tmp_path / "templates"
+    template_dir.mkdir()
+    (template_dir / "page.html").write_text("hello {{ name }}")
+    app = App(AppConfig(template_dir=str(template_dir)))
+    calls: list[str] = []
+
+    @app.route("/page")
+    def page():
+        calls.append("page")
+        return Template("page.html", name="world")
+
+    _freeze_without_middleware(app)
+    raw = _raw(path=b"/page")
+    status, _headers, body = await _dispatch_like_pounce(app, raw, "GET", "/page")
+    assert calls == ["page"]
+    assert status == 200
+    assert b"hello world" in body
+
+
+async def test_pounce_non_ascii_path_does_not_crash() -> None:
+    app = _middleware_free_app()
+
+    @app.route("/café")
+    def cafe() -> str:
+        return "cafe"
+
+    _freeze_without_middleware(app)
+    raw = _raw(path=b"/caf\xc3\xa9")
+    status, _headers, body = await _dispatch_like_pounce(app, raw, "GET", "/café")
+    assert status == 200
+    assert body == b"cafe"
+
+
+def test_handle_sync_never_returns_none_after_invoking_handler() -> None:
+    from chirp.errors import HTTPError
+    from chirp.http.response import Response
+
+    invoked = {"count": 0}
+
+    def boom() -> str:
+        invoked["count"] += 1
+        raise RuntimeError("boom")
+
+    def http_error() -> str:
+        invoked["count"] += 1
+        raise HTTPError(418, "teapot")
+
+    def response_handler() -> Response:
+        invoked["count"] += 1
+        return Response("ok")
+
+    router = Router()
+    router.add(_route("/boom", boom))
+    router.add(_route("/teapot", http_error))
+    router.add(_route("/response", response_handler))
+    router.compile()
+
+    for path in (b"/boom", b"/teapot", b"/response"):
+        invoked["count"] = 0
+        result = handle_sync(_raw(path=path), router, middleware=(), providers=None)
+        if invoked["count"]:
+            assert result is not None

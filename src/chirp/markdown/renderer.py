@@ -108,6 +108,45 @@ class MarkdownRenderer:
         self._md: Markdown = _get_markdown(plugins=plugins, highlight=highlight)
         self._highlight = highlight
         self._sanitize = sanitize
+        from patitas import sanitize as patitas_sanitize
+        from patitas.nodes import (
+            Directive,
+            FootnoteDef,
+            FootnoteRef,
+            HtmlBlock,
+            HtmlInline,
+            Image,
+            Link,
+            Role,
+        )
+        from patitas.renderers.html import HtmlRenderer
+        from patitas.sanitize import normalize_unicode, strip_dangerous_urls
+
+        self._patitas_sanitize = patitas_sanitize
+        self._html_renderer_cls = HtmlRenderer
+        self._sanitize_policy = strip_dangerous_urls | normalize_unicode
+        self._author_html_types = (HtmlBlock, HtmlInline, Directive, Role)
+        self._footnote_types = (FootnoteDef, FootnoteRef)
+        self._url_node_types = (Link, Image)
+
+    def _needs_html_sanitize(self, node: object) -> bool:
+        """Return True when HTML sanitizing can still change the rendered output.
+
+        Author HTML, directive/role handlers, footnote markup, and URLs the
+        HTML sanitizer would strip all require the html.parser pass. Plain
+        Markdown, including highlighted code, does not.
+        """
+        if isinstance(node, self._author_html_types + self._footnote_types):
+            return True
+        if isinstance(node, self._url_node_types) and not _is_safe_url(getattr(node, "url", "")):
+            return True
+        for attr in ("children", "items", "head", "body", "cells"):
+            seq = getattr(node, attr, None)
+            if seq:
+                for child in seq:
+                    if self._needs_html_sanitize(child):
+                        return True
+        return False
 
     def render(self, source: str) -> Markup:
         """Render Markdown source to an HTML string.
@@ -126,14 +165,9 @@ class MarkdownRenderer:
             return Markup("")
         document = self._md.parse(source)
         if self._sanitize:
-            from patitas import sanitize
-            from patitas.sanitize import normalize_unicode, strip_dangerous_urls
-
-            document = sanitize(document, policy=strip_dangerous_urls | normalize_unicode)
-        from patitas.renderers.html import HtmlRenderer
-
-        html = HtmlRenderer(highlight=self._highlight, source=source).render(document)
-        if self._sanitize:
+            document = self._patitas_sanitize(document, policy=self._sanitize_policy)
+        html = self._html_renderer_cls(highlight=self._highlight, source=source).render(document)
+        if self._sanitize and self._needs_html_sanitize(document):
             html = _sanitize_html(html)
         return Markup(html)
 

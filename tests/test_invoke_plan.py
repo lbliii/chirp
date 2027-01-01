@@ -132,3 +132,33 @@ def test_response_content_type_from_return_annotation() -> None:
         == b"application/octet-stream"
     )
     assert compile_invoke_plan(no_annotation).response_content_type_bytes is None
+
+
+def test_sync_eligible_only_for_serializable_primitive_returns() -> None:
+    from chirp.http.response import Response
+    from chirp.templating.returns import Template
+
+    def returns_str() -> str:
+        return ""
+
+    def returns_dict() -> dict:
+        return {}
+
+    def returns_response() -> Response:
+        return Response("ok")
+
+    def returns_template() -> Template:
+        return Template("page.html")
+
+    def unannotated():
+        return "ok"
+
+    async def async_handler() -> str:
+        return "async"
+
+    assert compile_invoke_plan(returns_str).sync_eligible is True
+    assert compile_invoke_plan(returns_dict).sync_eligible is True
+    assert compile_invoke_plan(returns_response).sync_eligible is False
+    assert compile_invoke_plan(returns_template).sync_eligible is False
+    assert compile_invoke_plan(unannotated).sync_eligible is False
+    assert compile_invoke_plan(async_handler).sync_eligible is False
