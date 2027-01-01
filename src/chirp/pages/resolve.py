@@ -16,6 +16,7 @@ Resolution priority for each handler parameter:
 import inspect
 import warnings
 from collections.abc import Callable
+from functools import lru_cache
 from typing import TYPE_CHECKING, Any
 
 from chirp.extraction import is_extractable_dataclass
@@ -67,6 +68,38 @@ def _warn_if_page_root_missing(result: Any) -> None:
     )
 
 
+def _handler_signature_info(
+    handler: Callable[..., Any],
+) -> tuple[inspect.Signature, bool]:
+    """Evaluate a handler signature and whether it expects a dataclass body."""
+    sig = inspect.signature(handler, eval_str=True)
+    needs_body = any(
+        p.annotation is not inspect.Parameter.empty and is_extractable_dataclass(p.annotation)
+        for p in sig.parameters.values()
+    )
+    return sig, needs_body
+
+
+@lru_cache(maxsize=512)
+def _cached_handler_sig(handler: Callable[..., Any]) -> tuple[inspect.Signature, bool]:
+    """Cache evaluated handler signature and dataclass-body flag per handler.
+
+    ``functools.lru_cache`` is thread-safe, including on free-threaded CPython.
+    The cache key is the handler object itself, so a hot-reloaded function is a
+    new entry and cannot reuse a stale signature.
+    """
+    return _handler_signature_info(handler)
+
+
+def _handler_sig(handler: Callable[..., Any]) -> tuple[inspect.Signature, bool]:
+    """Return the cached signature when *handler* is hashable."""
+    try:
+        hash(handler)
+    except TypeError:
+        return _handler_signature_info(handler)
+    return _cached_handler_sig(handler)
+
+
 async def resolve_kwargs(
     handler: Callable[..., Any],
     request: Request,
@@ -90,20 +123,15 @@ async def resolve_kwargs(
     """
     from chirp._internal.kwargs_resolve import build_base_kwargs
 
-    sig = inspect.signature(handler, eval_str=True)
+    sig, needs_body = _handler_sig(handler)
 
     body_data: dict[str, Any] | None = None
-    if request.method not in ("GET", "HEAD"):
-        needs_body = any(
-            p.annotation is not inspect.Parameter.empty and is_extractable_dataclass(p.annotation)
-            for p in sig.parameters.values()
-        )
-        if needs_body:
-            ct = request.content_type or ""
-            if "json" in ct:
-                body_data = await request.json()
-            else:
-                body_data = dict(await request.form())
+    if request.method not in ("GET", "HEAD") and needs_body:
+        ct = request.content_type or ""
+        if "json" in ct:
+            body_data = await request.json()
+        else:
+            body_data = dict(await request.form())
 
     return build_base_kwargs(
         sig,

@@ -53,7 +53,6 @@ def _get_version() -> str:
         return "0.0.0.dev"
 
 
-__version__ = _get_version()
 CHIRP_CAPABILITIES = frozenset(
     {
         # Guarantees startup contract checks run after runtime state publication.
@@ -428,7 +427,14 @@ def __getattr__(name: str) -> object:
 
     Keeps ``import chirp`` fast while providing a clean top-level API.
     New names only need a single entry in ``_LAZY_IMPORTS`` above.
+    ``__version__`` is resolved on first access so import skips
+    ``importlib.metadata``.
     """
+    if name == "__version__":
+        value = _get_version()
+        globals()["__version__"] = value
+        return value
+
     entry = _LAZY_IMPORTS.get(name)
     if entry is not None:
         module_path, attr = entry
@@ -449,3 +455,8 @@ def __getattr__(name: str) -> object:
 
     msg = f"module {__name__!r} has no attribute {name!r}"
     raise AttributeError(msg)
+
+
+def __dir__() -> list[str]:
+    """Include lazy public names and ``__version__`` in ``dir(chirp)``."""
+    return sorted(set(globals()) | set(__all__) | {"__version__"})

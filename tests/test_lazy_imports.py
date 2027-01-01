@@ -293,6 +293,28 @@ asyncio.run(main())
     subprocess.run([sys.executable, "-c", code], check=True)
 
 
+def test_import_chirp_does_not_load_importlib_metadata() -> None:
+    """``import chirp`` must not pay for package metadata until ``__version__``."""
+    mods = _modules_after("import chirp")
+    assert "importlib.metadata" not in mods
+
+
+def test_chirp_version_resolves_lazily_and_stays_public() -> None:
+    code = """
+import sys
+import chirp
+
+assert "importlib.metadata" not in sys.modules
+assert "__version__" in dir(chirp)
+version = chirp.__version__
+assert isinstance(version, str) and version
+assert chirp.__version__ is version
+from chirp import __version__ as imported
+assert imported == version
+"""
+    subprocess.run([sys.executable, "-c", code], check=True)
+
+
 @pytest.mark.issue(973)
 def test_import_chirp_does_not_import_skill() -> None:
     """``import chirp`` must not eagerly load the provisional skill submodule."""

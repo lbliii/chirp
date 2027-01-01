@@ -1,11 +1,13 @@
 """Tests for chirp.pages.resolve — page handler argument resolution."""
 
+import inspect
+import threading
 from dataclasses import dataclass
 
 import pytest
 
 from chirp.http.request import Request
-from chirp.pages.resolve import resolve_kwargs, upgrade_result
+from chirp.pages.resolve import _cached_handler_sig, resolve_kwargs, upgrade_result
 from chirp.pages.shell_actions import ShellAction, ShellActions, ShellActionZone
 from chirp.pages.types import ContextProvider, LayoutChain, LayoutInfo
 from chirp.templating.composition import PageComposition
@@ -254,6 +256,91 @@ class TestResolveKwargsExtraction:
         kwargs = await resolve_kwargs(handler, req, {}, {})
         assert isinstance(kwargs["data"], FormData)
         assert kwargs["data"].message == "from json"
+
+
+class TestResolveKwargsSignatureCache:
+    """Page handlers reuse one evaluated signature across requests."""
+
+    async def test_repeated_resolve_inspects_handler_once(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        def handler(request: Request) -> None:
+            pass
+
+        _cached_handler_sig.cache_clear()
+        calls: list[object] = []
+        real_signature = inspect.signature
+
+        def _counting_signature(obj: object, *args: object, **kwargs: object):
+            calls.append(obj)
+            return real_signature(obj, *args, **kwargs)
+
+        monkeypatch.setattr("chirp.pages.resolve.inspect.signature", _counting_signature)
+
+        req = _make_request()
+        first = await resolve_kwargs(handler, req, {}, {})
+        second = await resolve_kwargs(handler, req, {}, {})
+        assert first["request"] is req
+        assert second["request"] is req
+        assert calls.count(handler) == 1
+
+    async def test_reloaded_handler_gets_its_own_signature(self) -> None:
+        def handler_v1(name: str) -> None:
+            pass
+
+        def handler_v2(name: str, extra: int = 0) -> None:
+            pass
+
+        _cached_handler_sig.cache_clear()
+        req = _make_request(path_params={"name": "chirp", "extra": "7"})
+        first = await resolve_kwargs(handler_v1, req, {}, {})
+        second = await resolve_kwargs(handler_v2, req, {}, {})
+        assert first == {"name": "chirp"}
+        assert second == {"name": "chirp", "extra": 7}
+
+    async def test_cached_needs_body_still_reads_post_form(self) -> None:
+        def handler(data: FormData) -> None:
+            pass
+
+        _cached_handler_sig.cache_clear()
+        req = _make_request(
+            method="POST",
+            headers=[(b"content-type", b"application/x-www-form-urlencoded")],
+            body=b"message=cached",
+        )
+        first = await resolve_kwargs(handler, req, {}, {})
+        req_again = _make_request(
+            method="POST",
+            headers=[(b"content-type", b"application/x-www-form-urlencoded")],
+            body=b"message=cached",
+        )
+        second = await resolve_kwargs(handler, req_again, {}, {})
+        assert first["data"].message == "cached"
+        assert second["data"].message == "cached"
+
+    def test_signature_cache_is_thread_safe(self) -> None:
+        def handler(request: Request, name: str) -> None:
+            pass
+
+        _cached_handler_sig.cache_clear()
+        errors: list[BaseException] = []
+
+        def _worker() -> None:
+            try:
+                for _ in range(50):
+                    sig, needs_body = _cached_handler_sig(handler)
+                    assert "request" in sig.parameters
+                    assert needs_body is False
+            except BaseException as exc:
+                errors.append(exc)
+
+        threads = [threading.Thread(target=_worker) for _ in range(8)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        assert errors == []
+        assert _cached_handler_sig.cache_info().hits > 0
 
 
 class TestResolveKwargsCombined:
