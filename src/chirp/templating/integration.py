@@ -6,7 +6,7 @@ once during App._freeze() and passed through the request pipeline.
 """
 
 import warnings
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from contextvars import ContextVar
 from typing import Any
 
@@ -130,6 +130,28 @@ def create_environment(
         env.add_global(name, value)
 
     return env
+
+
+def register_oob_rendered_blocks(env: Environment, block_names: Iterable[str]) -> None:
+    """Tell Kida that Chirp renders these OOB block names with ``render_block()``.
+
+    K-WARN-003 flags a child ``{% block %}`` the parent chain does not define.
+    Chirp layouts commonly declare OOB regions that never appear in
+    ``chirp/layouts/shell.html`` because htmx swaps them by name. Registering
+    those names suppresses the false warning, including when
+    ``Environment(strict_warnings=True)``.
+
+    Call once at app freeze, after every ``register_oob_region`` (and the
+    built-in ``shell_actions_oob`` registration) is known. Kida's
+    ``register_rendered_block`` is copy-on-write and clears the template
+    cache, so a request path must not call this. Installed Kida releases
+    without that method are left unchanged.
+    """
+    register = getattr(env, "register_rendered_block", None)
+    if not callable(register):
+        return
+    for name in block_names:
+        register(name)
 
 
 def render_template(env: Environment, tpl: Template) -> str:

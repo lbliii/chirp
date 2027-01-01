@@ -10,7 +10,7 @@ from chirp.errors import ConfigurationError
 from chirp.http.query_media import normalize_query_media_types
 from chirp.routing.route import Route
 from chirp.routing.router import Router, parse_path
-from chirp.templating.integration import create_environment
+from chirp.templating.integration import create_environment, register_oob_rendered_blocks
 from chirp.templating.oob_registry import OOBRegistry
 from chirp.tools.registry import compile_tools
 
@@ -889,6 +889,14 @@ class AppCompiler:
                     wrap=True,
                     optional=True,
                 ),
+            )
+
+        # Register before any template compile. Kida's register_rendered_block
+        # clears the template cache, and freeze compiles layouts next.
+        if self._runtime.kida_env is not None:
+            register_oob_rendered_blocks(
+                self._runtime.kida_env,
+                self._mutable.oob_registry.registered_blocks,
             )
 
         from chirp.app.hypermedia_program_compiler import compile_hypermedia_program
