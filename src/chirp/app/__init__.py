@@ -1127,11 +1127,18 @@ class App:
         """Fused sync path — bypass ASGI for simple request-response handlers.
 
         Returns RawResponse for sync handling, or None to fall through to ASGI.
+        Apps with registered error handlers always fall through so custom
+        error responses stay identical to the ASGI path.
         """
         from pounce.sync_protocol import RawRequest
 
         self._ensure_frozen()
         if self._router is None or self._middleware:
+            return None
+        # Custom @app.error() handlers run on the ASGI path. Skip the fused
+        # path before invocation so a raised error cannot return the default
+        # body and then skip those handlers.
+        if self._error_handlers:
             return None
         from chirp.server.sync_handler import handle_sync as _handle_sync
 

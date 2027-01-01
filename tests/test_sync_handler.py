@@ -268,6 +268,147 @@ async def test_pounce_non_ascii_path_does_not_crash() -> None:
     assert body == b"cafe"
 
 
+async def test_fused_path_skips_before_invoke_when_error_handlers_registered() -> None:
+    from chirp.errors import HTTPError
+
+    app = _middleware_free_app()
+    calls: list[str] = []
+
+    @app.error(404)
+    def not_found() -> str:
+        return "custom 404"
+
+    @app.route("/missing")
+    def missing() -> str:
+        calls.append("missing")
+        raise HTTPError(404, "gone")
+
+    _freeze_without_middleware(app)
+    raw = _raw(path=b"/missing")
+    assert app.handle_sync(raw) is None
+    assert calls == []
+
+
+async def test_pounce_custom_404_handler_runs_once() -> None:
+    from chirp.errors import HTTPError
+
+    app = _middleware_free_app()
+    route_calls: list[str] = []
+    error_calls: list[str] = []
+
+    @app.error(404)
+    def not_found() -> str:
+        error_calls.append("404")
+        return "custom 404"
+
+    @app.route("/missing")
+    def missing() -> str:
+        route_calls.append("missing")
+        raise HTTPError(404, "gone")
+
+    _freeze_without_middleware(app)
+    raw = _raw(path=b"/missing")
+    status, _headers, body = await _dispatch_like_pounce(app, raw, "GET", "/missing")
+    assert route_calls == ["missing"]
+    assert error_calls == ["404"]
+    assert status == 404
+    assert body == b"custom 404"
+
+
+async def test_pounce_custom_500_handler_runs_once() -> None:
+    app = _middleware_free_app()
+    route_calls: list[str] = []
+    error_calls: list[str] = []
+
+    @app.error(500)
+    def server_error():
+        from chirp import Response
+
+        error_calls.append("500")
+        return Response("custom 500", status=500)
+
+    @app.route("/boom")
+    def boom() -> str:
+        route_calls.append("boom")
+        raise RuntimeError("boom")
+
+    _freeze_without_middleware(app)
+    raw = _raw(path=b"/boom")
+    status, _headers, body = await _dispatch_like_pounce(app, raw, "GET", "/boom")
+    assert route_calls == ["boom"]
+    assert error_calls == ["500"]
+    assert status == 500
+    assert body == b"custom 500"
+
+
+async def test_pounce_custom_http_error_subclass_handler_runs_once() -> None:
+    from chirp.errors import HTTPError
+
+    class TeapotError(HTTPError):
+        def __init__(self) -> None:
+            super().__init__(status=418, detail="short and stout")
+
+    app = _middleware_free_app()
+    route_calls: list[str] = []
+    error_calls: list[str] = []
+
+    @app.error(TeapotError)
+    def teapot() -> str:
+        error_calls.append("teapot")
+        return "custom teapot"
+
+    @app.route("/tea")
+    def tea() -> str:
+        route_calls.append("tea")
+        raise TeapotError()
+
+    _freeze_without_middleware(app)
+    raw = _raw(path=b"/tea")
+    status, _headers, body = await _dispatch_like_pounce(app, raw, "GET", "/tea")
+    assert route_calls == ["tea"]
+    assert error_calls == ["teapot"]
+    assert status == 418
+    assert body == b"custom teapot"
+
+
+async def test_success_route_runs_once_when_error_handlers_registered() -> None:
+    app = _middleware_free_app()
+    calls: list[str] = []
+
+    @app.error(404)
+    def not_found() -> str:
+        return "custom 404"
+
+    @app.route("/ok")
+    def ok() -> str:
+        calls.append("ok")
+        return "ok"
+
+    _freeze_without_middleware(app)
+    raw = _raw(path=b"/ok")
+    status, _headers, body = await _dispatch_like_pounce(app, raw, "GET", "/ok")
+    assert status == 200
+    assert body == b"ok"
+    assert calls == ["ok"]
+
+
+async def test_fused_success_path_still_used_without_error_handlers() -> None:
+    app = _middleware_free_app()
+    calls: list[str] = []
+
+    @app.route("/ok")
+    def ok() -> str:
+        calls.append("ok")
+        return "ok"
+
+    _freeze_without_middleware(app)
+    raw = _raw(path=b"/ok")
+    fused = app.handle_sync(raw)
+    assert fused is not None
+    assert fused.body == b"ok"
+    assert calls == ["ok"]
+
+
 def test_handle_sync_never_returns_none_after_invoking_handler() -> None:
     from chirp.errors import HTTPError
     from chirp.http.response import Response
