@@ -25,6 +25,24 @@ class TestNegotiatePassthrough:
         result = negotiate(original)
         assert result is original
 
+    def test_streaming_response_passthrough(self) -> None:
+        from chirp.http.response import StreamingResponse
+
+        original = StreamingResponse(chunks=iter(["hello"]))
+        result = negotiate(original)
+        assert isinstance(result, StreamingResponse)
+        assert result.chunks is original.chunks
+        assert result.status == 200
+
+    def test_file_response_passthrough(self, tmp_path: Path) -> None:
+        from chirp.http.response import FileResponse
+
+        target = tmp_path / "note.txt"
+        target.write_text("file-body")
+        original = FileResponse(path=target)
+        result = negotiate(original)
+        assert result is original
+
     def test_redirect(self) -> None:
         result = negotiate(Redirect("/login"))
         assert result.status == 302

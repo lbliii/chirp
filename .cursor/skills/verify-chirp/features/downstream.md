@@ -5,6 +5,8 @@ A package or app that depends on Chirp, most importantly Furatena, which pins `b
 ## Sub-features
 
 - Top-level public API (`from chirp import App, AppConfig, Page, Fragment, ...`) and its stability labels in `docs/public-api.md`.
+- Cold `import chirp` stays free of `importlib.metadata` until `chirp.__version__` is read.
+- Public response objects (`Response`, `FileResponse`, and `chirp.http.response.StreamingResponse`) can be returned from routes.
 - Submodule imports used by Furatena (sessions, CSRF, security headers, static files, request/response, errors, testing, dev server).
 - Contract suites under `tests/contracts`.
 - Furatena's test suite as an integration check.

@@ -13,7 +13,7 @@ from kida import Environment
 
 from chirp.errors import HTTPError
 from chirp.http.request import Request
-from chirp.http.response import Response, SSEResponse, StreamingResponse
+from chirp.http.response import FileResponse, Response, SSEResponse, StreamingResponse
 from chirp.server.negotiation import negotiate
 from chirp.templating.fragment_target_registry import FragmentTargetRegistry
 from chirp.templating.oob_registry import OOBRegistry
@@ -62,7 +62,7 @@ async def call_error_handler(
     kida_env: Environment | None,
     oob_registry: OOBRegistry | None = None,
     fragment_target_registry: FragmentTargetRegistry | None = None,
-) -> Response | StreamingResponse | SSEResponse:
+) -> Response | StreamingResponse | SSEResponse | FileResponse:
     """Invoke a user-registered error handler with introspected arguments.
 
     Error handlers may accept zero, one (request), or two (request, exc) args.
@@ -99,7 +99,7 @@ async def handle_http_error(
     debug: bool,
     oob_registry: OOBRegistry | None = None,
     fragment_target_registry: FragmentTargetRegistry | None = None,
-) -> Response | StreamingResponse | SSEResponse:
+) -> Response | StreamingResponse | SSEResponse | FileResponse:
     """Map an HTTPError to a Response using registered error handlers."""
     logger.debug("%d %s %s — %s", exc.status, request.method, request.path, exc.detail)
     error_headers = _error_headers(exc, request)
@@ -118,7 +118,10 @@ async def handle_http_error(
         # Preserve the HTTP status from the exception unless the handler
         # explicitly returned a Response/StreamingResponse with its own status.
         # SSEResponse has no status attr; its with_status is a no-op.
-        if isinstance(response, (Response, StreamingResponse)) and response.status == 200:
+        if (
+            isinstance(response, (Response, StreamingResponse, FileResponse))
+            and response.status == 200
+        ):
             response = response.with_status(exc.status)
         for name, value in error_headers:
             response = response.with_header(name, value)
@@ -146,7 +149,7 @@ async def handle_internal_error(
     debug: bool,
     oob_registry: OOBRegistry | None = None,
     fragment_target_registry: FragmentTargetRegistry | None = None,
-) -> Response | StreamingResponse | SSEResponse:
+) -> Response | StreamingResponse | SSEResponse | FileResponse:
     """Handle unexpected exceptions as 500 errors."""
     from chirp.server.terminal_errors import log_error
 

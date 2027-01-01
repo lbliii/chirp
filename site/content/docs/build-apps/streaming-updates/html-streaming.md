@@ -169,7 +169,7 @@ For the full picture, see [[docs/build-apps/request-pipeline/render-plan|how the
 ::::{/dropdown}
 
 ::::{dropdown} StreamingResponse
-`Stream` produces a `StreamingResponse` — a peer to `Response` for str/HTML and SSE bodies. It exposes a subset of the chainable response API: `with_status`, `with_header`, `with_headers`, `with_content_type`, `with_cookie`, and `with_render_intent`. It does **not** carry the `with_hx_*` helpers that `Response` has. Middleware can add headers to a streaming response the same way as a regular one.
+`Stream` produces a `StreamingResponse` — a peer to `Response` for str/HTML and SSE bodies. A route may also return `StreamingResponse` directly. It exposes a subset of the chainable response API: `with_status`, `with_header`, `with_headers`, `with_content_type`, `with_cookie`, and `with_render_intent`. It does **not** carry the `with_hx_*` helpers that `Response` has. Middleware can add headers to a streaming response the same way as a regular one.
 ::::{/dropdown}
 
 ## Suspense: shell-first with deferred blocks

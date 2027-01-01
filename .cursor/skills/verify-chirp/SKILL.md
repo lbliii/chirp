@@ -23,7 +23,7 @@ Feature map index: [features/README.md](features/README.md).
 
 ## Merge bar
 
-- **BLOCKER (holds merge):** any deterministic check fails; a route that should render returns 4xx/5xx (except intentional 404/422/403 cases); CSRF or session protections stop rejecting; security headers disappear; htmx fragment negotiation breaks; the no-JS path stops working; a public API or downstream (Furatena) test fails; uncaught browser page errors.
+- **BLOCKER (holds merge):** any deterministic check fails; a route that should render returns 4xx/5xx (except intentional 404/422/403 cases); CSRF or session protections stop rejecting; security headers disappear; htmx fragment negotiation breaks; the no-JS path stops working; a public API or downstream (Furatena) test fails; uncaught browser page errors; a route that returns a public response object (`Response`, `StreamingResponse`, `FileResponse`) fails negotiation; `import chirp` loads `importlib.metadata` before `__version__` is read.
 - **FOLLOW-UP (do not hold merge):** advisory critique findings, and pre-existing example-app issues already present on `upstream/main` (record them; don't fix them silently in an unrelated PR).
 - **Rendering changes:** for changes that affect how example apps or generated scaffolds render, review the screenshots in the evidence directory critically and compare them against a run on `upstream/main`. Never summarize screenshots as "looks right."
 

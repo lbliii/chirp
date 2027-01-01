@@ -13,6 +13,7 @@ from kida import Environment
 
 from chirp.errors import ConfigurationError
 from chirp.http.response import (
+    FileResponse,
     JSONResponse,
     Redirect,
     RenderIntent,
@@ -325,12 +326,13 @@ def negotiate(
     suspense_error_template: str | None = None,
     suspense_error_block: str = "fallback",
     shell_actions_renderer: ShellActionsRenderer | None = None,
-) -> Response | StreamingResponse | SSEResponse:
+) -> Response | StreamingResponse | SSEResponse | FileResponse:
     """Convert a route handler's return value to a Response.
 
     Dispatch order:
 
-    1. ``Response``         -> pass through
+    1. ``Response`` / ``StreamingResponse`` / ``FileResponse`` / ``SSEResponse``
+                            -> pass through
     2. ``Redirect``         -> 302 with Location header
     3. ``MutationResult``   -> htmx: fragments or HX-Redirect; non-htmx: 303
     4. ``Template``         -> render via kida -> Response
@@ -361,6 +363,34 @@ def negotiate(
                 status=value.status,
             )
             return _normalize_hx_redirect_response(value, request)
+        case StreamingResponse():
+            _trace_return(
+                request,
+                return_type="StreamingResponse",
+                category="response",
+                render_intent=value.render_intent,
+                status=value.status,
+                streaming=True,
+            )
+            return attach_streaming_render_context(value)
+        case FileResponse():
+            _trace_return(
+                request,
+                return_type="FileResponse",
+                category="response",
+                render_intent=value.render_intent,
+                status=value.status,
+            )
+            return value
+        case SSEResponse():
+            _trace_return(
+                request,
+                return_type="SSEResponse",
+                category="sse",
+                status=200,
+                sse=True,
+            )
+            return value
         case Redirect():
             _trace_return(
                 request,
@@ -803,7 +833,7 @@ def negotiate(
                 oob_registry=oob_registry,
                 fragment_target_registry=fragment_target_registry,
             )
-            if isinstance(response, Response):
+            if isinstance(response, (Response, StreamingResponse, FileResponse)):
                 return response.with_status(status)
             return response
         case (inner, int() as status, dict() as headers):
@@ -814,7 +844,7 @@ def negotiate(
                 oob_registry=oob_registry,
                 fragment_target_registry=fragment_target_registry,
             )
-            if isinstance(response, Response):
+            if isinstance(response, (Response, StreamingResponse, FileResponse)):
                 return response.with_status(status).with_headers(headers)
             return response
         case _:
@@ -822,6 +852,6 @@ def negotiate(
                 f"Cannot convert {type(value).__name__} to a response. "
                 f"Return str, dict, bytes, Template, InlineTemplate, Fragment, "
                 f"TemplateStream, Action, Stream, EventStream, Envelope, "
-                f"Response, or Redirect."
+                f"Response, StreamingResponse, FileResponse, or Redirect."
             )
             raise TypeError(msg)

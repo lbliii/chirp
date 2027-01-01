@@ -37,5 +37,6 @@ Evidence: `.verify-artifacts/developer/<run-id>/` (`report.md`, `check.txt`, `ro
 - **Error pages:** does the debug error page name the template, line, and fix? Is it readable, or buried in framework internals?
 - **Reload loop:** does a template save reload the browser promptly, and does the app recover after fixing a template error without a restart?
 - **Diagnostics:** do `chirp check` messages name the file, line, and remediation?
+- **Return types:** can a route return `StreamingResponse` or `FileResponse` without a negotiation `TypeError`?
 
 See [../features/developer.md](../features/developer.md).
