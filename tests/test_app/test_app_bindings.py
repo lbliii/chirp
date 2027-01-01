@@ -219,7 +219,7 @@ def test_fused_handler_calls_use_the_owning_catalog(tmp_path, monkeypatch):
     calls = []
 
     @app.route("/")
-    def home():
+    def home() -> str:
         calls.append("handler")
         return t("message")
 

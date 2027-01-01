@@ -95,6 +95,87 @@ class TestMarkdownRenderer:
         html = md.render('<span onclick="trusted()">ok</span>')
         assert 'onclick="trusted()"' in html
 
+    def test_plain_markdown_output_is_byte_identical(self) -> None:
+        from chirp.markdown import MarkdownRenderer
+
+        md = MarkdownRenderer()
+        expected = {
+            "# Hello": '<h1 id="hello">Hello</h1>\n',
+            "Hello, world!": "<p>Hello, world!</p>\n",
+            "**bold** and *italic*": "<p><strong>bold</strong> and <em>italic</em></p>\n",
+            "- one\n- two\n- three": "<ul>\n<li>one</li>\n<li>two</li>\n<li>three</li>\n</ul>\n",
+            "```python\nprint('hi')\n```": (
+                '<div class="rosettes" data-language="python"><pre><code>'
+                '<span class="syntax-function">print</span>'
+                '<span class="syntax-punctuation">(</span>'
+                '<span class="syntax-string">&#x27;hi&#x27;</span>'
+                '<span class="syntax-punctuation">)</span>\n'
+                "</code></pre></div>\n"
+            ),
+            "[docs](https://example.com/docs)": (
+                '<p><a href="https://example.com/docs">docs</a></p>\n'
+            ),
+            "a & b < c": "<p>a &amp; b &lt; c</p>\n",
+            "| a | b |\n|---|---|\n| 1 | 2 |": (
+                "<table>\n<thead>\n<tr>\n<th>a</th>\n<th>b</th>\n</tr>\n</thead>\n"
+                "<tbody>\n<tr>\n<td>1</td>\n<td>2</td>\n</tr>\n</tbody>\n</table>\n"
+            ),
+            "[x](ftp://files.example)": "<p><a>x</a></p>\n",
+            "[^1]\n\n[^1]: note": (
+                '<p><sup><a href="#fn-1" id="fnref-1-1">1</a></sup></p>\n\n'
+                '<ol>\n<li id="fn-1">\n<p>note</p>\n'
+                '<a href="#fnref-1-1">↩</a>\n</li>\n</ol>\n\n'
+            ),
+        }
+        for source, html in expected.items():
+            assert str(md.render(source)) == html
+
+    def test_sanitizes_obfuscated_javascript_urls(self) -> None:
+        from chirp.markdown import MarkdownRenderer
+
+        md = MarkdownRenderer()
+        samples = (
+            "[x](javascript:alert(1))",
+            "[x](&#106;avascript:alert(1))",
+            "[x]( javascript:alert(1))",
+            "[x](java\tscript:alert(1))",
+            "![x](javascript:alert(1))",
+            '<a href="javascript:alert(1)">x</a>',
+            '<a href="&#106;avascript:alert(1)">x</a>',
+            '<a href=" javascript:alert(1)">x</a>',
+        )
+        for source in samples:
+            html = str(md.render(source)).lower()
+            assert "javascript:" not in html
+            assert "alert(1)" not in html or "<a" not in html
+
+    def test_html_sanitizer_runs_only_when_raw_html_can_appear(self, monkeypatch) -> None:
+        from chirp.markdown import MarkdownRenderer
+        from chirp.markdown import renderer as renderer_mod
+
+        calls = {"count": 0}
+        original = renderer_mod._sanitize_html
+
+        def wrapped(html: str) -> str:
+            calls["count"] += 1
+            return original(html)
+
+        monkeypatch.setattr(renderer_mod, "_sanitize_html", wrapped)
+        md = MarkdownRenderer()
+        md.render("# Hello\n\n```python\nprint('hi')\n```")
+        assert calls["count"] == 0
+        md.render('<img src="/ok.png" onerror="alert(1)" alt="ok">')
+        assert calls["count"] == 1
+
+    def test_sanitizes_event_handler_attributes_in_raw_html(self) -> None:
+        from chirp.markdown import MarkdownRenderer
+
+        md = MarkdownRenderer()
+        html = str(md.render('<div onclick="alert(1)" onmouseover="alert(2)">ok</div>'))
+        assert "onclick" not in html
+        assert "onmouseover" not in html
+        assert "ok" in html
+
 
 # ── Plugins ──────────────────────────────────────────────────────────────
 

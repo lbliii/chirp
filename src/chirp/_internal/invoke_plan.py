@@ -74,20 +74,24 @@ def compile_invoke_plan(
             params.append(ParamSpec(name, "path", annotation))
 
     handler_is_async = inspect.iscoroutinefunction(handler)
-    # Exclude extract params: POST body parsing would need async in full Request
-    sync_eligible = not handler_is_async and not has_extract_param
 
     # Infer response content-type from return annotation for fused path
     response_content_type_bytes: bytes | None = None
     ret_ann = sig.return_annotation
+    origin = get_origin(ret_ann) or ret_ann
     if ret_ann is not inspect.Signature.empty:
-        origin = get_origin(ret_ann) or ret_ann
         if origin is dict or origin is list:
             response_content_type_bytes = b"application/json"
         elif ret_ann is str:
             response_content_type_bytes = b"text/html; charset=utf-8"
         elif ret_ann is bytes:
             response_content_type_bytes = b"application/octet-stream"
+
+    # The fused path serializes only primitive returns. Response, Template,
+    # Redirect, Fragment, and unannotated handlers stay on ASGI so a handler
+    # is never invoked and then re-run when handle_sync() would return None.
+    primitive_return = ret_ann in (str, bytes, dict, list) or origin in (dict, list)
+    sync_eligible = not handler_is_async and not has_extract_param and primitive_return
 
     return InvokePlan(
         params=tuple(params),
