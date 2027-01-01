@@ -1,1 +1,0 @@
-The Pounce fused sync path no longer runs a handler twice when the handler returns a non-primitive value, raises, or receives a non-ASCII path. After a handler runs, `handle_sync()` always returns a response instead of falling through to ASGI.
