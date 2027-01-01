@@ -38,7 +38,7 @@ pip install --upgrade bengal-chirp
 
 ## Release notes by version
 
-- **0.15.x** · [0.15.3](/releases/0.15.3/) · [0.15.2](/releases/0.15.2/) · [0.15.1](/releases/0.15.1/) · [0.15.0](/releases/0.15.0/)
+- **0.15.x** · [0.15.4](/releases/0.15.4/) · [0.15.3](/releases/0.15.3/) · [0.15.2](/releases/0.15.2/) · [0.15.1](/releases/0.15.1/) · [0.15.0](/releases/0.15.0/)
 - **0.14.x** · [0.14.1](/releases/0.14.1/) · [0.14.0](/releases/0.14.0/)
 - **0.13.x** · [0.13.1](/releases/0.13.1/) · [0.13.0](/releases/0.13.0/)
 - **0.12.x** · [0.12.0](/releases/0.12.0/)

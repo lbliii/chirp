@@ -1,1 +1,0 @@
-``Response(..., headers={"X-Custom": "val"})`` accepts a header mapping and stores the canonical tuple of pairs. Invalid header values raise ``TypeError`` at construction instead of failing later with ``too many values to unpack``.

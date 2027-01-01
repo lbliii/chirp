@@ -1,1 +1,0 @@
-Markdown rendering caches Patitas imports and skips the HTML sanitizer when the parsed document cannot emit author HTML. Raw HTML, event-handler attributes, and unsafe links stay sanitized, and ordinary Markdown output is unchanged.
