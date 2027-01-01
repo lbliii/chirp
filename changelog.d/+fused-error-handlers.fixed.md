@@ -1,0 +1,1 @@
+Apps with registered `@app.error()` handlers now serve those custom error responses on the Pounce fused path. Chirp skips the fused path before invoking the route so the handler still runs once and the ASGI error pipeline stays in charge.
