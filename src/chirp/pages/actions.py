@@ -79,9 +79,9 @@ def _resolve_action_kwargs(
     request: Request | None = None,
 ) -> dict[str, Any]:
     """Resolve kwargs for action function (same pattern as _call_provider)."""
-    from chirp.pages.resolve import _invoke_provider_factory
+    from chirp.pages.resolve import _invoke_provider_factory, eval_signature
 
-    sig = inspect.signature(func, eval_str=True)
+    sig = eval_signature(func)
     kwargs: dict[str, Any] = {}
 
     for name, param in sig.parameters.items():

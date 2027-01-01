@@ -508,7 +508,8 @@ Streaming HTML and SSE have special error handling needs because headers are alr
 
 - **Streaming HTML**: If an error occurs after the first chunk, emit an error comment
   (`<!-- chirp: render error -->`) and close the stream. The browser receives partial
-  content. In debug mode, emit the traceback as an HTML comment.
+  content. In debug mode, emit a visible error `<div>` with the traceback.
+  Non-HTML `StreamingResponse` payloads close without appending HTML markers.
 - **SSE**: Emit an `event: error` with the error details as data. The client can handle
   this via htmx's `sse-error` event or custom JavaScript.
 

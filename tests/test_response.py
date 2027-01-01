@@ -40,6 +40,21 @@ class TestResponse:
         assert ("A", "1") in r.headers
         assert ("B", "2") in r.headers
 
+    def test_constructor_accepts_headers_mapping(self) -> None:
+        r = Response("ok", headers={"X-Custom": "val"})
+        assert r.headers == (("X-Custom", "val"),)
+        # Unpacking must succeed; a raw dict used to fail later with
+        # "too many values to unpack".
+        assert [(name, value) for name, value in r.headers] == [("X-Custom", "val")]
+
+    def test_constructor_rejects_non_pair_headers(self) -> None:
+        with pytest.raises(TypeError, match="headers must be a mapping"):
+            Response("ok", headers="X-Custom")  # type: ignore[arg-type]  # invalid headers shape
+
+    def test_json_response_constructor_accepts_headers_mapping(self) -> None:
+        r = JSONResponse(b"{}", headers={"X-Custom": "val"})
+        assert r.headers == (("X-Custom", "val"),)
+
     def test_with_content_type(self) -> None:
         r = Response().with_content_type("application/json")
         assert r.content_type == "application/json"

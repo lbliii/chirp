@@ -7,7 +7,7 @@ built incrementally by design.
 import contextvars
 import json as json_module
 import mimetypes
-from collections.abc import AsyncIterator, Iterator, Mapping
+from collections.abc import AsyncIterator, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
@@ -23,6 +23,35 @@ type RenderIntent = Literal["unknown", "full_page", "fragment"]
 STOP_POLLING: int = 286
 """HTTP status code that tells htmx to stop polling (htmx extension)."""
 
+_HEADERS_TYPE_ERROR = (
+    "headers must be a mapping of names to values or a sequence of (name, value) pairs"
+)
+
+
+def _normalize_headers(headers: object) -> tuple[tuple[str, str], ...]:
+    """Coerce response headers to the canonical tuple-of-pairs form.
+
+    ``Response(..., headers={"X-Custom": "val"})`` is a common construction
+    pattern. Iterating a mapping yields keys, so the sender later fails with
+    ``too many values to unpack``. Normalize mappings here; reject values that
+    cannot be read as header pairs with a clear ``TypeError``.
+    """
+    if isinstance(headers, Mapping):
+        pairs: Iterable[object] = headers.items()
+    elif isinstance(headers, (str, bytes, bytearray)) or not isinstance(headers, Iterable):
+        raise TypeError(_HEADERS_TYPE_ERROR)
+    else:
+        pairs = headers
+    normalized: list[tuple[str, str]] = []
+    for item in pairs:
+        if not isinstance(item, (tuple, list)) or len(item) != 2:
+            raise TypeError(_HEADERS_TYPE_ERROR)
+        name, value = item
+        if not isinstance(name, str) or not isinstance(value, str):
+            raise TypeError(_HEADERS_TYPE_ERROR)
+        normalized.append((name, value))
+    return tuple(normalized)
+
 
 @dataclass(frozen=True, slots=True)
 class Response:
@@ -30,6 +59,10 @@ class Response:
 
     Construct with a body, then chain ``.with_*()`` calls to set
     status, headers, and cookies. Each call returns a new ``Response``.
+
+    ``headers`` may be the canonical tuple of ``(name, value)`` pairs or a
+    mapping such as ``{"X-Custom": "val"}``. Mappings are normalized to the
+    tuple form at construction. Repeated header names need the tuple form.
     """
 
     body: str | bytes = ""
@@ -40,6 +73,9 @@ class Response:
     render_intent: RenderIntent = "unknown"  # unknown | full_page | fragment
     _focus_handoff: FocusHandoff | None = field(default=None, repr=False, kw_only=True)
     _focus_handoff_rendered: bool = field(default=False, repr=False, kw_only=True)
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "headers", _normalize_headers(self.headers))
 
     # -- Chainable transformations --
 
@@ -377,6 +413,9 @@ class Redirect:
     status: int = 302
     headers: tuple[tuple[str, str], ...] = ()
 
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "headers", _normalize_headers(self.headers))
+
 
 def hx_redirect(
     url: str,
@@ -450,6 +489,9 @@ class FileResponse:
     conditional: bool = True
     cookies: tuple[SetCookie, ...] = ()
     render_intent: RenderIntent = "unknown"
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "headers", _normalize_headers(self.headers))
 
     @property
     def resolved_content_type(self) -> str:
@@ -553,6 +595,9 @@ class StreamingResponse:
 
     # Context of the handler and middleware that produced the chunks.
     _runtime_context: contextvars.Context | None = field(default=None, repr=False, kw_only=True)
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "headers", _normalize_headers(self.headers))
 
     def with_status(self, status: int) -> StreamingResponse:
         """Return a new StreamingResponse with a different status code."""

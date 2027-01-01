@@ -7,7 +7,13 @@ from dataclasses import dataclass
 import pytest
 
 from chirp.http.request import Request
-from chirp.pages.resolve import _cached_handler_sig, resolve_kwargs, upgrade_result
+from chirp.pages.resolve import (
+    _cached_eval_sig,
+    _cached_handler_sig,
+    eval_signature,
+    resolve_kwargs,
+    upgrade_result,
+)
 from chirp.pages.shell_actions import ShellAction, ShellActions, ShellActionZone
 from chirp.pages.types import ContextProvider, LayoutChain, LayoutInfo
 from chirp.templating.composition import PageComposition
@@ -341,6 +347,122 @@ class TestResolveKwargsSignatureCache:
             thread.join()
         assert errors == []
         assert _cached_handler_sig.cache_info().hits > 0
+
+
+class TestEvalSignatureCache:
+    """Page dispatch helpers share one evaluated-signature cache."""
+
+    def test_repeated_eval_inspects_callable_once(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        def provider(request: Request) -> dict[str, str]:
+            return {"ok": "1"}
+
+        _cached_eval_sig.cache_clear()
+        calls: list[object] = []
+        real_signature = inspect.signature
+
+        def _counting_signature(obj: object, *args: object, **kwargs: object):
+            calls.append(obj)
+            return real_signature(obj, *args, **kwargs)
+
+        monkeypatch.setattr("chirp.pages.resolve.inspect.signature", _counting_signature)
+
+        first = eval_signature(provider)
+        second = eval_signature(provider)
+        assert first is second
+        assert calls.count(provider) == 1
+
+    def test_reloaded_callable_gets_its_own_signature(self) -> None:
+        def provider_v1(name: str) -> None:
+            pass
+
+        def provider_v2(name: str, extra: int = 0) -> None:
+            pass
+
+        _cached_eval_sig.cache_clear()
+        assert "extra" not in eval_signature(provider_v1).parameters
+        assert "extra" in eval_signature(provider_v2).parameters
+
+    def test_unhashable_callable_still_resolves(self) -> None:
+        class _Provider:
+            def __call__(self, name: str) -> str:
+                return name
+
+            # Instances are unhashable, so eval_signature must skip lru_cache.
+            __hash__ = None  # type: ignore[assignment]
+
+        sig = eval_signature(_Provider())
+        assert "name" in sig.parameters
+
+    def test_dispatch_helpers_reuse_cached_signatures(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from chirp.pages.actions import _resolve_action_kwargs
+        from chirp.pages.context import _call_provider
+        from chirp.pages.resolve import _invoke_provider_factory
+        from chirp.pages.shell_context import _call_meta_provider
+
+        def context(name: str) -> dict[str, str]:
+            return {"name": name}
+
+        def meta(name: str) -> dict[str, str]:
+            return {"title": name}
+
+        def action(name: str) -> str:
+            return name
+
+        def factory(request: object) -> str:
+            return "svc"
+
+        _cached_eval_sig.cache_clear()
+        calls: list[object] = []
+        real_signature = inspect.signature
+
+        def _counting_signature(obj: object, *args: object, **kwargs: object):
+            calls.append(obj)
+            return real_signature(obj, *args, **kwargs)
+
+        monkeypatch.setattr("chirp.pages.resolve.inspect.signature", _counting_signature)
+
+        for _ in range(100):
+            assert _call_provider(context, {"name": "chirp"}, {}, {}) == {"name": "chirp"}
+            assert _call_meta_provider(meta, {"name": "chirp"}, {}, {}) == {"title": "chirp"}
+            assert _resolve_action_kwargs(action, {"name": "chirp"}, {}, {}, {}) == {
+                "name": "chirp"
+            }
+            assert _invoke_provider_factory(factory, object(), {}) == "svc"
+
+        assert calls.count(context) == 1
+        assert calls.count(meta) == 1
+        assert calls.count(action) == 1
+        assert calls.count(factory) == 1
+        assert len(calls) == 4
+
+    def test_eval_signature_cache_is_thread_safe(self) -> None:
+        def provider(request: Request, name: str) -> None:
+            pass
+
+        _cached_eval_sig.cache_clear()
+        n_threads = 24
+        barrier = threading.Barrier(n_threads)
+        errors: list[BaseException] = []
+
+        def _worker() -> None:
+            try:
+                barrier.wait()
+                for _ in range(50):
+                    sig = eval_signature(provider)
+                    assert "request" in sig.parameters
+                    assert "name" in sig.parameters
+            except BaseException as exc:
+                errors.append(exc)
+
+        threads = [threading.Thread(target=_worker) for _ in range(n_threads)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        assert errors == []
+        assert _cached_eval_sig.cache_info().hits > 0
 
 
 class TestResolveKwargsCombined:

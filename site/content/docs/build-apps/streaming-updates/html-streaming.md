@@ -152,7 +152,7 @@ async def dashboard():
 The template then reads `current_user` / `csrf_token_value` from plain context. The request object itself is restored for chunk iteration, so `get_request()` still works — this is about middleware state (auth, session, CSRF).
 :::
 
-If a render error occurs mid-stream, the already-sent chunks stay visible and the stream closes. In production Chirp appends an opaque `<!-- chirp: render error -->` comment — no class or message leaks to the client. In `debug=True` mode it appends a visible `<div class="chirp-error">` with the traceback instead.
+If a render error occurs mid-stream, the already-sent chunks stay visible and the stream closes. On `text/html` and `application/xhtml+xml` streams, production Chirp appends an opaque `<!-- chirp: render error -->` comment — no class or message leaks to the client. In `debug=True` mode it appends a visible `<div class="chirp-error">` with the traceback instead. Non-HTML streams (`text/plain`, JSON, CSV, SSE, binary) close without appending markup.
 
 ## Advanced
 

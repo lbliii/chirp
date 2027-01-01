@@ -27,6 +27,27 @@ from chirp.pages.shell_actions import (
 )
 
 
+@lru_cache(maxsize=512)
+def _cached_eval_sig(func: Callable[..., Any]) -> inspect.Signature:
+    """Cache evaluated signature per callable (thread-safe).
+
+    ``functools.lru_cache`` is thread-safe, including on free-threaded CPython.
+    The cache key is the callable object itself, so a hot-reloaded function is
+    a new entry. ``id()`` is not used: recycled ids after GC would otherwise
+    return a stale signature.
+    """
+    return inspect.signature(func, eval_str=True)
+
+
+def eval_signature(func: Callable[..., Any]) -> inspect.Signature:
+    """Return the evaluated signature for *func*, caching hashable callables."""
+    try:
+        hash(func)
+    except TypeError:
+        return inspect.signature(func, eval_str=True)
+    return _cached_eval_sig(func)
+
+
 def _invoke_provider_factory(
     factory: Callable[..., Any],
     request: object,
@@ -35,7 +56,7 @@ def _invoke_provider_factory(
     """Call a service provider factory, injecting request/cascade_ctx if requested."""
     from chirp.http.request import Request as RequestType
 
-    sig = inspect.signature(factory, eval_str=True)
+    sig = eval_signature(factory)
     kwargs: dict[str, Any] = {}
     for pname, p in sig.parameters.items():
         if pname == "request" or p.annotation is RequestType:
@@ -72,7 +93,7 @@ def _handler_signature_info(
     handler: Callable[..., Any],
 ) -> tuple[inspect.Signature, bool]:
     """Evaluate a handler signature and whether it expects a dataclass body."""
-    sig = inspect.signature(handler, eval_str=True)
+    sig = eval_signature(handler)
     needs_body = any(
         p.annotation is not inspect.Parameter.empty and is_extractable_dataclass(p.annotation)
         for p in sig.parameters.values()

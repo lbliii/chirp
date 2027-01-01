@@ -42,6 +42,27 @@ def _body_allowed(status: int) -> bool:
     return not (100 <= status < 200 or status in {204, 304})
 
 
+def _content_length_allowed(status: int) -> bool:
+    """Whether a Content-Length header may be sent for *status*.
+
+    RFC 9110 §8.6 and RFC 9112 §6.3: a server MUST NOT send Content-Length
+    on 1xx (Informational) or 204 (No Content) responses. 304 may still
+    carry Content-Length.
+    """
+    return not (100 <= status < 200 or status == 204)
+
+
+def _html_stream_error_markers(content_type: str) -> bool:
+    """True when mid-stream HTML error markers are safe to append.
+
+    HTML comments and debug ``<div>``s belong only on HTML documents.
+    Appending them to ``text/plain``, JSON, CSV, SSE, or binary streams
+    corrupts the payload.
+    """
+    media = content_type.split(";", 1)[0].strip().lower()
+    return media in {"text/html", "application/xhtml+xml"}
+
+
 # rel= tokens that make a Link header worth promoting to a 103 Early Hints
 # frame (RFC 8297). These are the asset-hint relations a browser can act on
 # before the body arrives; navigational/metadata rels (canonical, alternate,
@@ -157,7 +178,9 @@ async def send_response(
 
     body = response.body_bytes if _body_allowed(response.status) else b""
 
-    raw_headers.append((b"content-length", str(len(body)).encode("latin-1")))
+    # RFC 9110 §8.6 / RFC 9112 §6.3: MUST NOT send Content-Length on 1xx or 204.
+    if _content_length_allowed(response.status):
+        raw_headers.append((b"content-length", str(len(body)).encode("latin-1")))
 
     # 103 Early Hints (RFC 8297): if the response carries asset-preload-class
     # Link headers, emit them as an interim frame before the final start so the
@@ -190,7 +213,9 @@ async def send_streaming_response(
 
     Sends headers immediately, then each chunk as an ASGI body
     message with ``more_body=True``. Closes with an empty body.
-    On mid-stream error, emits an HTML comment and closes.
+    On mid-stream error in an HTML stream, emits an HTML comment
+    (or a debug error div) and closes. Non-HTML streams close
+    without appending markup.
     """
     raw_headers: list[tuple[bytes, bytes]] = [
         (b"content-type", _encode_content_type(response.content_type)),
@@ -296,30 +321,36 @@ async def send_streaming_response(
         else:
             log_error(exc)
 
-            if debug:
-                # Visible error div instead of invisible HTML comment
-                import traceback
+            # Only emit HTML error markers into HTML streams; appending HTML to
+            # text/plain, application/json, CSV, SSE, or binary streams corrupts
+            # the payload. Non-HTML streams still log and close cleanly.
+            if _html_stream_error_markers(response.content_type):
+                if debug:
+                    # Visible error div instead of invisible HTML comment
+                    import traceback
 
-                error_msg = (
-                    _plain_error_message(exc) if _is_kida_error(exc) else traceback.format_exc()
+                    error_msg = (
+                        _plain_error_message(exc) if _is_kida_error(exc) else traceback.format_exc()
+                    )
+                    # Escape HTML in the error message
+                    escaped = (
+                        error_msg.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+                    )
+                    error_chunk = (
+                        '<div class="chirp-error" data-status="500"'
+                        f' style="white-space:pre-wrap;font-family:monospace;'
+                        f'padding:1em;background:#1a1b26;color:#c0caf5;border:2px solid #f7768e">'
+                        f"{escaped}</div>"
+                    )
+                else:
+                    error_chunk = "<!-- chirp: render error -->"
+                await send(
+                    {
+                        "type": "http.response.body",
+                        "body": error_chunk.encode("utf-8"),
+                        "more_body": True,
+                    }
                 )
-                # Escape HTML in the error message
-                escaped = error_msg.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-                error_chunk = (
-                    '<div class="chirp-error" data-status="500"'
-                    f' style="white-space:pre-wrap;font-family:monospace;'
-                    f'padding:1em;background:#1a1b26;color:#c0caf5;border:2px solid #f7768e">'
-                    f"{escaped}</div>"
-                )
-            else:
-                error_chunk = "<!-- chirp: render error -->"
-            await send(
-                {
-                    "type": "http.response.body",
-                    "body": error_chunk.encode("utf-8"),
-                    "more_body": True,
-                }
-            )
             # Re-store exception info for any caller that needs it
             sys.exc_info()
     finally:
